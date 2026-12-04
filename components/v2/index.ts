@@ -20,3 +20,8 @@ export { Wordmark, BRAND_PURPLE } from './Wordmark';
 export { SegmentedControl, type SegmentOption } from './SegmentedControl';
 export { TabBar, type TabBarItem } from './TabBar';
 export { SubScreenHeader } from './SubScreenHeader';
+export { StepHeader } from './StepHeader';
+export { V2TextField } from './V2TextField';
+export { V2SelectField } from './V2SelectField';
+export { BottomBar, BOTTOM_BAR_FADE } from './BottomBar';
+export { V2Dialog } from './V2Dialog';

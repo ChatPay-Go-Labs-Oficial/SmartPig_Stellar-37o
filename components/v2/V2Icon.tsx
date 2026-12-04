@@ -49,6 +49,8 @@ const FEATHER = {
   // Visuais das lições (D1): cópias do registro (L1-T02) e guarda-volumes (L1-T04).
   monitor: 'monitor',
   package: 'package',
+  // Endereço encontrado pelo CEP (cadastro Pix, 40e).
+  'map-pin': 'map-pin',
 } as const;
 
 // Sem par no Feather: cai para o contorno do Material Community.

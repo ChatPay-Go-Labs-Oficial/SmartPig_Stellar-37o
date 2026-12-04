@@ -1,0 +1,93 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { Button3D, V2Icon } from '@/components/v2';
+import { KycScreen } from '@/components/kyc/KycScreen';
+import { KycStages } from '@/components/kyc/KycStages';
+import { V2Colors, V2Font } from '@/constants/theme-v2';
+import { useAccent } from '@/hooks/use-accent';
+import { nextKycScreen, useKycFlow } from '@/hooks/use-kyc-flow';
+import { KYC_STAGES, hasDraftData, useKycDraftStore } from '@/lib/stores/kyc-draft.store';
+
+/**
+ * Abertura do cadastro Pix: as três etapas (40a) ou, para quem parou no meio,
+ * o que falta e o "Continuar de onde parei" (40f).
+ */
+export default function KycIntroScreen() {
+  const { t } = useTranslation('kyc');
+  const accent = useAccent();
+  const { start, resume } = useKycFlow();
+  const completed = useKycDraftStore((s) => s.completed);
+  const resumeAt = useKycDraftStore((s) => s.resumeAt);
+  const draft = useKycDraftStore((s) => s.draft);
+
+  // "Pela metade" (40f) é ter algo preenchido: quem tocou em Começar e voltou
+  // sem digitar nada continua vendo a abertura (40a).
+  const started = completed.length > 0 || hasDraftData(draft);
+  const next = nextKycScreen(resumeAt, completed);
+  const current = started ? (KYC_STAGES.find((stage) => !completed.includes(stage)) ?? null) : null;
+
+  return (
+    <KycScreen
+      confirmClose={false}
+      badge={
+        <View
+          style={[
+            styles.badge,
+            { backgroundColor: accent.alpha(0.14), borderColor: accent.alpha(0.32) },
+          ]}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          <V2Icon name="pix" size={35} color={accent.light} />
+        </View>
+      }
+      title={started ? t('resume.title') : t('intro.title')}
+      subtitle={
+        started
+          ? t('resume.subtitle', { count: KYC_STAGES.length - completed.length })
+          : t('intro.subtitle')
+      }
+      footer={
+        started ? (
+          <Button3D
+            label={t('resume.action')}
+            onPress={() => {
+              if (next) resume(next);
+            }}
+            disabled={!next}
+          />
+        ) : (
+          <Button3D label={t('intro.action')} onPress={start} />
+        )
+      }
+    >
+      <KycStages completed={completed} current={current} />
+      <View style={styles.privacy}>
+        <V2Icon name="shield" size={16} color={V2Colors.textSecondary} />
+        <Text style={styles.privacyText}>{t('privacy')}</Text>
+      </View>
+    </KycScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  badge: {
+    width: 76,
+    height: 76,
+    borderRadius: 23,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  privacy: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  privacyText: {
+    flex: 1,
+    fontFamily: V2Font.medium,
+    fontSize: 12.5,
+    color: V2Colors.textSecondary,
+  },
+});
