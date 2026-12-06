@@ -24,7 +24,7 @@ import {
   isKycPhotoSide,
   type KycPhotoSide,
 } from '@/lib/kyc/documents';
-import { deleteLocalFile } from '@/lib/kyc/files';
+import { deleteLocalFile, holdKycFile } from '@/lib/kyc/files';
 import { documentCrop, preparePhoto } from '@/lib/kyc/photo';
 import { beginNativePicker, endNativePicker } from '@/lib/security/native-picker-guard';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
@@ -123,7 +123,10 @@ export default function KycCameraScreen() {
         deleteLocalFile(photo.uri);
         return;
       }
-      router.push({ pathname: '/kyc/photo-review', params: { side, uri: photo.uri } });
+      router.push({
+        pathname: '/kyc/photo-review',
+        params: { side, file: holdKycFile({ uri: photo.uri }) },
+      });
     } catch {
       // A câmera falhou: a tela fica, e a pessoa fotografa de novo.
     } finally {
@@ -133,7 +136,7 @@ export default function KycCameraScreen() {
 
   const choosePdf = () => {
     void pdf.choose((file) =>
-      router.push({ pathname: '/kyc/pdf-review', params: { uri: file.uri, name: file.name } }),
+      router.push({ pathname: '/kyc/pdf-review', params: { file: holdKycFile(file) } }),
     );
   };
 

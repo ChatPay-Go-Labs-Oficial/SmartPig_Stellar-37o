@@ -42,6 +42,41 @@ export function deleteLocalFile(uri: string | null | undefined): void {
   }
 }
 
+/**
+ * Arquivo entregue pela câmera ou pelo seletor à tela de conferência. O
+ * endereço fica só na memória do app e a conferência recebe uma chave: a
+ * navegação também recebe links de fora do app, e um link com o endereço de
+ * qualquer arquivo do app fazia a conferência apagá-lo ao fechar (ou enviá-lo,
+ * se a pessoa confirmasse). Chave que não saiu daqui não abre arquivo nenhum.
+ */
+export interface KycHeldFile {
+  uri: string;
+  name?: string;
+}
+
+const heldFiles = new Map<string, KycHeldFile>();
+let heldCount = 0;
+
+/** Guarda o arquivo para a conferência e devolve a chave dele. */
+export function holdKycFile(file: KycHeldFile): string {
+  heldCount += 1;
+  const key = `${heldCount}-${Math.random().toString(36).slice(2, 10)}`;
+  heldFiles.set(key, file);
+  return key;
+}
+
+/** O arquivo da chave; null quando ela não veio da câmera nem do seletor. */
+export function heldKycFile(key: string): KycHeldFile | null {
+  return heldFiles.get(key) ?? null;
+}
+
+/** Apaga o arquivo da chave e esquece a chave. Nunca lança. */
+export function dropKycFile(key: string): void {
+  const file = heldFiles.get(key);
+  heldFiles.delete(key);
+  if (file) deleteLocalFile(file.uri);
+}
+
 /** Tamanho em bytes; null quando não dá para ler. */
 export function localFileSize(uri: string): number | null {
   try {
@@ -64,6 +99,8 @@ const TEMP_FOLDERS = ['Camera', 'ImageManipulator', 'DocumentPicker', 'ImagePick
  * mas não precisam. Nunca lança.
  */
 export function sweepKycTempFiles(): void {
+  // As chaves saem junto: nenhuma fica apontando para arquivo apagado.
+  heldFiles.clear();
   for (const name of TEMP_FOLDERS) {
     try {
       const folder = new Directory(Paths.cache, name);

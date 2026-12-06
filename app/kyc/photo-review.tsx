@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Button3D, V2Dialog } from '@/components/v2';
@@ -18,7 +18,7 @@ import {
   type KycDocType,
   type KycPhotoSide,
 } from '@/lib/kyc/documents';
-import { deleteLocalFile, uploadKycDocument } from '@/lib/kyc/files';
+import { deleteLocalFile, dropKycFile, heldKycFile, uploadKycDocument } from '@/lib/kyc/files';
 import { useHoldBack } from '@/hooks/use-kyc-flow';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
@@ -32,14 +32,18 @@ const STEP: Record<KycPhotoSide, number> = { front: 1.5, back: 2, selfie: 3 };
  * fechar sem enviar ("Tirar nova foto", voltar, sair do cadastro).
  *
  * Na frente, "Trocar o documento" (41j) troca o tipo e mantém a foto.
+ *
+ * A foto chega por uma chave da câmera, nunca pelo endereço (lib/kyc/files):
+ * sem chave válida, a tela não abre e o cadastro volta à abertura.
  */
 export default function KycPhotoReviewScreen() {
   const { t } = useTranslation('kyc');
   const { t: tc } = useTranslation();
   const accent = useAccent();
-  const params = useLocalSearchParams<{ side?: string; uri?: string }>();
+  const params = useLocalSearchParams<{ side?: string; file?: string }>();
   const side: KycPhotoSide = isKycPhotoSide(params.side) ? params.side : 'front';
-  const uri = typeof params.uri === 'string' ? params.uri : '';
+  const fileKey = typeof params.file === 'string' ? params.file : '';
+  const uri = heldKycFile(fileKey)?.uri ?? '';
   const storedType = useKycDraftStore((s) => s.draft.docType);
   const docType = isKycDocType(storedType) ? storedType : 'ID_CARD';
 
@@ -56,7 +60,7 @@ export default function KycPhotoReviewScreen() {
       mounted.current = false;
     };
   }, []);
-  useEffect(() => () => deleteLocalFile(uri), [uri]);
+  useEffect(() => () => dropKycFile(fileKey), [fileKey]);
 
   const items =
     side === 'selfie'
@@ -124,6 +128,9 @@ export default function KycPhotoReviewScreen() {
       if (mounted.current) setSending(false);
     }
   };
+
+  // Aberta por link, sem foto da câmera.
+  if (!uri) return <Redirect href="/kyc" />;
 
   return (
     <KycScreen

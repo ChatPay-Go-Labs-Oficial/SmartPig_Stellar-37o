@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Button3D, V2Dialog, V2Icon } from '@/components/v2';
 import { DocumentExample, PHOTO_BOX_RATIO } from '@/components/kyc/DocumentArt';
@@ -10,7 +10,13 @@ import { useKycColumn } from '@/components/kyc/KycScreenParts';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useKycPdfPicker } from '@/hooks/use-kyc-pdf';
-import { deleteLocalFile, uploadKycDocument } from '@/lib/kyc/files';
+import {
+  deleteLocalFile,
+  dropKycFile,
+  heldKycFile,
+  holdKycFile,
+  uploadKycDocument,
+} from '@/lib/kyc/files';
 import { useHoldBack } from '@/hooks/use-kyc-flow';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
@@ -22,14 +28,19 @@ const PHOTOS_GAP = 12;
  * como frente e verso. Confirmado, vai para o servidor, sai do aparelho e a
  * câmera da selfie abre. A tela é dona do arquivo: o apaga ao trocar de
  * arquivo e ao fechar sem enviar.
+ *
+ * O arquivo chega por uma chave do seletor, nunca pelo endereço (lib/kyc/
+ * files): sem chave válida, a tela não abre e o cadastro volta à abertura.
  */
 export default function KycPdfReviewScreen() {
   const { t } = useTranslation('kyc');
   const { t: tc } = useTranslation();
   const accent = useAccent();
-  const params = useLocalSearchParams<{ uri?: string; name?: string }>();
-  const uri = typeof params.uri === 'string' ? params.uri : '';
-  const name = typeof params.name === 'string' && params.name ? params.name : 'documento.pdf';
+  const params = useLocalSearchParams<{ file?: string }>();
+  const fileKey = typeof params.file === 'string' ? params.file : '';
+  const file = heldKycFile(fileKey);
+  const uri = file?.uri ?? '';
+  const name = file?.name || 'documento.pdf';
   const storedType = useKycDraftStore((s) => s.draft.docType);
   // O PDF só aparece para o RG e a CNH.
   const docType = storedType === 'DRIVERS' ? 'DRIVERS' : 'ID_CARD';
@@ -41,8 +52,8 @@ export default function KycPdfReviewScreen() {
   const boxHeight = (column.width - PHOTOS_GAP) / 2 / PHOTO_BOX_RATIO;
 
   // Os itens voltam desmarcados quando o arquivo muda.
-  const [checked, setChecked] = useState({ uri, values: [false, false] });
-  const values = checked.uri === uri ? checked.values : [false, false];
+  const [checked, setChecked] = useState({ fileKey, values: [false, false] });
+  const values = checked.fileKey === fileKey ? checked.values : [false, false];
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const mounted = useRef(true);
@@ -54,7 +65,7 @@ export default function KycPdfReviewScreen() {
       mounted.current = false;
     };
   }, []);
-  useEffect(() => () => deleteLocalFile(uri), [uri]);
+  useEffect(() => () => dropKycFile(fileKey), [fileKey]);
 
   const confirm = async () => {
     if (sending || !uri) return;
@@ -77,8 +88,11 @@ export default function KycPdfReviewScreen() {
 
   const chooseAnother = () => {
     if (sending) return;
-    void pdf.choose((file) => router.setParams({ uri: file.uri, name: file.name }));
+    void pdf.choose((picked) => router.setParams({ file: holdKycFile(picked) }));
   };
+
+  // Aberta por link, sem arquivo da câmera ou do seletor.
+  if (!file) return <Redirect href="/kyc" />;
 
   return (
     <KycScreen
@@ -129,7 +143,7 @@ export default function KycPdfReviewScreen() {
         items={[t('pdf.isDocument', { context: docType }), t('pdf.downloaded')]}
         checked={values}
         onToggle={(index) =>
-          setChecked({ uri, values: values.map((value, i) => (i === index ? !value : value)) })
+          setChecked({ fileKey, values: values.map((value, i) => (i === index ? !value : value)) })
         }
       />
 

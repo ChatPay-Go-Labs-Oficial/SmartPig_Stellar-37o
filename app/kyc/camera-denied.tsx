@@ -10,6 +10,7 @@ import { V2Colors, V2Font, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useKycPdfPicker } from '@/hooks/use-kyc-pdf';
 import { hasDigitalPdf, isKycDocType, isKycPhotoSide, type KycPhotoSide } from '@/lib/kyc/documents';
+import { holdKycFile } from '@/lib/kyc/files';
 import { beginNativePicker, endNativePicker } from '@/lib/security/native-picker-guard';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
@@ -73,7 +74,7 @@ export default function KycCameraDeniedScreen() {
 
   const choosePdf = () => {
     void pdf.choose((file) =>
-      router.push({ pathname: '/kyc/pdf-review', params: { uri: file.uri, name: file.name } }),
+      router.push({ pathname: '/kyc/pdf-review', params: { file: holdKycFile(file) } }),
     );
   };
 
