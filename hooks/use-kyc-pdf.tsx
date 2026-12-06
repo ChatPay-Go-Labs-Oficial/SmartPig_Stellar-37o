@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Dialog } from '@/components/v2';
 import { pickKycPdf } from '@/lib/kyc/files';
 
@@ -17,7 +18,7 @@ export interface PickedKycPdf {
  * `notice` é o aviso: a tela o põe junto do resto.
  */
 export function useKycPdfPicker() {
-  const { t } = useTranslation('kyc');
+  const { t } = useKycTranslation();
   const { t: tc } = useTranslation();
   const [tooLarge, setTooLarge] = useState(false);
   const picking = useRef(false);

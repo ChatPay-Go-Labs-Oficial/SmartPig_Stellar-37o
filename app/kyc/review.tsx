@@ -4,7 +4,7 @@ import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { CommonActions } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePrivy } from '@privy-io/expo';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, ListCard, V2Icon } from '@/components/v2';
 import { DocumentSummary } from '@/components/kyc/DocumentArt';
 import { KycNotice } from '@/components/kyc/KycNotice';
@@ -13,9 +13,11 @@ import { LINK_HIT_SLOP } from '@/components/kyc/KycScreenParts';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useHoldBack } from '@/hooks/use-kyc-flow';
+import { accountType } from '@/lib/kyc/bank-account';
 import { documentsReady, isKycDocType } from '@/lib/kyc/documents';
 import { findLoginEmail } from '@/lib/kyc/login-email';
 import { formatPixKey, isPixKeyType } from '@/lib/kyc/pix-key';
+import { findPlaceState } from '@/lib/kyc/places';
 import {
   KycSubmitError,
   kycDataReady,
@@ -23,7 +25,7 @@ import {
   submitKycDraft,
   type KycSubmitFailure,
 } from '@/lib/kyc/submit';
-import { cleanName, formatCpf, formatDateBR } from '@/lib/kyc/validation';
+import { cleanName, formatDateBR, formatTaxId } from '@/lib/kyc/validation';
 import { blindpayKeys, useBlindPayReceiver } from '@/lib/queries/blindpay.queries';
 import { authenticateWithDeviceBiometrics } from '@/lib/security/biometrics';
 import { useAuthStore } from '@/lib/stores/auth.store';
@@ -38,7 +40,7 @@ type ShownFailure = Exclude<KycSubmitFailure, 'account'>;
  * passos que continuam de onde pararam (lib/kyc/submit).
  */
 export default function KycReviewScreen() {
-  const { t } = useTranslation('kyc');
+  const { t, country } = useKycTranslation();
   const accent = useAccent();
   const navigation = useNavigation();
   const queryClient = useQueryClient();
@@ -47,7 +49,7 @@ export default function KycReviewScreen() {
   const contractId = useAuthStore((s) => s.contractId);
   const walletAddress = useAuthStore((s) => s.walletAddress);
   const draft = useKycDraftStore((s) => s.draft);
-  const { data: receiver } = useBlindPayReceiver(contractId);
+  const { data: receiver, isFetching: receiverFetching } = useBlindPayReceiver(contractId);
 
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<ShownFailure | null>(null);
@@ -64,10 +66,16 @@ export default function KycReviewScreen() {
 
   // Um "Editar" que volta sem terminar a etapa não deixa a retomada (40f)
   // presa na tela onde ele parou: a revisão mostra o que falta.
+  // A situação guardada pode ser de antes de uma recusa (o "Enviar novamente"
+  // logo depois do envio): o aceite dos termos depende dela, e o envio espera a
+  // consulta nova.
   useFocusEffect(
     useCallback(() => {
       useKycDraftStore.getState().setResumeAt(null);
-    }, []),
+      if (contractId) {
+        void queryClient.invalidateQueries({ queryKey: blindpayKeys.receiver(contractId) });
+      }
+    }, [queryClient, contractId]),
   );
 
   const dataReady = kycDataReady(draft, loginEmail);
@@ -80,7 +88,13 @@ export default function KycReviewScreen() {
       ? true
       : draft.tosId !== '' && draft.tosId !== draft.submittedTosId;
   const canSend =
-    dataReady && docsReady && pixReady && termsAccepted && !!contractId && !!walletAddress;
+    !receiverFetching &&
+    dataReady &&
+    docsReady &&
+    pixReady &&
+    termsAccepted &&
+    !!contractId &&
+    !!walletAddress;
 
   function edit(stage: KycStage) {
     if (sending) return;
@@ -89,11 +103,13 @@ export default function KycReviewScreen() {
     } else if (stage === 'documents') {
       router.push('/kyc/document');
     } else {
-      // Vindo da chave (42a), volta a ela; pela retomada também, que abre as duas.
+      // Vindo da chave (42a) ou da conta (42i), volta a ela; pela retomada
+      // também, que abre as duas.
+      const payout = country === 'BR' ? 'pix' : 'account';
       const state = navigation.getState();
       const previous = state ? state.routes[state.index - 1] : undefined;
-      if (previous?.name === 'pix') router.back();
-      else router.push('/kyc/pix');
+      if (previous?.name === payout) router.back();
+      else router.push(`/kyc/${payout}`);
     }
   }
 
@@ -143,7 +159,9 @@ export default function KycReviewScreen() {
   const address = [
     street,
     draft.neighborhood.trim(),
-    [draft.city, draft.state].filter(Boolean).join(', '),
+    [draft.city, findPlaceState(country, draft.state)?.short ?? draft.state]
+      .filter(Boolean)
+      .join(', '),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -182,10 +200,10 @@ export default function KycReviewScreen() {
         <ReviewBlock stage="data" onEdit={edit} incomplete={!dataReady}>
           <View style={styles.lines}>
             {name ? <Text style={styles.value}>{name}</Text> : null}
-            {draft.cpf && draft.birthDate ? (
+            {draft.taxId && draft.birthDate ? (
               <Text style={styles.line}>
                 {t('submit.identity', {
-                  cpf: formatCpf(draft.cpf),
+                  cpf: formatTaxId(country, draft.taxId),
                   birthDate: formatDateBR(draft.birthDate),
                 })}
               </Text>
@@ -210,11 +228,19 @@ export default function KycReviewScreen() {
         </ReviewBlock>
 
         <ReviewBlock stage="pix" onEdit={edit} incomplete={!pixReady}>
-          {pixReady && isPixKeyType(draft.pixKeyType) ? (
+          {!pixReady ? null : country !== 'BR' ? (
+            // "CLABE · 012180001234567890", "Alias · ana.fernandez.mp" (42b).
+            <Text style={styles.value}>
+              {t('submit.pixKey', {
+                type: t(`account.types.${accountType(country, draft.account)}` as const),
+                key: draft.account,
+              })}
+            </Text>
+          ) : isPixKeyType(draft.pixKeyType) ? (
             <Text style={styles.value}>
               {t('submit.pixKey', {
                 type: t(`pix.types.${draft.pixKeyType}` as const),
-                key: formatPixKey(draft.pixKeyType, draft.pixKey, draft.cpf),
+                key: formatPixKey(draft.pixKeyType, draft.pixKey, draft.taxId),
               })}
             </Text>
           ) : null}
@@ -268,7 +294,7 @@ function ReviewBlock({
   incomplete: boolean;
   children: ReactNode;
 }) {
-  const { t } = useTranslation('kyc');
+  const { t } = useKycTranslation();
   const accent = useAccent();
   const title = t(`stages.${stage}.title` as const);
 

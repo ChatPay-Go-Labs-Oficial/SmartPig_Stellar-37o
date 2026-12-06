@@ -1,3 +1,4 @@
+import type { KycCountry } from '@/lib/kyc/country';
 import type { KycDraft } from '@/lib/stores/kyc-draft.store';
 
 /**
@@ -19,9 +20,12 @@ export function hasBackSide(type: KycDocType): boolean {
   return type !== 'PASSPORT';
 }
 
-/** RG e CNH têm a versão digital em PDF, baixada do aplicativo gov.br. */
-export function hasDigitalPdf(type: KycDocType): boolean {
-  return type !== 'PASSPORT';
+/**
+ * RG e CNH têm a versão digital em PDF, baixada do aplicativo gov.br. No
+ * México e na Argentina, só a foto.
+ */
+export function hasDigitalPdf(type: KycDocType, country: KycCountry): boolean {
+  return country === 'BR' && type !== 'PASSPORT';
 }
 
 /** O que cada câmera fotografa. */

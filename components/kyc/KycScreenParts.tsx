@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Keyboard, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, StepHeader, V2Dialog } from '@/components/v2';
 import { V2Colors, V2Font, V2Layout } from '@/constants/theme-v2';
 import { useKycFlow } from '@/hooks/use-kyc-flow';
@@ -43,7 +43,7 @@ const HEADER_ROW_HEIGHT = 38;
  * (40k) e o rascunho fica salvo.
  */
 export function KycHeader({ progress, onBack, confirmClose = true, hidden }: KycHeaderProps) {
-  const { t } = useTranslation('kyc');
+  const { t } = useKycTranslation();
   const insets = useSafeAreaInsets();
   const { close } = useKycFlow();
   const [leaving, setLeaving] = useState(false);

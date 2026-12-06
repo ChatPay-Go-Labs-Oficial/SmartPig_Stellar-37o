@@ -12,6 +12,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { Camera, CameraView } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { V2Icon, V2Spinner } from '@/components/v2';
 import { CameraFrame } from '@/components/kyc/CameraFrame';
 import { LINK_HIT_SLOP, kycLayout, useKycColumn } from '@/components/kyc/KycScreenParts';
@@ -45,7 +46,7 @@ const OVAL_RATIO = 320 / 250;
  * photo). Sem voltar: o X fecha a câmera e volta para a tela anterior.
  */
 export default function KycCameraScreen() {
-  const { t } = useTranslation('kyc');
+  const { t, country } = useKycTranslation();
   const { t: tc } = useTranslation();
   const accent = useAccent();
   const insets = useSafeAreaInsets();
@@ -58,7 +59,7 @@ export default function KycCameraScreen() {
   const selfie = side === 'selfie';
   // O PDF da versão digital vale pela frente e pelo verso: o link fica só na
   // câmera da frente do RG e da CNH.
-  const offersPdf = side === 'front' && hasDigitalPdf(docType);
+  const offersPdf = side === 'front' && hasDigitalPdf(docType, country);
   const focused = useIsFocused();
   const pdf = useKycPdfPicker();
 

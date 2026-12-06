@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Icon } from '@/components/v2';
 import { DocumentThumb } from '@/components/kyc/DocumentArt';
 import { KycScreen } from '@/components/kyc/KycScreen';
@@ -12,7 +13,7 @@ import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /** Escolha do documento (41a). O RG vem marcado, como no Figma. */
 export default function KycDocumentScreen() {
-  const { t } = useTranslation('kyc');
+  const { t } = useKycTranslation();
   const { t: tc } = useTranslation();
   const accent = useAccent();
   const stored = useKycDraftStore((s) => s.draft.docType);

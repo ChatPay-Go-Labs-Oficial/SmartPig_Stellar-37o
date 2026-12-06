@@ -1,7 +1,12 @@
 import { common } from './locales/pt-BR/common';
 import { kyc } from './locales/pt-BR/kyc';
+import { kycAR } from './locales/pt-BR/kyc-ar';
+import { kycMX } from './locales/pt-BR/kyc-mx';
 import { locale } from './locales/pt-BR/locale';
 import { common as commonEs } from './locales/es/common';
+import { kyc as kycEs } from './locales/es/kyc';
+import { kycAR as kycAREs } from './locales/es/kyc-ar';
+import { kycMX as kycMXEs } from './locales/es/kyc-mx';
 import { locale as localeEs } from './locales/es/locale';
 
 /** Namespace de `t()` quando a tela não diz outro. */
@@ -9,10 +14,14 @@ export const defaultNS = 'common';
 
 /**
  * Textos por idioma e namespace. As chaves são tipadas a partir do pt-BR
- * (i18next.d.ts): chave errada não compila. Namespace que o espanhol ainda
- * não tem (kyc) cai no português, nunca na chave.
+ * (i18next.d.ts): chave errada não compila. O espanhol tem todas as chaves
+ * de cada namespace dele (Translation); namespace que ele ainda não tenha cai
+ * no português, nunca na chave.
+ *
+ * `kycMX` e `kycAR` têm só o que o cadastro do México e o da Argentina trocam
+ * no `kyc`; as telas leem os dois juntos por useKycTranslation.
  */
 export const resources = {
-  'pt-BR': { common, kyc, locale },
-  es: { common: commonEs, locale: localeEs },
+  'pt-BR': { common, kyc, kycMX, kycAR, locale },
+  es: { common: commonEs, kyc: kycEs, kycMX: kycMXEs, kycAR: kycAREs, locale: localeEs },
 } as const;

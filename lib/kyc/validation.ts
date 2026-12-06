@@ -1,6 +1,9 @@
+import type { KycCountry } from '@/lib/kyc/country';
+
 /**
- * Máscaras e validações dos campos do cadastro Pix (Brasil). Funções puras: o
- * rascunho guarda só os dígitos, e a máscara é aplicada na hora de mostrar.
+ * Máscaras e validações dos campos do cadastro. Funções puras: o rascunho
+ * guarda só os dígitos (ou as letras e os dígitos, na CURP e no código postal
+ * da Argentina), e a máscara é aplicada na hora de mostrar.
  */
 
 export const CPF_LENGTH = 11;
@@ -98,6 +101,123 @@ export function checkBirthDate(
 export function formatCep(value: string): string {
   const d = onlyDigits(value).slice(0, CEP_LENGTH);
   return d.length <= 5 ? d : `${d.slice(0, 5)}-${d.slice(5)}`;
+}
+
+// ─── México ──────────────────────────────────────────────────────────────────
+
+export const CURP_LENGTH = 18;
+/**
+ * Formato da CURP (RENAPO): quatro letras do nome, a data de nascimento
+ * (AAMMDD), o sexo (H, M ou X), o estado de nascimento (NE para quem nasceu
+ * fora), três consoantes internas, um caractere que diferencia e o dígito
+ * verificador.
+ */
+const CURP_FORMAT =
+  /^[A-Z][AEIOUX][A-Z]{2}\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])[HMX](AS|BC|BS|CC|CL|CM|CS|CH|DF|DG|GT|GR|HG|JC|MC|MN|MS|NT|NL|OC|PL|QT|QR|SP|SL|SR|TC|TS|TL|VZ|YN|ZS|NE)[B-DF-HJ-NP-TV-Z]{3}[A-Z\d]\d$/;
+const CURP_ALPHABET = '0123456789ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
+
+/** Só letras e dígitos, em maiúsculas: a CURP como o rascunho guarda. */
+export function normalizeCurp(value: string): string {
+  return value
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, CURP_LENGTH);
+}
+
+/** Formato e dígito verificador da CURP. */
+export function isValidCurp(value: string): boolean {
+  const curp = normalizeCurp(value);
+  if (!CURP_FORMAT.test(curp)) return false;
+  let sum = 0;
+  for (let i = 0; i < CURP_LENGTH - 1; i++) sum += CURP_ALPHABET.indexOf(curp[i]) * (18 - i);
+  return (10 - (sum % 10)) % 10 === Number(curp[CURP_LENGTH - 1]);
+}
+
+// ─── Argentina ───────────────────────────────────────────────────────────────
+
+export const CUIL_LENGTH = 11;
+const CUIL_WEIGHTS = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+/** Prefixos de pessoa física (20, 23, 24 e 27); os de empresa (30, 33, 34) não. */
+const CUIL_PERSON_PREFIX = /^(20|23|24|27)/;
+
+/** 00-00000000-0, montada enquanto a pessoa digita. */
+export function formatCuil(value: string): string {
+  const d = onlyDigits(value).slice(0, CUIL_LENGTH);
+  if (d.length <= 2) return d;
+  if (d.length <= 10) return `${d.slice(0, 2)}-${d.slice(2)}`;
+  return `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}`;
+}
+
+/** Prefixo de pessoa física e dígito verificador (módulo 11) do CUIL. */
+export function isValidCuil(value: string): boolean {
+  const d = onlyDigits(value);
+  if (d.length !== CUIL_LENGTH || !CUIL_PERSON_PREFIX.test(d)) return false;
+  const sum = CUIL_WEIGHTS.reduce((total, weight, i) => total + weight * Number(d[i]), 0);
+  const rest = 11 - (sum % 11);
+  const check = rest === 11 ? 0 : rest === 10 ? 9 : rest;
+  return check === Number(d[10]);
+}
+
+// ─── Identificação por país ──────────────────────────────────────────────────
+
+/** Tamanho da identificação: CPF, CURP ou CUIL. */
+export const TAX_ID_LENGTH: Record<KycCountry, number> = {
+  BR: CPF_LENGTH,
+  MX: CURP_LENGTH,
+  AR: CUIL_LENGTH,
+};
+
+/** O que o rascunho guarda do que foi digitado na identificação. */
+export function normalizeTaxId(country: KycCountry, value: string): string {
+  return country === 'MX'
+    ? normalizeCurp(value)
+    : onlyDigits(value).slice(0, TAX_ID_LENGTH[country]);
+}
+
+/** A identificação com a máscara do país (a CURP não tem). */
+export function formatTaxId(country: KycCountry, value: string): string {
+  switch (country) {
+    case 'BR':
+      return formatCpf(value);
+    case 'MX':
+      return normalizeCurp(value);
+    case 'AR':
+      return formatCuil(value);
+  }
+}
+
+export function isValidTaxId(country: KycCountry, value: string): boolean {
+  switch (country) {
+    case 'BR':
+      return isValidCpf(value);
+    case 'MX':
+      return isValidCurp(value);
+    case 'AR':
+      return isValidCuil(value);
+  }
+}
+
+// ─── Código postal (México e Argentina) ──────────────────────────────────────
+
+/**
+ * México: 5 dígitos. Argentina: o código antigo de 4 dígitos ou o CPA de 8
+ * caracteres (C1043AAZ).
+ */
+export const POSTAL_CODE_MAX_LENGTH: Record<Exclude<KycCountry, 'BR'>, number> = {
+  MX: 5,
+  AR: 8,
+};
+const AR_CPA = /^[A-Z]\d{4}[A-Z]{3}$/;
+
+/** O código postal como o rascunho guarda: dígitos no México; letras maiúsculas e dígitos na Argentina. */
+export function normalizePostalCode(country: Exclude<KycCountry, 'BR'>, value: string): string {
+  const clean =
+    country === 'MX' ? onlyDigits(value) : value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return clean.slice(0, POSTAL_CODE_MAX_LENGTH[country]);
+}
+
+export function isValidPostalCode(country: Exclude<KycCountry, 'BR'>, value: string): boolean {
+  return country === 'MX' ? /^\d{5}$/.test(value) : /^\d{4}$/.test(value) || AR_CPA.test(value);
 }
 
 // Letras (com acento), espaço, apóstrofo, ponto e hífen: "Ana Maria",

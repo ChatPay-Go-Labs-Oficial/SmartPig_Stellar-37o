@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
+import { isKycCountry, type KycCountry } from '@/lib/kyc/country';
 import { isKycDocType, type KycDocType } from '@/lib/kyc/documents';
 import { isPixKeyType, type PixKeyType } from '@/lib/kyc/pix-key';
 
@@ -35,24 +36,37 @@ export type KycStage = (typeof KYC_STAGES)[number];
 export const KYC_DATA_SCREENS = ['name', 'identity', 'cep', 'address'] as const;
 export type KycDataScreen = (typeof KYC_DATA_SCREENS)[number];
 
+/**
+ * Telas de "Seus dados" do país. Fora do Brasil não há busca pelo código
+ * postal: da identificação a pessoa segue direto para o endereço (40q, 40t).
+ */
+export function dataScreensFor(country: KycCountry): readonly KycDataScreen[] {
+  return country === 'BR' ? KYC_DATA_SCREENS : KYC_DATA_SCREENS.filter((s) => s !== 'cep');
+}
+
 export interface KycDraft {
+  /** País do cadastro; vazio no rascunho de antes da escolha do país (o do Brasil). */
+  country: KycCountry | '';
   firstName: string;
   lastName: string;
   /** Só quando o login não trouxe e-mail (40g). */
   email: string;
-  /** 11 dígitos, sem máscara. */
-  cpf: string;
+  /** CPF (11 dígitos), CURP (18 letras e dígitos) ou CUIL (11 dígitos), sem máscara. */
+  taxId: string;
   /** DDMMAAAA, sem máscara. */
   birthDate: string;
-  /** 8 dígitos, sem máscara. */
+  /**
+   * CEP (8 dígitos) ou código postal: 5 dígitos no México; 4 dígitos ou o CPA
+   * (C1043AAZ) na Argentina. Sem máscara.
+   */
   cep: string;
   street: string;
   number: string;
   complement: string;
   neighborhood: string;
-  /** Da consulta do CEP ou da lista do IBGE (40n). */
+  /** Da consulta do CEP ou da lista de cidades do estado (40n). */
   city: string;
-  /** UF: da consulta do CEP ou escolhida na lista (40m). */
+  /** Código do estado (lib/kyc/places): da consulta do CEP ou escolhido na lista (40m). */
   state: string;
   /** CEP a que rua, bairro, cidade e UF se referem. */
   addressCep: string;
@@ -73,9 +87,14 @@ export interface KycDraft {
   pixKeyType: PixKeyType | '';
   /**
    * O que a pessoa digitou para a chave (e-mail, dígitos do celular ou chave
-   * aleatória). No CPF fica vazio: vale o `cpf` acima.
+   * aleatória). No CPF fica vazio: vale o `taxId` acima.
    */
   pixKey: string;
+  /**
+   * Conta dos saques no México (CLABE) e na Argentina (CBU, CVU ou alias), no
+   * lugar da chave Pix (42i).
+   */
+  account: string;
   /**
    * Aceite dos termos da BlindPay (42f → 42b): o `tos_id` que a página dos
    * termos devolve. Vale para um envio só.
@@ -91,10 +110,11 @@ export interface KycDraft {
 }
 
 export const EMPTY_KYC_DRAFT: KycDraft = {
+  country: '',
   firstName: '',
   lastName: '',
   email: '',
-  cpf: '',
+  taxId: '',
   birthDate: '',
   cep: '',
   street: '',
@@ -112,14 +132,22 @@ export const EMPTY_KYC_DRAFT: KycDraft = {
   selfieUrl: '',
   pixKeyType: '',
   pixKey: '',
+  account: '',
   tosId: '',
   submittedTosId: '',
   trustlineXdr: '',
 };
 
-/** Algum campo já preenchido? */
+/** País do rascunho; o sem país é o do Brasil, de antes da escolha. */
+export function draftCountry(draft: KycDraft): KycCountry {
+  return draft.country || 'BR';
+}
+
+/** Algum campo já preenchido? O país não conta: vem da escolha, não da pessoa no cadastro. */
 export function hasDraftData(draft: KycDraft): boolean {
-  return Object.entries(draft).some(([key, value]) => key !== 'addressSource' && value !== '');
+  return Object.entries(draft).some(
+    ([key, value]) => key !== 'addressSource' && key !== 'country' && value !== '',
+  );
 }
 
 interface StoredDraft {
@@ -143,6 +171,11 @@ interface KycDraftState {
   hydrate: (owner: string) => Promise<void>;
   update: (patch: Partial<KycDraft>) => void;
   setResumeAt: (screen: KycDataScreen | null) => void;
+  /**
+   * O cadastro abre no país da conta. O rascunho de outro país sai: a
+   * identificação, o endereço, o documento e a conta de lá não valem aqui.
+   */
+  adoptCountry: (country: KycCountry) => void;
   completeStage: (stage: KycStage) => void;
   /** Grava agora o que está esperando a digitação parar. */
   flush: () => Promise<void>;
@@ -171,7 +204,13 @@ function parseStored(raw: string | null, owner: string): StoredDraft | null {
     const resumeAt = (KYC_DATA_SCREENS as readonly unknown[]).includes(value.resumeAt)
       ? (value.resumeAt as KycDataScreen)
       : null;
-    const draft: KycDraft = { ...EMPTY_KYC_DRAFT, ...value.draft };
+    const stored = value.draft as Partial<KycDraft> & { cpf?: unknown };
+    const draft: KycDraft = { ...EMPTY_KYC_DRAFT, ...stored };
+    // Rascunho de antes do país: o CPF ficava em `cpf`.
+    if (!draft.taxId && typeof stored.cpf === 'string') draft.taxId = stored.cpf;
+    delete (draft as { cpf?: unknown }).cpf;
+    if (!isKycCountry(draft.country)) draft.country = '';
+    if (typeof draft.account !== 'string') draft.account = '';
     if (!isKycDocType(draft.docType)) draft.docType = '';
     if (draft.docSource !== 'camera' && draft.docSource !== 'pdf') draft.docSource = '';
     if (!isPixKeyType(draft.pixKeyType)) draft.pixKeyType = '';
@@ -272,6 +311,19 @@ export const useKycDraftStore = create<KycDraftState>()((set, get) => {
       if (get().resumeAt === screen) return;
       set({ resumeAt: screen });
       scheduleWrite();
+    },
+
+    adoptCountry: (country) => {
+      const { draft } = get();
+      if (draft.country === country) return;
+      const sameCountry = draftCountry(draft) === country;
+      if (sameCountry || !hasDraftData(draft)) {
+        set({ draft: { ...draft, country } });
+      } else {
+        set({ draft: { ...EMPTY_KYC_DRAFT, country }, completed: [], resumeAt: null });
+      }
+      cancelPendingWrite();
+      void write();
     },
 
     completeStage: (stage) => {

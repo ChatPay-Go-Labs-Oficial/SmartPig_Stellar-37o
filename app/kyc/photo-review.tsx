@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Dialog } from '@/components/v2';
 import { DocumentExample, DocumentThumb, PhotoBox } from '@/components/kyc/DocumentArt';
 import { KycChecklist } from '@/components/kyc/KycChecklist';
@@ -37,7 +38,7 @@ const STEP: Record<KycPhotoSide, number> = { front: 1.5, back: 2, selfie: 3 };
  * sem chave válida, a tela não abre e o cadastro volta à abertura.
  */
 export default function KycPhotoReviewScreen() {
-  const { t } = useTranslation('kyc');
+  const { t } = useKycTranslation();
   const { t: tc } = useTranslation();
   const accent = useAccent();
   const params = useLocalSearchParams<{ side?: string; file?: string }>();

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera } from 'expo-camera';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Icon } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { LINK_HIT_SLOP } from '@/components/kyc/KycScreenParts';
@@ -27,13 +27,13 @@ const STEP: Record<KycPhotoSide, number> = { front: 1, back: 1.5, selfie: 2 };
  * câmera abre direto. Do RG e da CNH, o PDF da versão digital é a outra saída.
  */
 export default function KycCameraDeniedScreen() {
-  const { t } = useTranslation('kyc');
+  const { t, country } = useKycTranslation();
   const accent = useAccent();
   const params = useLocalSearchParams<{ side?: string }>();
   const side: KycPhotoSide = isKycPhotoSide(params.side) ? params.side : 'front';
   const storedType = useKycDraftStore((s) => s.draft.docType);
   const docType = isKycDocType(storedType) ? storedType : 'ID_CARD';
-  const offersPdf = side !== 'selfie' && hasDigitalPdf(docType);
+  const offersPdf = side !== 'selfie' && hasDigitalPdf(docType, country);
   const pdf = useKycPdfPicker();
   const inSettings = useRef(false);
 

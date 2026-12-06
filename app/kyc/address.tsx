@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Icon, V2SelectField, V2TextField } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { LINK_HIT_SLOP, useKycColumn } from '@/components/kyc/KycScreenParts';
@@ -12,7 +12,15 @@ import {
   useKeyboardOnArrival,
   useKycResumePoint,
 } from '@/hooks/use-kyc-flow';
-import { CEP_LENGTH, formatCep, onlyDigits } from '@/lib/kyc/validation';
+import { findPlaceState } from '@/lib/kyc/places';
+import {
+  CEP_LENGTH,
+  POSTAL_CODE_MAX_LENGTH,
+  formatCep,
+  isValidPostalCode,
+  normalizePostalCode,
+  onlyDigits,
+} from '@/lib/kyc/validation';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 const MAX_LENGTH = {
@@ -38,9 +46,12 @@ const COMPLEMENT_LABEL_WIDTH = 166;
  * (40j), com o estado e a cidade escolhidos em listas (40m e 40n), nunca
  * digitados. À mão, o CEP é opcional: quem não o sabe chega aqui sem ele
  * (40p). Concluir volta à abertura com "Seus dados" concluída (40f).
+ *
+ * No México e na Argentina o endereço é sempre preenchido à mão (40q, 40t):
+ * não há busca pelo código postal, e ele é obrigatório.
  */
 export default function KycAddressScreen() {
-  const { t } = useTranslation(['kyc', 'common']);
+  const { t, country } = useKycTranslation();
   const accent = useAccent();
   const { notice } = useLocalSearchParams<{ notice?: string }>();
   const draft = useKycDraftStore((s) => s.draft);
@@ -63,20 +74,29 @@ export default function KycAddressScreen() {
   const pairStyle = stacked ? styles.stack : styles.row;
   const halfStyle = stacked ? undefined : styles.half;
 
-  const manual = draft.addressSource !== 'cep';
+  const foreign = country !== 'BR';
+  const manual = foreign || draft.addressSource !== 'cep';
   // Na chegada o foco vai para o número (40e) ou para a rua (40j), se vazios.
-  const [focusOnArrival] = useState(() => (manual ? !filled(draft.street) : !draft.number));
+  // Fora do Brasil o código postal é obrigatório e vem antes: começa por ele.
+  const [firstField] = useState<'postalCode' | 'street' | 'number' | null>(() => {
+    if (!manual) return draft.number ? null : 'number';
+    if (foreign && draft.cep === '') return 'postalCode';
+    return filled(draft.street) ? null : 'street';
+  });
+  const focusOnArrival = firstField !== null;
   useKeyboardOnArrival(focusOnArrival);
   const valid =
     filled(draft.number) &&
     (!manual ||
-      ((draft.cep.length === 0 || draft.cep.length === CEP_LENGTH) &&
+      ((foreign
+        ? isValidPostalCode(country, draft.cep)
+        : draft.cep.length === 0 || draft.cep.length === CEP_LENGTH) &&
         filled(draft.street) &&
         filled(draft.neighborhood) &&
         filled(draft.state) &&
         filled(draft.city)));
 
-  const noticeText = !manual
+  const noticeText = !manual || foreign
     ? null
     : notice === 'not_found'
       ? t('address.notFound')
@@ -92,8 +112,15 @@ export default function KycAddressScreen() {
     .filter(Boolean)
     .join(' · ');
 
+  // Forma curta do estado no campo: "MG", "CDMX", "CABA".
+  const stateLabel = draft.state
+    ? (findPlaceState(country, draft.state)?.short ?? draft.state)
+    : '';
+
   function changeCep(text: string) {
-    const cep = onlyDigits(text).slice(0, CEP_LENGTH);
+    const cep = foreign
+      ? normalizePostalCode(country, text)
+      : onlyDigits(text).slice(0, CEP_LENGTH);
     if (cep === draft.cep) return;
     // Estado e cidade ficam: estão à vista, e a pessoa os troca na lista.
     update({ cep, addressCep: cep });
@@ -139,7 +166,7 @@ export default function KycAddressScreen() {
         value={draft.number}
         onChangeText={(number) => update({ number })}
         placeholder={t('address.numberPlaceholder')}
-        autoFocus={!manual && !draft.number}
+        autoFocus={firstField === 'number'}
         // Aceita "S/N" e "120A".
         keyboardType="numbers-and-punctuation"
         autoCapitalize="characters"
@@ -185,14 +212,21 @@ export default function KycAddressScreen() {
           ) : null}
           <V2TextField
             label={t('cep.label')}
-            optional
-            value={formatCep(draft.cep)}
+            optional={!foreign}
+            value={foreign ? draft.cep : formatCep(draft.cep)}
             onChangeText={changeCep}
             placeholder={t('cep.placeholder')}
-            keyboardType="number-pad"
+            // O CPA argentino tem letras (C1043AAZ).
+            keyboardType={country === 'AR' ? 'default' : 'number-pad'}
+            autoCapitalize="characters"
+            autoCorrect={false}
             autoComplete="postal-code"
             textContentType="postalCode"
-            maxLength={9}
+            maxLength={foreign ? POSTAL_CODE_MAX_LENGTH[country] : 9}
+            autoFocus={firstField === 'postalCode'}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => streetRef.current?.focus()}
           />
           <V2TextField
             ref={streetRef}
@@ -200,7 +234,7 @@ export default function KycAddressScreen() {
             value={draft.street}
             onChangeText={(street) => update({ street })}
             placeholder={t('address.streetPlaceholder')}
-            autoFocus={!filled(draft.street)}
+            autoFocus={firstField === 'street'}
             autoCapitalize="words"
             autoComplete="address-line1"
             textContentType="streetAddressLine1"
@@ -225,9 +259,10 @@ export default function KycAddressScreen() {
           />
           <View style={pairStyle}>
             <V2SelectField
-              style={stacked ? undefined : styles.state}
+              // Os nomes das províncias argentinas não têm sigla: meia coluna.
+              style={stacked ? undefined : country === 'AR' ? styles.half : styles.state}
               label={t('address.state')}
-              value={draft.state}
+              value={stateLabel}
               placeholder={t('address.statePlaceholder')}
               onPress={chooseState}
             />

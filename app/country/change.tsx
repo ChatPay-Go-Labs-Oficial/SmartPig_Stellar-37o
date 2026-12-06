@@ -8,8 +8,8 @@ import { LocaleScreen } from '@/components/country/LocaleScreen';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useCountry, useLocaleActions } from '@/hooks/use-locale';
 import type { KycStatus } from '@/lib/api/blindpay';
-import type { CountryCode } from '@/lib/locale/countries';
-import { useKycStatus } from '@/lib/queries/blindpay.queries';
+import { isCountryCode, type CountryCode } from '@/lib/locale/countries';
+import { useBlindPayReceiver, useKycStatus } from '@/lib/queries/blindpay.queries';
 import { useAuthStore } from '@/lib/stores/auth.store';
 
 /** Cadastro aprovado ou em análise: a troca de país pede confirmação (49d). */
@@ -20,11 +20,6 @@ const STATUSES_WITH_CADASTRO: readonly KycStatus[] = [
   'COMPLIANCE_REQUEST',
 ];
 
-/**
- * País do cadastro existente. A situação do KYC não diz o país, e até o
- * backend ter o cadastro por país todo cadastro feito no app é o do Brasil.
- */
-const CADASTRO_COUNTRY: CountryCode = 'BR';
 
 /**
  * País onde você mora, pelas Preferências (49b), com o país atual marcado.
@@ -36,6 +31,10 @@ export default function CountryChangeScreen() {
   const { t } = useTranslation('locale');
   const contractId = useAuthStore((s) => s.contractId);
   const { data: kyc } = useKycStatus(contractId);
+  const { data: receiver } = useBlindPayReceiver(contractId);
+  // País do cadastro existente; o backend de antes do país não o manda, e
+  // todo cadastro de antes dele é o do Brasil.
+  const cadastroCountry: CountryCode = isCountryCode(receiver?.country) ? receiver.country : 'BR';
   const current = useCountry();
   const { setCountry } = useLocaleActions();
   const [pending, setPending] = useState<CountryCode | null>(null);
@@ -48,7 +47,7 @@ export default function CountryChangeScreen() {
 
   const select = (country: CountryCode) => {
     if (country === current) return;
-    if (hasCadastro && country !== CADASTRO_COUNTRY) setPending(country);
+    if (hasCadastro && country !== cadastroCountry) setPending(country);
     else apply(country);
   };
 
@@ -68,7 +67,7 @@ export default function CountryChangeScreen() {
       >
         <View style={styles.body}>
           <Text style={styles.message}>
-            {t('switch.message', { country: t(`countries.${CADASTRO_COUNTRY}.withArticle`) })}
+            {t('switch.message', { country: t(`countries.${cadastroCountry}.withArticle`) })}
           </Text>
           <Button3D
             label={t('switch.confirm')}

@@ -4,7 +4,8 @@ import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { CommonActions } from '@react-navigation/native';
 import { documentsReady, documentsResumeRoutes, type KycRoute } from '@/lib/kyc/documents';
 import {
-  KYC_DATA_SCREENS,
+  dataScreensFor,
+  draftCountry,
   useKycDraftStore,
   type KycDataScreen,
   type KycDraft,
@@ -21,20 +22,24 @@ export function nextKycRoutes(
   completed: readonly KycStage[],
   draft: KycDraft,
 ): KycRoute[] | null {
+  const country = draftCountry(draft);
   if (resumeAt) {
-    return KYC_DATA_SCREENS.slice(0, KYC_DATA_SCREENS.indexOf(resumeAt) + 1).map((name) => ({
-      name,
-    }));
+    const screens = dataScreensFor(country);
+    // O código postal só existe no Brasil: fora dele, a retomada vai ao endereço.
+    const until = screens.includes(resumeAt) ? resumeAt : 'address';
+    return screens.slice(0, screens.indexOf(until) + 1).map((name) => ({ name }));
   }
   if (!completed.includes('data')) return [{ name: 'name' }];
   // Um "Editar" na revisão pode ter parado no meio de uma foto nova.
   if (!completed.includes('documents') || !documentsReady(draft)) {
     return documentsResumeRoutes(draft);
   }
-  // A chave escolhida fica no rascunho: a 42a abre com ela marcada. Com tudo
-  // feito (enviado e recusado, "Refazer"), a revisão, por cima da chave.
-  if (!completed.includes('pix')) return [{ name: 'pix' }];
-  return [{ name: 'pix' }, { name: 'review' }];
+  // A chave escolhida fica no rascunho: a 42a abre com ela marcada (fora do
+  // Brasil, a 42i com a conta). Com tudo feito (enviado e recusado,
+  // "Refazer"), a revisão, por cima da chave.
+  const payout = country === 'BR' ? 'pix' : 'account';
+  if (!completed.includes('pix')) return [{ name: payout }];
+  return [{ name: payout }, { name: 'review' }];
 }
 
 /** A revisão (42b) está na pilha: a pessoa veio de um "Editar". */
@@ -65,7 +70,7 @@ export function useOpenKycReview() {
   }, [navigation]);
 }
 
-/** Navegação do cadastro Pix (pilha app/kyc, aberta por cima das abas). */
+/** Navegação do cadastro (pilha app/kyc, aberta por cima das abas). */
 export function useKycFlow() {
   const navigation = useNavigation();
 

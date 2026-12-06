@@ -1,56 +1,62 @@
 import { useRef, useState } from 'react';
 import type { TextInput } from 'react-native';
 import { router } from 'expo-router';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2TextField } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { useKeyboardOnArrival, useKycResumePoint } from '@/hooks/use-kyc-flow';
 import {
   BIRTH_DATE_LENGTH,
-  CPF_LENGTH,
+  TAX_ID_LENGTH,
   checkBirthDate,
-  formatCpf,
   formatDateBR,
-  isValidCpf,
+  formatTaxId,
+  isValidTaxId,
+  normalizeTaxId,
   onlyDigits,
 } from '@/lib/kyc/validation';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
+/** Tamanho do campo com a máscara: 000.000.000-00 e 00-00000000-0. */
+const TAX_ID_MAX_LENGTH = { BR: 14, MX: 18, AR: 13 } as const;
+
 /**
- * Seus dados, passo 2: CPF e data de nascimento (40c). O CPF é conferido pelos
- * dígitos verificadores assim que tem os 11 números (40h), e a idade antes de
- * seguir (40l): menor de 18 não continua.
+ * Seus dados, passo 2: CPF e data de nascimento (40c); no México a CURP, na
+ * Argentina o CUIL. A identificação é conferida pelo dígito verificador assim
+ * que está completa (40h), e a idade antes de seguir (40l): menor de 18 não
+ * continua.
  */
 export default function KycIdentityScreen() {
-  const { t } = useTranslation(['kyc', 'common']);
+  const { t, country } = useKycTranslation();
+  const taxIdLength = TAX_ID_LENGTH[country];
   const draft = useKycDraftStore((s) => s.draft);
   const update = useKycDraftStore((s) => s.update);
   useKycResumePoint('identity');
 
   const birthDateRef = useRef<TextInput>(null);
   const [initialFocus] = useState(() =>
-    draft.cpf.length < CPF_LENGTH
-      ? 'cpf'
+    draft.taxId.length < taxIdLength
+      ? 'taxId'
       : draft.birthDate.length < BIRTH_DATE_LENGTH
         ? 'birthDate'
         : null,
   );
   useKeyboardOnArrival(initialFocus !== null);
 
-  const cpfComplete = draft.cpf.length === CPF_LENGTH;
-  const cpfValid = cpfComplete && isValidCpf(draft.cpf);
+  const taxIdComplete = draft.taxId.length === taxIdLength;
+  const taxIdValid = taxIdComplete && isValidTaxId(country, draft.taxId);
   const birthDateComplete = draft.birthDate.length === BIRTH_DATE_LENGTH;
   const birthDateProblem = birthDateComplete ? checkBirthDate(draft.birthDate) : null;
-  const valid = cpfValid && birthDateComplete && birthDateProblem === null;
+  const valid = taxIdValid && birthDateComplete && birthDateProblem === null;
 
-  function changeCpf(text: string) {
-    const cpf = onlyDigits(text).slice(0, CPF_LENGTH);
-    update({ cpf });
-    // CPF completo e certo: o foco segue para a data.
+  function changeTaxId(text: string) {
+    const taxId = normalizeTaxId(country, text);
+    update({ taxId });
+    // Completo e certo: o foco segue para a data.
     if (
-      cpf !== draft.cpf &&
-      cpf.length === CPF_LENGTH &&
-      isValidCpf(cpf) &&
+      taxId !== draft.taxId &&
+      taxId.length === taxIdLength &&
+      isValidTaxId(country, taxId) &&
       draft.birthDate.length < BIRTH_DATE_LENGTH
     ) {
       birthDateRef.current?.focus();
@@ -59,7 +65,13 @@ export default function KycIdentityScreen() {
 
   function submit() {
     if (!valid) return;
-    router.push('/kyc/cep');
+    if (country === 'BR') {
+      router.push('/kyc/cep');
+      return;
+    }
+    // Fora do Brasil não há busca pelo código postal: o endereço é digitado.
+    if (draft.addressSource !== 'manual') update({ addressSource: 'manual' });
+    router.push('/kyc/address');
   }
 
   return (
@@ -74,14 +86,17 @@ export default function KycIdentityScreen() {
     >
       <V2TextField
         label={t('identity.cpf')}
-        value={formatCpf(draft.cpf)}
-        onChangeText={changeCpf}
-        error={cpfComplete && !cpfValid ? t('identity.cpfInvalid') : null}
+        value={formatTaxId(country, draft.taxId)}
+        onChangeText={changeTaxId}
+        error={taxIdComplete && !taxIdValid ? t('identity.cpfInvalid') : null}
         placeholder={t('identity.cpfPlaceholder')}
-        autoFocus={initialFocus === 'cpf'}
-        keyboardType="number-pad"
+        autoFocus={initialFocus === 'taxId'}
+        // A CURP tem letras.
+        keyboardType={country === 'MX' ? 'default' : 'number-pad'}
+        autoCapitalize={country === 'MX' ? 'characters' : 'none'}
+        autoCorrect={false}
         autoComplete="off"
-        maxLength={14}
+        maxLength={TAX_ID_MAX_LENGTH[country]}
       />
       <V2TextField
         ref={birthDateRef}

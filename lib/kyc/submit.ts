@@ -9,21 +9,30 @@ import {
   type CreateReceiverRequest,
 } from '@/lib/api/blindpay';
 import { submitTrustlineXdr } from '@/lib/api/etherfuse-ramp';
+import { bankAccountDetails, isValidAccount, sameStoredAccount } from '@/lib/kyc/bank-account';
 import { findCepByAddress } from '@/lib/kyc/cep';
 import { documentsReady, isKycDocType } from '@/lib/kyc/documents';
 import { isPixKeyType, pixKeyForSubmit } from '@/lib/kyc/pix-key';
-import { brDateToIso, cleanName, formatCep, isValidCpf, onlyDigits } from '@/lib/kyc/validation';
+import {
+  brDateToIso,
+  cleanName,
+  formatCep,
+  isValidPostalCode,
+  isValidTaxId,
+  normalizeTaxId,
+} from '@/lib/kyc/validation';
 import { signBlindPayXdr } from '@/lib/queries/blindpay-ramp.queries';
-import { useKycDraftStore, type KycDraft } from '@/lib/stores/kyc-draft.store';
+import { draftCountry, useKycDraftStore, type KycDraft } from '@/lib/stores/kyc-draft.store';
 
 /**
- * Envio do cadastro Pix (42b → 42d): o que o cadastro antigo fazia em três
- * telas, em sequência, com o rascunho como fonte.
+ * Envio do cadastro (42b → 42d): o que o cadastro antigo fazia em três telas,
+ * em sequência, com o rascunho como fonte. O país é o do rascunho.
  *
  * 1. Cadastro na BlindPay: cria; recusado, refaz (`resubmit`, que pede um
- *    aceite novo dos termos); em qualquer outra situação, já foi. Sem o CEP,
- *    o app o acha antes pelo endereço.
- * 2. Chave Pix: cria a conta se a chave ainda não estiver lá.
+ *    aceite novo dos termos); em qualquer outra situação, já foi. No Brasil,
+ *    sem o CEP, o app o acha antes pelo endereço.
+ * 2. Conta dos saques: a chave Pix no Brasil, a CLABE no México e o CBU, CVU
+ *    ou alias na Argentina; criada se ainda não estiver lá.
  * 3. Carteira: registra o endereço Stellar se ainda não estiver lá.
  * 4. Autorização para a carteira receber a moeda da BlindPay, assinada no
  *    aparelho com a biometria (a rede de teste pede; na principal, a moeda já
@@ -34,8 +43,12 @@ import { useKycDraftStore, type KycDraft } from '@/lib/stores/kyc-draft.store';
  * sem duplicar nada.
  */
 
-/** Nome da conta Pix na BlindPay, o mesmo do cadastro antigo. */
-const BANK_ACCOUNT_NAME = 'Minha conta Pix';
+/** Nome da conta na BlindPay; o do Pix é o mesmo do cadastro antigo. */
+const BANK_ACCOUNT_NAME = {
+  BR: 'Minha conta Pix',
+  MX: 'Minha conta SPEI',
+  AR: 'Minha conta para transferências',
+} as const;
 
 /**
  * Por que o envio parou: sem conexão, erro do servidor, CEP não achado pelo
@@ -54,11 +67,14 @@ export class KycSubmitError extends Error {
 
 /** Seus dados completos: um "Editar" na revisão pode ter parado no meio. */
 export function kycDataReady(draft: KycDraft, loginEmail: string | null): boolean {
+  const country = draftCountry(draft);
   return (
     cleanName(draft.firstName) !== '' &&
     cleanName(draft.lastName) !== '' &&
     (loginEmail ?? draft.email.trim()) !== '' &&
-    isValidCpf(draft.cpf) &&
+    isValidTaxId(country, draft.taxId) &&
+    // No Brasil o CEP é opcional (40p); fora, obrigatório.
+    (country === 'BR' || isValidPostalCode(country, draft.cep)) &&
     brDateToIso(draft.birthDate) !== null &&
     draft.street.trim() !== '' &&
     draft.number.trim() !== '' &&
@@ -67,11 +83,16 @@ export function kycDataReady(draft: KycDraft, loginEmail: string | null): boolea
   );
 }
 
-/** Chave Pix escolhida e válida (a de CPF segue o CPF dos dados). */
+/**
+ * Conta dos saques escolhida e válida: a chave Pix (a de CPF segue o CPF dos
+ * dados) ou, fora do Brasil, a conta digitada.
+ */
 export function pixKeyReady(draft: KycDraft): boolean {
+  const country = draftCountry(draft);
+  if (country !== 'BR') return isValidAccount(country, draft.account);
   return (
     isPixKeyType(draft.pixKeyType) &&
-    pixKeyForSubmit(draft.pixKeyType, draft.pixKey, draft.cpf) !== null
+    pixKeyForSubmit(draft.pixKeyType, draft.pixKey, draft.taxId) !== null
   );
 }
 
@@ -80,13 +101,17 @@ export function kycDraftReady(draft: KycDraft, loginEmail: string | null): boole
   return kycDataReady(draft, loginEmail) && documentsReady(draft) && pixKeyReady(draft);
 }
 
-/** O cadastro como a BlindPay recebe, com o CEP de `postalCodeFor`. */
+/**
+ * O cadastro como a BlindPay recebe, com o CEP de `postalCodeFor`. O país do
+ * documento é o do cadastro.
+ */
 export function receiverRequest(
   draft: KycDraft,
   userId: string,
   loginEmail: string | null,
   postalCode: string,
 ): CreateReceiverRequest {
+  const country = draftCountry(draft);
   const birthDate = brDateToIso(draft.birthDate);
   const line2 = [draft.complement.trim(), draft.neighborhood.trim()].filter(Boolean).join(', ');
   return {
@@ -94,8 +119,8 @@ export function receiverRequest(
     email: loginEmail ?? draft.email.trim(),
     firstName: cleanName(draft.firstName),
     lastName: cleanName(draft.lastName),
-    taxId: onlyDigits(draft.cpf),
-    country: 'BR',
+    taxId: normalizeTaxId(country, draft.taxId),
+    country,
     type: 'individual',
     kycType: 'standard',
     addressLine1: `${draft.street.trim()}, ${draft.number.trim()}`,
@@ -104,7 +129,7 @@ export function receiverRequest(
     stateProvinceRegion: draft.state,
     postalCode,
     dateOfBirth: birthDate ? `${birthDate}T00:00:00Z` : undefined,
-    idDocCountry: 'BR',
+    idDocCountry: country,
     idDocType: isKycDocType(draft.docType) ? draft.docType : undefined,
     idDocFrontUrl: draft.docFrontUrl,
     idDocBackUrl: draft.docBackUrl || undefined,
@@ -115,9 +140,11 @@ export function receiverRequest(
 
 /**
  * O CEP do cadastro, que a BlindPay exige (sandbox, 06/12/2026): o digitado
- * ou, para quem não sabe o CEP (40p), o achado pelo endereço.
+ * ou, para quem não sabe o CEP (40p), o achado pelo endereço. Fora do Brasil,
+ * o código postal digitado (obrigatório).
  */
 async function postalCodeFor(draft: KycDraft): Promise<string> {
+  if (draftCountry(draft) !== 'BR') return draft.cep;
   if (draft.cep) return formatCep(draft.cep);
   const found = await findCepByAddress({
     street: draft.street,
@@ -175,10 +202,14 @@ export async function submitKycDraft({
     let receiver = await findReceiver(userId);
     ensureOwner();
     const draft = store().draft;
-    const pixKey = isPixKeyType(draft.pixKeyType)
-      ? pixKeyForSubmit(draft.pixKeyType, draft.pixKey, draft.cpf)
-      : null;
-    if (!pixKey) throw new KycSubmitError('server');
+    const country = draftCountry(draft);
+    const pixKey =
+      country === 'BR' && isPixKeyType(draft.pixKeyType)
+        ? pixKeyForSubmit(draft.pixKeyType, draft.pixKey, draft.taxId)
+        : null;
+    if (country === 'BR' ? !pixKey : !isValidAccount(country, draft.account)) {
+      throw new KycSubmitError('server');
+    }
 
     if (!receiver || receiver.kycStatus === 'REJECTED') {
       const postalCode = await postalCodeFor(draft);
@@ -193,8 +224,22 @@ export async function submitKycDraft({
       if (!receiver) throw new KycSubmitError('server');
     }
 
-    if (!(receiver.bankAccounts ?? []).some((account) => account.pixKey === pixKey)) {
-      await createBankAccount({ userId, name: BANK_ACCOUNT_NAME, pixKey });
+    const accounts = receiver.bankAccounts ?? [];
+    if (country === 'BR') {
+      if (pixKey && !accounts.some((account) => account.pixKey === pixKey)) {
+        await createBankAccount({ userId, name: BANK_ACCOUNT_NAME.BR, pixKey });
+        ensureOwner();
+      }
+    } else if (
+      !accounts.some((account) => sameStoredAccount(country, draft.account, account.details))
+    ) {
+      // A conta precisa estar no nome da pessoa: o titular é o nome do cadastro.
+      const holder = `${cleanName(draft.firstName)} ${cleanName(draft.lastName)}`;
+      await createBankAccount({
+        userId,
+        name: BANK_ACCOUNT_NAME[country],
+        ...bankAccountDetails(country, draft.account, holder),
+      });
       ensureOwner();
     }
 

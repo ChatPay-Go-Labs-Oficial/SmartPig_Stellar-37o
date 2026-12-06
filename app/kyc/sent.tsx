@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Icon } from '@/components/v2';
 import { KycNotice } from '@/components/kyc/KycNotice';
 import { KycScreen } from '@/components/kyc/KycScreen';
@@ -28,7 +28,7 @@ function formatTime(date: Date): string {
  * só tem esta tela, e o voltar fecha o cadastro.
  */
 export default function KycSentScreen() {
-  const { t } = useTranslation('kyc');
+  const { t } = useKycTranslation();
   const { close } = useKycFlow();
   const permission = useNotificationsStore((s) => s.permission);
   const [sentAt] = useState(() => new Date());

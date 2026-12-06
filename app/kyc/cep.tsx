@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { router } from 'expo-router';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2TextField } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { LINK_HIT_SLOP } from '@/components/kyc/KycScreenParts';
@@ -20,7 +20,7 @@ const EMPTY_ADDRESS = { street: '', neighborhood: '', city: '', state: '' };
  * CEP segue para o endereço à mão sem ele, sem sair do app (40p).
  */
 export default function KycCepScreen() {
-  const { t } = useTranslation(['kyc', 'common']);
+  const { t } = useKycTranslation();
   const accent = useAccent();
   const draft = useKycDraftStore((s) => s.draft);
   const update = useKycDraftStore((s) => s.update);

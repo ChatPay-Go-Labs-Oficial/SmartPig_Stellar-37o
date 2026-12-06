@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Dialog, V2Icon } from '@/components/v2';
 import { DocumentExample, PHOTO_BOX_RATIO } from '@/components/kyc/DocumentArt';
 import { KycChecklist } from '@/components/kyc/KycChecklist';
@@ -33,7 +34,7 @@ const PHOTOS_GAP = 12;
  * files): sem chave válida, a tela não abre e o cadastro volta à abertura.
  */
 export default function KycPdfReviewScreen() {
-  const { t } = useTranslation('kyc');
+  const { t } = useKycTranslation();
   const { t: tc } = useTranslation();
   const accent = useAccent();
   const params = useLocalSearchParams<{ file?: string }>();

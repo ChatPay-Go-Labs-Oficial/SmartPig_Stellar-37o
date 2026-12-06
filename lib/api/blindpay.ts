@@ -8,6 +8,11 @@ export interface BlindPayBankAccountRecord {
   blindpayBankAccountId: string;
   type: string;
   pixKey: string | null;
+  /**
+   * Dados da conta fora do Pix, como a BlindPay os guarda: `spei_clabe` no
+   * México, `transfers_type` e `transfers_account` na Argentina. Null no Pix.
+   */
+  details?: Record<string, unknown> | null;
   isDefault: boolean;
   createdAt: string;
 }
@@ -27,6 +32,8 @@ export interface BlindPayReceiverRecord {
   blindpayReceiverId: string;
   name: string;
   taxId: string | null;
+  /** País do cadastro (BR, MX, AR); o backend de antes do país não manda. */
+  country?: string;
   /** Situação guardada no backend (webhook ou a última consulta do status). */
   kycStatus?: KycStatus;
   createdAt: string;
@@ -83,7 +90,20 @@ export interface KycStatusResponse {
 export interface CreateBankAccountRequest {
   userId: string;
   name: string;
+  /** Brasil. */
   pixKey?: string;
+  /** México: a CLABE. */
+  spei?: {
+    beneficiaryName: string;
+    speiProtocol?: 'clabe';
+    speiClabe: string;
+  };
+  /** Argentina: CBU, CVU ou alias. */
+  transfers?: {
+    transfersType: 'CBU' | 'CVU' | 'ALIAS';
+    transfersAccount: string;
+    beneficiaryName: string;
+  };
 }
 
 export interface CreateBlockchainWalletRequest {

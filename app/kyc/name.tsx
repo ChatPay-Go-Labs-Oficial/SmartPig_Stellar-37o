@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { TextInput } from 'react-native';
 import { router } from 'expo-router';
 import { usePrivy } from '@privy-io/expo';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2TextField } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { useKeyboardOnArrival, useKycResumePoint } from '@/hooks/use-kyc-flow';
@@ -24,7 +24,7 @@ const EMAIL_MAX_LENGTH = 120;
  * login não trouxe um (40g).
  */
 export default function KycNameScreen() {
-  const { t } = useTranslation(['kyc', 'common']);
+  const { t } = useKycTranslation();
   const { user } = usePrivy();
   const draft = useKycDraftStore((s) => s.draft);
   const update = useKycDraftStore((s) => s.update);

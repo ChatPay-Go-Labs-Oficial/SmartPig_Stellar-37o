@@ -277,6 +277,31 @@ export const kyc = {
     evpInvalid: 'Chave aleatória inválida. Verifique a chave copiada.',
   },
 
+  // 42i e 42k: a conta dos saques no México e na Argentina, no lugar da chave
+  // Pix. O contexto é o país. Título e subtítulo são os da chave (pix.title e
+  // pix.subtitle), com o texto de cada país (kyc-mx.ts, kyc-ar.ts).
+  account: {
+    label_MX: 'CLABE',
+    label_AR: 'CBU, CVU ou alias',
+    hint_MX: 'São 18 números. Você encontra no app do seu banco.',
+    hint_AR: 'CBU e CVU têm 22 números. O alias tem de 6 a 20 caracteres.',
+    invalid_MX: 'CLABE inválida. Verifique os 18 números.',
+    invalid_AR: 'Não encontramos esse CBU, CVU ou alias.',
+    holder: 'Titular: {{name}}',
+    holderHint: 'A conta precisa estar em seu nome.',
+    // Fora do Figma: formatos de exemplo.
+    placeholder_MX: '000 000 00000000000 0',
+    placeholder_AR: 'Número ou alias',
+    // Banco e tipo, embaixo do campo: "Mercado Pago · CVU".
+    bankType: '{{bank}} · {{type}}',
+    types: {
+      CLABE: 'CLABE',
+      CBU: 'CBU',
+      CVU: 'CVU',
+      ALIAS: 'Alias',
+    },
+  },
+
   // 42b, 42c, 42f e 42g: revisar e enviar.
   submit: {
     progress: 'Revisar e enviar',

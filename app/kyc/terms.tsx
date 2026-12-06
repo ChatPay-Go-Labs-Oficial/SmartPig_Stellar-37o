@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, ScreenGlow, V2Spinner } from '@/components/v2';
 import { KycHeader, kycLayout } from '@/components/kyc/KycScreenParts';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
@@ -31,7 +31,7 @@ function extractTosId(url: string): string | null {
  * rascunho; a tela volta sozinha para a revisão, já com os termos aceitos (42b).
  */
 export default function KycTermsScreen() {
-  const { t } = useTranslation('kyc');
+  const { t } = useKycTranslation();
   const accent = useAccent();
   const insets = useSafeAreaInsets();
   const contractId = useAuthStore((s) => s.contractId);
