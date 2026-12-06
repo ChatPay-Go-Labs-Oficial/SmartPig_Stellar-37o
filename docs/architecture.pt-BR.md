@@ -23,12 +23,15 @@ Este documento descreve a arquitetura observada no codigo da aplicacao mobile. O
 | Stellar | `lib/stellar` | Configuracao, assinatura, transferencias e swap |
 | Estado local | `lib/stores` | Sessao, modo, preferencias, estado de ramp e cenas pendentes |
 | Conteudo | `constants`, `lib/copy` | Tema, flashcards, marcos da trilha e termos de Lite e Pro |
+| Textos | `lib/i18n` | i18next: textos por idioma e namespace (hoje so `pt-BR`), com chaves tipadas |
+| Cadastro Pix | `lib/kyc` | Validacoes, CEP, estados e cidades do IBGE, arquivos do documento, chave Pix e envio do cadastro |
 
 ## Provedores e inicializacao
 
 `app/_layout.tsx` inicializa:
 
 - polyfills antes dos SDKs que dependem de APIs web/crypto;
+- textos do app (`lib/i18n`, importado no topo), prontos antes da primeira tela, com `intl-pluralrules` para o plural no Hermes;
 - modo global de audio com `expo-audio`;
 - fontes Nunito;
 - `PrivyProvider` para autenticacao e carteira embarcada;
@@ -46,6 +49,8 @@ O token Privy e registrado em `lib/api/token.ts` e anexado pelo cliente HTTP. A 
 | Principal | `app/(tabs)` | Home, Guardar, Carteira, Trilha (com Seu nivel) e Perfil |
 | Licao | `app/learning/[moduleKey].tsx` | Licao da Trilha V2, por cima das abas |
 | Vault | `app/vault/[id]` | Detalhe, deposito e saque |
+| Cadastro Pix | `app/kyc` | Cadastro na BlindPay, por cima das abas: Seus dados, documento e selfie, chave Pix, revisar e enviar |
+| BlindPay | `app/(blindpay-onboarding)` | Entrada antiga do Pix: decide entre o cadastro (`app/kyc`), a situacao da analise e o app |
 | Etherfuse | `app/(etherfuse-onboarding)` | Cadastro, KYC, documentos, termos e conta bancaria |
 | Conteudo | `app/education.tsx`, `app/pigs.tsx` | Educacao e evolucao do mascote |
 
@@ -59,6 +64,7 @@ O token Privy e registrado em `lib/api/token.ts` e anexado pelo cliente HTTP. A 
 | `level-up.store.ts`, `piggy-unlock.store.ts` | Memoria | Cena de subida de nivel e de porquinho liberado pedida e ainda nao vista |
 | `settings.store.ts` | AsyncStorage | Preferencias como audio silenciado |
 | `notifications.store.ts` | AsyncStorage (so se a pre-tela ja teve resposta) | Permissao de push, rota pendente de uma notificacao tocada, janelas que seguram a pre-tela (`holds`), se ela esta na tela, saindo ou com o dialogo do sistema aberto (`promptOnScreen`) e se a conta foi criada nesta abertura (`newAccount`, nao persistido); o ultimo registro do aparelho fica no SecureStore e e apagado na saida e na exclusao da conta |
+| `kyc-draft.store.ts` | SecureStore, com a conta como dona (sem o persist do Zustand; a gravacao espera a digitacao parar) | Rascunho do cadastro Pix: dados, documento escolhido, links das fotos ja enviadas, chave Pix e aceite dos termos; sai na aprovacao, na saida da conta e na exclusao |
 | `etherfuse.store.ts` | Conforme implementacao do fluxo | Estado de navegacao do onboarding/ramp |
 | `pix.store.ts`, `ui.store.ts` | Estado de interface | Dados temporarios de apresentacao e fluxo |
 
@@ -83,6 +89,7 @@ Erros da API sao lidos pelo `code` em `lib/api/errors.ts` (`readApiError`, `hasA
 - **Ativacao:** o backend prepara a operacao; o app assina e envia a resposta.
 - **Deposito/saque de vault:** o backend gera XDR sem assinatura; o usuario assina pelo fluxo de carteira; o backend submete ou reconcilia.
 - **Envio por @ (USDC, EURC e XLM):** o backend so resolve o @ para o endereco; o app confere destino e saldo na rede, assina com o Privy (`buildSignedPayment`) e envia ao Horizon (`submitSignedPayment`), conferindo pelo hash antes de dar erro de rede.
+- **Cadastro Pix (BlindPay):** o backend registra a carteira e, quando ela ainda nao aceita a moeda da BlindPay, devolve o XDR da trustline; o app pede a biometria, assina e o backend submete.
 - **Transferencia USDC:** o app valida conta, trustline, saldo e memo, monta a transacao, solicita assinatura Privy e envia ao Horizon.
 - **Historico Stellar:** pagamentos USDC sao consultados no Horizon e combinados com operacoes do backend na interface.
 - **Swap:** `lib/stellar/swap.ts` oferece descoberta de caminho e troca XLM/USDC para fluxos que necessitem do ativo.

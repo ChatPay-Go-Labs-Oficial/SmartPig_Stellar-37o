@@ -53,8 +53,12 @@ New screens use `components/v2` (exported from `components/v2/index.ts`), with t
 
 | Component | Contract |
 | --- | --- |
-| `Button3D` | 3D key with no press-down animation; sizes include `card` (16 text) for buttons inside cards and scenes |
+| `Button3D` | 3D key with no press-down animation; sizes include `card` (16 text) for buttons inside cards and scenes; the label shrinks down to 80% when it does not fit, instead of being cut |
 | `V2Sheet` | Default bottom sheet for V2 screens |
+| `StepHeader` | Step header: back, close, step name and progress bar; the name wraps to two lines instead of being cut |
+| `V2TextField`, `V2SelectField` | Text field with label, helper and error, and a select field that opens a list. With `FieldRevealContext`, the screen scrolls the focused field above the footer |
+| `BottomBar` | Footer with the main button and the fade over the end of the scroll (`BOTTOM_BAR_FADE`) |
+| `V2Dialog` | V2 dialog with title, text and buttons; tapping outside and Android back close it |
 | `V2Switch` | On/off row in the Profile list pattern (optional icon seal, label, one-line caption, key on the right), used inside a `ListCard`; the whole row is the touch target. Figma `v2/Interruptor` and `v2/Chave`. Not the native Switch, so it looks the same on iOS and Android |
 | `V2Icon` | V2 icons (Lucide in Figma) |
 | `ScreenGlow`, `CardGlow`, `CircleGlow` | Screen, card and round background glows |
@@ -63,10 +67,11 @@ New screens use `components/v2` (exported from `components/v2/index.ts`), with t
 | `components/v2/lesson` | Lesson: frame, steps, questions, completions and each screen's visuals |
 | `components/profile/UsernameSheet`, `components/wallet/SendSheet` | @ creation and sending by @, on `V2Sheet`, reusing the Save sheet parts (amount field, notices and summary) |
 | `components/guardar` | Piggies: `PiggyCard` (including locked and pending steps), `PiggySections` ("Pra liberar") and the `PiggyUnlockScene` scene |
+| `components/kyc` | Pix sign-up: `KycScreen` (screen frame with step header, scrolling to the focused field and a footer that follows the keyboard through `hooks/use-keyboard-height.tsx`), `KycStages`, `KycPickerScreen` (searchable list), `CameraFrame`, `DocumentArt`, `KycChecklist` and `KycNotice` |
 
 Celebration scenes (`LevelUpScene`, `PiggyUnlockScene`) are mounted in the tabs layout and requested through an in-memory store; they use `Confetti` and take the full screen (`Dimensions.get('screen')`) so the Modal does not jump on Android.
 
-Copy that differs between Lite and Pro comes from `lib/copy/terms.ts`; Lite uses no crypto terms.
+Copy that differs between Lite and Pro comes from `lib/copy/terms.ts`; Lite uses no crypto terms. New copy goes through i18next (`useTranslation`, `lib/i18n/locales`), with typed keys.
 
 ## Interaction and feedback
 

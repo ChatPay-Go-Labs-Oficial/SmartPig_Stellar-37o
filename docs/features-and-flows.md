@@ -21,6 +21,8 @@ October 2026 added the **PigFi Experience**: user level and XP from the backend,
 
 November 2026 added **push notifications**: the permission pre-prompt, Preferences › Notifications, and the Android channels and notification buttons from the Figma.
 
+December 2026 added the **new Pix sign-up**, in the V2 look, and removed the old form screens.
+
 ## Authentication and wallet
 
 1. The user authenticates with Google, an email code or a passkey.
@@ -111,6 +113,23 @@ Push through `expo-notifications` and the Expo Push Service. The backend decides
 **Tap and buttons.** The tap and the notification button (category sent by the backend: "Ver carteira", "Ver no histórico", "Resgatar"...) open the internal route in `data.url`, only after the session is unlocked. With the app open, the banner shows and a transaction push refreshes balances and history.
 
 **Sign-out.** The device leaves the account's push before the Privy logout.
+
+## Pix sign-up
+
+BlindPay sign-up for people who will deposit and withdraw through Pix. Screens live in `app/kyc`, over the tabs, and copy in i18next (`lib/i18n`, `kyc` namespace). Visual reference: Figma › Carteira · Cadastro Pix (novo).
+
+**Entry.** Depositar and Sacar open the sign-up for people with no BlindPay registration yet (`hooks/use-pix-ramp-gate.ts`). People already registered go through the old entry, `app/(blindpay-onboarding)`, which leads to the review status, or back to the sign-up when submission stopped before the Pix key or the wallet. The Profile's "Refazer verificação" and the rejected sign-up's "Enviar novamente" also open the sign-up.
+
+**Steps.**
+
+1. **Seus dados (personal data):** name (and email, when the login does not provide one), CPF and date of birth (18 or older only), CEP and address. The address comes from ViaCEP, with manual entry when the CEP is not found or the lookup fails. State and city are picked from searchable lists, never typed: IBGE states and municipalities ship with the app (`lib/kyc/br-places.ts`). People who do not know their CEP fill in the address without it.
+2. **Document and selfie:** RG, CNH or passport (only the passport's photo page). The app's own camera (`expo-camera`, no microphone and no gallery), with a frame; the photo is cropped to the frame and downsized to fit the server limit. RG and CNH can also go as the PDF of the gov.br digital version, which counts as front and back (up to 3 MB). Each photo is checked before it goes; once confirmed, it is uploaded right away (`POST /ramp/upload`) and removed from the device.
+3. **Pix key** for withdrawals: the sign-up CPF, email, phone or random key.
+4. **Review and submit:** summary with "Editar" on each block and the BlindPay terms, on its page opened inside the app; the acceptance covers a single submission.
+
+**Submission** (`lib/kyc/submit.ts`), in steps: the BlindPay registration (created or, if rejected, redone with `resubmit`), the Pix-key bank account and the Stellar wallet. Each step first checks whether it is already done: stopping midway (no internet, app closed, biometrics cancelled) and retrying continues from what was missing, without duplicates. Without a CEP, the app looks it up by address on ViaCEP before submitting; when unsure, submission stops and asks the person to check the street and neighborhood or enter the CEP. When the wallet does not yet accept the BlindPay asset, the app asks for biometrics and signs the authorization on the device. The Enviado screen shows progress and, with notifications off, the invitation to turn them on.
+
+**Draft** (`lib/stores/kyc-draft.store.ts`). What was filled in lives in SecureStore, owned by the account: another account never reads it. "Continuar de onde parei" resumes at the missing screen (`hooks/use-kyc-flow.ts`). For photos and the PDF, the draft keeps only the links returned by the server. It is removed when the status comes back approved, on sign-out and on account deletion.
 
 ## Etherfuse and ramp
 

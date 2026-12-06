@@ -21,6 +21,8 @@ Em outubro de 2026 entrou o **PigFi Experience**: nivel de usuario e XP vindos d
 
 Em novembro de 2026 entraram as **notificacoes push**: a pre-tela de permissao, Preferencias > Notificacoes, e os canais do Android e os botoes das notificacoes do Figma.
 
+Em dezembro de 2026 entrou o **cadastro Pix novo**, no visual V2, e sairam as telas antigas de preenchimento.
+
 ## Autenticacao e carteira
 
 1. O usuario autentica com Google, codigo enviado por e-mail ou passkey.
@@ -111,6 +113,23 @@ Push pelo `expo-notifications` e pelo Expo Push Service. O backend decide o que 
 **Toque e botoes.** O toque e o botao da notificacao (categoria mandada pelo backend: "Ver carteira", "Ver no historico", "Resgatar"...) abrem a rota interna de `data.url`, so depois da sessao desbloqueada. Com o app aberto, o banner aparece e o push de transacao atualiza saldo e historico.
 
 **Saida da conta.** O aparelho sai do push da conta antes do logout do Privy.
+
+## Cadastro Pix
+
+Cadastro na BlindPay de quem vai depositar e sacar por Pix. As telas ficam em `app/kyc`, por cima das abas, e os textos no i18next (`lib/i18n`, namespace `kyc`). Referencia visual: Figma, secao "Carteira - Cadastro Pix (novo)".
+
+**Entrada.** Depositar e Sacar abrem o cadastro para quem ainda nao tem cadastro na BlindPay (`hooks/use-pix-ramp-gate.ts`). Quem ja tem passa pela entrada antiga, `app/(blindpay-onboarding)`, que leva a situacao da analise ou de volta ao cadastro quando o envio parou antes da chave Pix ou da carteira. O "Refazer verificacao" do Perfil e o "Enviar novamente" do cadastro recusado tambem abrem o cadastro.
+
+**Etapas.**
+
+1. **Seus dados:** nome (e o e-mail, quando o login nao traz), CPF e data de nascimento (so maiores de 18), CEP e endereco. O endereco vem do ViaCEP, com preenchimento a mao quando o CEP nao e achado ou a consulta falha. Estado e cidade sao escolhidos em listas com busca, nunca digitados: as UFs e os municipios do IBGE ficam no app (`lib/kyc/br-places.ts`). Quem nao sabe o CEP preenche o endereco sem ele.
+2. **Documento e selfie:** RG, CNH ou passaporte (do passaporte, so a pagina com a foto). Camera do proprio app (`expo-camera`, sem microfone e sem galeria), com moldura; a foto sai recortada na moldura e reduzida ate caber no limite do servidor. RG e CNH tambem podem ir pelo PDF da versao digital do gov.br, que vale como frente e verso (ate 3 MB). Cada foto e conferida antes de ir; confirmada, vai na hora ao servidor (`POST /ramp/upload`) e sai do aparelho.
+3. **Chave Pix** dos saques: o CPF do cadastro, e-mail, celular ou chave aleatoria.
+4. **Revisar e enviar:** resumo com "Editar" em cada bloco e os termos da BlindPay, na pagina dela aberta dentro do app; o aceite vale para um envio so.
+
+**Envio** (`lib/kyc/submit.ts`), em passos: o cadastro na BlindPay (criado ou, se recusado, refeito por `resubmit`), a conta da chave Pix e a carteira Stellar. Cada passo confere antes se ja foi feito: parar no meio (sem internet, app fechado, biometria cancelada) e tentar de novo continua do que faltou, sem duplicar. Sem o CEP, o app procura o CEP pelo endereco no ViaCEP antes do envio; sem certeza, o envio para e pede para conferir a rua e o bairro ou informar o CEP. Quando a carteira ainda nao aceita a moeda da BlindPay, o app pede a biometria e assina a autorizacao no aparelho. A tela Enviado mostra o andamento e, com as notificacoes desligadas, o convite para ativa-las.
+
+**Rascunho** (`lib/stores/kyc-draft.store.ts`). O que foi preenchido fica no SecureStore, com a conta como dona: outra conta nunca o le. "Continuar de onde parei" retoma na tela que falta (`hooks/use-kyc-flow.ts`). Das fotos e do PDF, o rascunho guarda so os links devolvidos pelo servidor. Ele sai quando a situacao chega aprovada, na saida da conta e na exclusao de conta.
 
 ## Etherfuse e ramp
 

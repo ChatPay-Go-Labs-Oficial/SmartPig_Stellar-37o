@@ -23,12 +23,15 @@ This document describes the architecture implemented in the mobile application. 
 | Stellar | `lib/stellar` | Configuration, signing, transfers and swaps |
 | Local state | `lib/stores` | Session, mode, preferences, ramp state and pending scenes |
 | Content | `constants`, `lib/copy` | Theme, flashcards, trail milestones and Lite/Pro terms |
+| Copy | `lib/i18n` | i18next: copy by language and namespace (only `pt-BR` today), with typed keys |
+| Pix sign-up | `lib/kyc` | Validation, postal code (CEP), IBGE states and cities, document files, Pix key and sign-up submission |
 
 ## Providers and initialization
 
 `app/_layout.tsx` initializes:
 
 - polyfills before SDKs that depend on web or crypto APIs;
+- app copy (`lib/i18n`, imported at the top), ready before the first screen, with `intl-pluralrules` for plurals on Hermes;
 - global audio mode with `expo-audio`;
 - Nunito fonts;
 - `PrivyProvider` for authentication and the embedded wallet;
@@ -46,6 +49,8 @@ The Privy token provider is registered in `lib/api/token.ts` and used by the HTT
 | Main | `app/(tabs)` | Home, Save, Wallet, Trail (with Your level) and Profile |
 | Lesson | `app/learning/[moduleKey].tsx` | Trail V2 lesson, over the tabs |
 | Vault | `app/vault/[id]` | Details, deposits and withdrawals |
+| Pix sign-up | `app/kyc` | BlindPay sign-up, over the tabs: personal data, document and selfie, Pix key, review and submit |
+| BlindPay | `app/(blindpay-onboarding)` | Old Pix entry: routes to the sign-up (`app/kyc`), the review status or the app |
 | Etherfuse | `app/(etherfuse-onboarding)` | Registration, KYC, documents, agreements and bank account |
 | Content | `app/education.tsx`, `app/pigs.tsx` | Education and mascot evolution |
 
@@ -59,6 +64,7 @@ The Privy token provider is registered in `lib/api/token.ts` and used by the HTT
 | `level-up.store.ts`, `piggy-unlock.store.ts` | Memory | Level-up and unlocked-piggy scene requested and not yet shown |
 | `settings.store.ts` | AsyncStorage | Preferences such as muted audio |
 | `notifications.store.ts` | AsyncStorage (only whether the pre-prompt was answered) | Push permission, pending route from a tapped notification, windows holding the pre-prompt (`holds`), whether it is on screen, closing or with the system dialog open (`promptOnScreen`) and whether the account was created during this opening (`newAccount`, not persisted); the last device registration lives in SecureStore and is removed on sign-out and account deletion |
+| `kyc-draft.store.ts` | SecureStore, owned by the account (no Zustand persist; writes wait for typing to stop) | Pix sign-up draft: data, chosen document, links of uploaded photos, Pix key and terms acceptance; removed on approval, sign-out and account deletion |
 | `etherfuse.store.ts` | Flow-specific | Onboarding and ramp navigation state |
 | `pix.store.ts`, `ui.store.ts` | Interface state | Temporary presentation and flow data |
 
@@ -83,6 +89,7 @@ API errors are read by `code` in `lib/api/errors.ts` (`readApiError`, `hasApiErr
 - **Activation:** the backend prepares the operation; the app signs and submits the response.
 - **Vault deposit/withdrawal:** the backend generates an unsigned XDR; the user signs through the wallet flow; the backend submits or reconciles it.
 - **Send by @ (USDC, EURC and XLM):** the backend only resolves the @ to the address; the app checks destination and balance on the network, signs with Privy (`buildSignedPayment`) and submits to Horizon (`submitSignedPayment`), checking by hash before reporting a network error.
+- **Pix sign-up (BlindPay):** the backend registers the wallet and, when it does not yet accept the BlindPay asset, returns the trustline XDR; the app asks for biometrics, signs and the backend submits.
 - **USDC transfer:** the app validates the account, trustline, balance and memo, builds the transaction, requests a Privy signature and submits it to Horizon.
 - **Stellar history:** USDC payments are read from Horizon and combined with backend operations in the UI.
 - **Swap:** `lib/stellar/swap.ts` provides path discovery and XLM/USDC swaps for flows that require the asset.
