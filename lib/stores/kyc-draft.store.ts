@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
+import { isKycDocType, type KycDocType } from '@/lib/kyc/documents';
 
 /**
  * Rascunho do cadastro Pix novo. Separado do rascunho do fluxo antigo
@@ -11,6 +12,8 @@ import { create } from 'zustand';
  * - Tem dono: a conta vai gravada junto, e o rascunho de outra conta é apagado
  *   sem aparecer.
  * - Sai na saída da conta e na exclusão (use-sign-out, wipe-local-state).
+ * - Das fotos e do PDF, só os links que o servidor devolve no envio: os
+ *   arquivos saem do aparelho logo depois (lib/kyc/files).
  *
  * Sem o persist do zustand: a gravação espera a digitação parar
  * (WRITE_DEBOUNCE_MS), em vez de escrever no Keychain a cada tecla, e a leitura
@@ -54,6 +57,17 @@ export interface KycDraft {
   addressCep: string;
   /** Endereço confirmado do CEP (40e) ou preenchido à mão (40j). */
   addressSource: 'cep' | 'manual' | null;
+  /** Documento escolhido (41a); vazio até a escolha. */
+  docType: KycDocType | '';
+  /** Frente e verso pela câmera ou pelo PDF da versão digital (41k). */
+  docSource: 'camera' | 'pdf' | '';
+  /**
+   * Links devolvidos pelo servidor no envio de cada arquivo (POST
+   * /ramp/upload). Pelo PDF, frente e verso recebem o mesmo link.
+   */
+  docFrontUrl: string;
+  docBackUrl: string;
+  selfieUrl: string;
 }
 
 export const EMPTY_KYC_DRAFT: KycDraft = {
@@ -71,6 +85,11 @@ export const EMPTY_KYC_DRAFT: KycDraft = {
   state: '',
   addressCep: '',
   addressSource: null,
+  docType: '',
+  docSource: '',
+  docFrontUrl: '',
+  docBackUrl: '',
+  selfieUrl: '',
 };
 
 /** Algum campo já preenchido? */
@@ -127,10 +146,13 @@ function parseStored(raw: string | null, owner: string): StoredDraft | null {
     const resumeAt = (KYC_DATA_SCREENS as readonly unknown[]).includes(value.resumeAt)
       ? (value.resumeAt as KycDataScreen)
       : null;
+    const draft: KycDraft = { ...EMPTY_KYC_DRAFT, ...value.draft };
+    if (!isKycDocType(draft.docType)) draft.docType = '';
+    if (draft.docSource !== 'camera' && draft.docSource !== 'pdf') draft.docSource = '';
     return {
       version: STORAGE_VERSION,
       owner,
-      draft: { ...EMPTY_KYC_DRAFT, ...value.draft },
+      draft,
       completed,
       resumeAt,
     };

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { V2Colors } from '@/constants/theme-v2';
 import { KeyboardHeightProvider } from '@/hooks/use-keyboard-height';
+import { sweepKycTempFiles } from '@/lib/kyc/files';
 import { useAuthStore } from '@/lib/stores/auth.store';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
@@ -21,6 +22,13 @@ export default function KycLayout() {
   useEffect(() => {
     if (contractId) void useKycDraftStore.getState().hydrate(contractId);
   }, [contractId]);
+
+  // Foto ou PDF que ficou para trás (app fechado no meio, erro): sai ao abrir
+  // e ao fechar o cadastro.
+  useEffect(() => {
+    sweepKycTempFiles();
+    return sweepKycTempFiles;
+  }, []);
 
   if (!ready) return <View style={styles.loading} />;
 

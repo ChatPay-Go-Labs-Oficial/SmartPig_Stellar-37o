@@ -5,7 +5,7 @@ import { KycScreen } from '@/components/kyc/KycScreen';
 import { KycStages } from '@/components/kyc/KycStages';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
-import { nextKycScreen, useKycFlow } from '@/hooks/use-kyc-flow';
+import { nextKycRoutes, useKycFlow } from '@/hooks/use-kyc-flow';
 import { KYC_STAGES, hasDraftData, useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /**
@@ -23,7 +23,7 @@ export default function KycIntroScreen() {
   // "Pela metade" (40f) é ter algo preenchido: quem tocou em Começar e voltou
   // sem digitar nada continua vendo a abertura (40a).
   const started = completed.length > 0 || hasDraftData(draft);
-  const next = nextKycScreen(resumeAt, completed);
+  const next = nextKycRoutes(resumeAt, completed, draft);
   const current = started ? (KYC_STAGES.find((stage) => !completed.includes(stage)) ?? null) : null;
 
   return (

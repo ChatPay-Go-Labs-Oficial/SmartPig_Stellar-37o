@@ -1,17 +1,26 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenGlow, V2Icon, V2TextField } from '@/components/v2';
 import { V2Colors, V2Font, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
-import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
+import { useKeyboardHeight, useSettledKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useKeyboardOnArrival } from '@/hooks/use-kyc-flow';
 import { filterOptions, type SearchableOption } from '@/lib/kyc/option-search';
 import { KycHeader, KycTitles, kycLayout, type KycProgress } from './KycScreenParts';
 
 /** Folga entre o fim da lista e a barra do sistema ou o teclado. */
 const LIST_END_GAP = 24;
+
+/**
+ * Espaço no fim da lista: o teclado aberto ocupa o espaço embaixo dela, que
+ * termina nele; fechado, a lista termina acima da barra do sistema.
+ */
+function listEndSpace(bottomInset: number, keyboardHeight: number) {
+  'worklet';
+  return Math.max(LIST_END_GAP, bottomInset + LIST_END_GAP - keyboardHeight);
+}
 
 interface KycPickerScreenProps {
   progress: KycProgress;
@@ -49,8 +58,22 @@ export function KycPickerScreen({
 }: KycPickerScreenProps) {
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
+  const settledKeyboard = useSettledKeyboardHeight();
   const [query, setQuery] = useState('');
+  const listRef = useRef<FlatList<SearchableOption>>(null);
+  const searchY = useRef(0);
+  const searching = useRef(false);
   useKeyboardOnArrival(autoFocusSearch);
+
+  // Com a primeira letra, a busca sobe para o topo, no lugar do título: os
+  // resultados aparecem acima do teclado também em tela baixa.
+  useEffect(() => {
+    const typed = query !== '';
+    if (typed && !searching.current) {
+      listRef.current?.scrollToOffset({ offset: searchY.current, animated: true });
+    }
+    searching.current = typed;
+  }, [query]);
 
   const visible = useMemo(() => filterOptions(options, query), [options, query]);
   const lastIndex = visible.length - 1;
@@ -68,18 +91,20 @@ export function KycPickerScreen({
     [lastIndex, selectedKey, onSelect],
   );
 
-  // O teclado aberto ocupa o espaço embaixo da lista, que termina nele;
-  // fechado, a lista termina acima da barra do sistema.
   const endSpace = useAnimatedStyle(() => ({
-    height: Math.max(LIST_END_GAP, insets.bottom + LIST_END_GAP - keyboardHeight.value),
+    height: listEndSpace(insets.bottom, keyboardHeight.value),
   }));
   const keyboardSpace = useAnimatedStyle(() => ({ height: keyboardHeight.value }));
+  // Depois de cada estilo animado, a posição em que o teclado parou: garante
+  // o lugar final quando o Reanimated atrasa (ver o KeyboardHeightProvider).
+  const settledEndSpace = { height: listEndSpace(insets.bottom, settledKeyboard) };
 
   return (
     <View style={kycLayout.screen}>
       <ScreenGlow />
       <KycHeader progress={progress} onBack={onBack} />
       <FlatList
+        ref={listRef}
         style={styles.list}
         data={visible}
         keyExtractor={keyOf}
@@ -91,29 +116,37 @@ export function KycPickerScreen({
         ListHeaderComponent={
           <View style={styles.top}>
             <KycTitles title={title} subtitle={subtitle} />
-            <V2TextField
-              value={query}
-              onChangeText={setQuery}
-              placeholder={searchPlaceholder}
-              autoFocus={autoFocusSearch}
-              autoCapitalize="words"
-              autoCorrect={false}
-              autoComplete="off"
-              importantForAutofill="no"
-              returnKeyType="search"
-              submitBehavior="blurAndSubmit"
-            />
+            {/* Na busca, o topo da lista: a mesma distância do cabeçalho que o
+                título tem (o espaço de cima da lista é igual ao do título). */}
+            <View
+              onLayout={(event) => {
+                searchY.current = event.nativeEvent.layout.y;
+              }}
+            >
+              <V2TextField
+                value={query}
+                onChangeText={setQuery}
+                placeholder={searchPlaceholder}
+                autoFocus={autoFocusSearch}
+                autoCapitalize="words"
+                autoCorrect={false}
+                autoComplete="off"
+                importantForAutofill="no"
+                returnKeyType="search"
+                submitBehavior="blurAndSubmit"
+              />
+            </View>
           </View>
         }
         ListEmptyComponent={<Text style={styles.empty}>{emptyText}</Text>}
-        ListFooterComponent={<Animated.View style={endSpace} />}
+        ListFooterComponent={<Animated.View style={[endSpace, settledEndSpace]} />}
         contentContainerStyle={[kycLayout.column, styles.content]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
         initialNumToRender={16}
       />
-      <Animated.View style={keyboardSpace} />
+      <Animated.View style={[keyboardSpace, { height: settledKeyboard }]} />
     </View>
   );
 }

@@ -5,6 +5,15 @@ import { V2Icon } from '@/components/v2';
 import { V2Colors, V2Font, V2Radius, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { KYC_STAGES, type KycStage } from '@/lib/stores/kyc-draft.store';
+import { useKycColumn } from './KycScreenParts';
+
+/** "Documento" em negrito de 15, a palavra mais longa dos títulos (medida: 85). */
+const LONGEST_TITLE_WORD = 88;
+/** "Concluída" em negrito de 11, o selo mais largo (medida: 55). */
+const STATUS_TEXT = 57;
+const STATUS_PADDING = 9 * 2;
+/** Borda do cartão, respiro da linha, marcador e os espaços entre as partes. */
+const ROW_FIXED = 2 + 16 * 2 + 30 + 14 * 2;
 
 interface KycStagesProps {
   completed: readonly KycStage[];
@@ -16,12 +25,34 @@ interface KycStagesProps {
 export function KycStages({ completed, current }: KycStagesProps) {
   const { t } = useTranslation('kyc');
   const accent = useAccent();
+  const column = useKycColumn();
+  // O selo fica ao lado, como no Figma, enquanto o título cabe sem partir uma
+  // palavra; em tela estreita com a fonte maior, vai para baixo da descrição.
+  const titleSpace = column.width - ROW_FIXED - (STATUS_TEXT * column.textScale + STATUS_PADDING);
+  const statusBelow = titleSpace < LONGEST_TITLE_WORD * column.textScale;
 
   return (
     <View style={styles.card}>
       {KYC_STAGES.map((stage, index) => {
         const done = completed.includes(stage);
         const pending = !done && stage === current;
+        const status = done ? (
+          <View style={[styles.status, styles.statusDone, statusBelow && styles.statusBelow]}>
+            <Text style={[styles.statusText, styles.statusTextDone]}>{t('stageStatus.done')}</Text>
+          </View>
+        ) : pending ? (
+          <View
+            style={[
+              styles.status,
+              { backgroundColor: accent.alpha(0.14) },
+              statusBelow && styles.statusBelow,
+            ]}
+          >
+            <Text style={[styles.statusText, { color: accent.light }]}>
+              {t('stageStatus.pending')}
+            </Text>
+          </View>
+        ) : null;
         return (
           <Fragment key={stage}>
             {index > 0 ? <View style={styles.divider} /> : null}
@@ -45,20 +76,9 @@ export function KycStages({ completed, current }: KycStagesProps) {
                 <Text style={styles.description}>
                   {t(`stages.${stage}.description` as const)}
                 </Text>
+                {statusBelow ? status : null}
               </View>
-              {done ? (
-                <View style={[styles.status, styles.statusDone]}>
-                  <Text style={[styles.statusText, styles.statusTextDone]}>
-                    {t('stageStatus.done')}
-                  </Text>
-                </View>
-              ) : pending ? (
-                <View style={[styles.status, { backgroundColor: accent.alpha(0.14) }]}>
-                  <Text style={[styles.statusText, { color: accent.light }]}>
-                    {t('stageStatus.pending')}
-                  </Text>
-                </View>
-              ) : null}
+              {statusBelow ? null : status}
             </View>
           </Fragment>
         );
@@ -123,6 +143,10 @@ const styles = StyleSheet.create({
   },
   statusDone: {
     backgroundColor: withAlpha(V2Colors.success, 0.14),
+  },
+  statusBelow: {
+    alignSelf: 'flex-start',
+    marginTop: 5,
   },
   statusText: {
     fontFamily: V2Font.bold,

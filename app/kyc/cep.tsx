@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Button3D, V2TextField } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
+import { LINK_HIT_SLOP } from '@/components/kyc/KycScreenParts';
 import { V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useKeyboardOnArrival, useKycResumePoint } from '@/hooks/use-kyc-flow';
@@ -127,7 +128,12 @@ export default function KycCepScreen() {
         submitBehavior="submit"
         onSubmitEditing={() => void search()}
       />
-      <Pressable onPress={skipCep} style={styles.link} accessibilityRole="button" hitSlop={10}>
+      <Pressable
+        onPress={skipCep}
+        style={styles.link}
+        accessibilityRole="button"
+        hitSlop={LINK_HIT_SLOP}
+      >
         <Text style={[styles.linkText, { color: accent.light }]}>{t('cep.unknown')}</Text>
       </Pressable>
     </KycScreen>

@@ -46,7 +46,9 @@ export function StepHeader({ label, progress = 0, onBack, onClose }: StepHeaderP
         accessibilityElementsHidden={!label}
         importantForAccessibility={label ? 'auto' : 'no-hide-descendants'}
       >
-        <Text style={styles.label} numberOfLines={1}>
+        {/* Em tela estreita ou com a fonte do sistema maior, quebra em vez de
+            cortar ("Etapa 2 de 3 · Documento e selfie" pede 201 na fonte padrão). */}
+        <Text style={styles.label} numberOfLines={2}>
           {label}
         </Text>
         <View style={styles.track}>

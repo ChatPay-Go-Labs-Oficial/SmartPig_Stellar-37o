@@ -51,6 +51,11 @@ const FEATHER = {
   package: 'package',
   // Endereço encontrado pelo CEP (cadastro Pix, 40e).
   'map-pin': 'map-pin',
+  // Cadastro Pix, documento e selfie: câmera desativada (41n), dica de luz nas
+  // câmeras (41c) e o PDF da versão digital (41k).
+  camera: 'camera',
+  sun: 'sun',
+  'file-text': 'file-text',
 } as const;
 
 // Sem par no Feather: cai para o contorno do Material Community.

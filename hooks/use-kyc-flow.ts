@@ -1,26 +1,34 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Keyboard } from 'react-native';
+import { BackHandler, Keyboard } from 'react-native';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { CommonActions } from '@react-navigation/native';
+import { documentsResumeRoutes, type KycRoute } from '@/lib/kyc/documents';
 import {
   KYC_DATA_SCREENS,
   useKycDraftStore,
   type KycDataScreen,
+  type KycDraft,
   type KycStage,
 } from '@/lib/stores/kyc-draft.store';
 
 /**
- * Para onde vai o "Continuar de onde parei" (40f): a tela onde a pessoa parou
- * ou, sem ela, o começo da primeira etapa pendente. Null quando não há tela
- * para a próxima etapa.
+ * Para onde vai o "Continuar de onde parei" (40f): as telas até onde a pessoa
+ * parou ou, sem isso, até o primeiro item que falta na primeira etapa pendente.
+ * Null quando não há tela para a próxima etapa.
  */
-export function nextKycScreen(
+export function nextKycRoutes(
   resumeAt: KycDataScreen | null,
   completed: readonly KycStage[],
-): KycDataScreen | null {
-  if (resumeAt) return resumeAt;
-  if (!completed.includes('data')) return 'name';
-  // TODO(parte 2): "Documento e selfie" entra aqui.
+  draft: KycDraft,
+): KycRoute[] | null {
+  if (resumeAt) {
+    return KYC_DATA_SCREENS.slice(0, KYC_DATA_SCREENS.indexOf(resumeAt) + 1).map((name) => ({
+      name,
+    }));
+  }
+  if (!completed.includes('data')) return [{ name: 'name' }];
+  if (!completed.includes('documents')) return documentsResumeRoutes(draft);
+  // TODO(parte 3): "Chave Pix" entra aqui.
   return null;
 }
 
@@ -47,12 +55,11 @@ export function useKycFlow() {
 
   /** Reabre a tela onde a pessoa parou, com as anteriores na pilha (o voltar segue funcionando). */
   const resume = useCallback(
-    (screen: KycDataScreen) => {
-      const chain = KYC_DATA_SCREENS.slice(0, KYC_DATA_SCREENS.indexOf(screen) + 1);
+    (routes: KycRoute[]) => {
       navigation.dispatch(
         CommonActions.reset({
-          index: chain.length,
-          routes: [{ name: 'index' }, ...chain.map((name) => ({ name }))],
+          index: routes.length,
+          routes: [{ name: 'index' }, ...routes],
         }),
       );
     },
@@ -83,5 +90,26 @@ export function useKycResumePoint(screen: KycDataScreen) {
     useCallback(() => {
       useKycDraftStore.getState().setResumeAt(screen);
     }, [screen]),
+  );
+}
+
+/**
+ * Segura o voltar enquanto `holding` (a foto ou o PDF indo para o servidor):
+ * o voltar do cabeçalho já espera o envio, mas a tecla voltar do Android e o
+ * gesto de voltar do iPhone tiravam a tela no meio dele.
+ */
+export function useHoldBack(holding: boolean) {
+  const navigation = useNavigation();
+
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !holding });
+  }, [holding, navigation]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!holding) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+      return () => subscription.remove();
+    }, [holding]),
   );
 }

@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { createContext, useContext, useRef, useState, type Ref, type RefObject } from 'react';
 import {
   StyleSheet,
   Text,
@@ -11,6 +11,14 @@ import {
 import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
+
+/**
+ * Quem rola a tela até o campo em foco (as telas do cadastro Pix): recebe o
+ * bloco do campo, com o rótulo e o texto de baixo, quando ele ganha o foco.
+ */
+export const FieldRevealContext = createContext<((field: RefObject<View | null>) => void) | null>(
+  null,
+);
 
 interface V2TextFieldProps extends Omit<TextInputProps, 'style'> {
   /** Sem ele, só a entrada (a busca das listas, 40m e 40n). */
@@ -45,6 +53,8 @@ export function V2TextField({
 }: V2TextFieldProps) {
   const { t } = useTranslation();
   const accent = useAccent();
+  const reveal = useContext(FieldRevealContext);
+  const block = useRef<View>(null);
   const [focused, setFocused] = useState(false);
 
   const borderColor = error
@@ -54,7 +64,7 @@ export function V2TextField({
       : V2Colors.chipBorder;
 
   return (
-    <View style={[styles.field, style]}>
+    <View ref={block} style={[styles.field, style]}>
       {label ? (
         <View style={styles.labelRow}>
           <Text style={styles.label}>{label}</Text>
@@ -68,6 +78,7 @@ export function V2TextField({
         editable={editable}
         onFocus={(event) => {
           setFocused(true);
+          reveal?.(block);
           onFocus?.(event);
         }}
         onBlur={(event) => {
@@ -96,8 +107,9 @@ const styles = StyleSheet.create({
   },
   labelRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 3,
+    columnGap: 3,
   },
   label: {
     fontFamily: V2Font.bold,

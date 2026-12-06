@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Button3D, V2Icon, V2SelectField, V2TextField } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
+import { LINK_HIT_SLOP, useKycColumn } from '@/components/kyc/KycScreenParts';
 import { V2Colors, V2Font, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useKeyboardOnArrival, useKycResumePoint } from '@/hooks/use-kyc-flow';
@@ -18,6 +19,14 @@ const MAX_LENGTH = {
 } as const;
 
 const filled = (value: string) => value.trim().length > 0;
+
+/**
+ * Largura de "Complemento (opcional)" na fonte padrão, com folga. Medida no
+ * app: 162. Com 155, medido fora do app, o Galaxy com a fonte 1,1 (rótulo de
+ * 178 numa meia coluna de 177,7) ficava lado a lado, com o "(opcional)" na
+ * linha de baixo e o campo desalinhado do Número (05/12).
+ */
+const COMPLEMENT_LABEL_WIDTH = 166;
 
 /**
  * Seus dados, passo 3: o endereço. Confirmado pelo CEP, só falta o número
@@ -39,6 +48,15 @@ export default function KycAddressScreen() {
   const numberRef = useRef<TextInput>(null);
   const complementRef = useRef<TextInput>(null);
   const neighborhoodRef = useRef<TextInput>(null);
+
+  // Número e complemento, estado e cidade: lado a lado, como no Figma, só
+  // quando o rótulo do complemento cabe na meia coluna. Em tela estreita ou
+  // com a fonte do sistema maior, um embaixo do outro.
+  const column = useKycColumn();
+  const half = (column.width - 12) / 2;
+  const stacked = half < COMPLEMENT_LABEL_WIDTH * column.textScale;
+  const pairStyle = stacked ? styles.stack : styles.row;
+  const halfStyle = stacked ? undefined : styles.half;
 
   const manual = draft.addressSource !== 'cep';
   // Na chegada o foco vai para o número (40e) ou para a rua (40j), se vazios.
@@ -110,10 +128,10 @@ export default function KycAddressScreen() {
   }
 
   const numberAndComplement = (
-    <View style={styles.row}>
+    <View style={pairStyle}>
       <V2TextField
         ref={numberRef}
-        style={styles.half}
+        style={halfStyle}
         label={t('address.number')}
         value={draft.number}
         onChangeText={(number) => update({ number })}
@@ -130,7 +148,7 @@ export default function KycAddressScreen() {
       />
       <V2TextField
         ref={complementRef}
-        style={styles.half}
+        style={halfStyle}
         label={t('address.complement')}
         optional
         value={draft.complement}
@@ -202,16 +220,16 @@ export default function KycAddressScreen() {
             submitBehavior={draft.state && !draft.city ? 'submit' : 'blurAndSubmit'}
             onSubmitEditing={afterNeighborhood}
           />
-          <View style={styles.row}>
+          <View style={pairStyle}>
             <V2SelectField
-              style={styles.state}
+              style={stacked ? undefined : styles.state}
               label={t('address.state')}
               value={draft.state}
               placeholder={t('address.statePlaceholder')}
               onPress={chooseState}
             />
             <V2SelectField
-              style={styles.half}
+              style={halfStyle}
               label={t('address.city')}
               value={draft.city}
               placeholder={t('address.cityPlaceholder')}
@@ -230,7 +248,7 @@ export default function KycAddressScreen() {
             <Pressable
               onPress={() => update({ addressSource: 'manual' })}
               accessibilityRole="button"
-              hitSlop={10}
+              hitSlop={LINK_HIT_SLOP}
             >
               <Text style={[styles.edit, { color: accent.light }]}>{t('address.edit')}</Text>
             </Pressable>
@@ -247,6 +265,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
+  },
+  // Os pares um embaixo do outro, com o espaço entre os campos da tela.
+  stack: {
+    gap: 18,
   },
   half: {
     flex: 1,

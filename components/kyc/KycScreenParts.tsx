@@ -1,11 +1,16 @@
 import { useState } from 'react';
-import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { Button3D, StepHeader, V2Dialog } from '@/components/v2';
 import { V2Colors, V2Font, V2Layout } from '@/constants/theme-v2';
 import { useKycFlow } from '@/hooks/use-kyc-flow';
 import { KYC_STAGES, type KycStage } from '@/lib/stores/kyc-draft.store';
+
+/** Respiro dos lados da coluna do conteúdo. */
+const COLUMN_PADDING = 22;
+/** Teto da fonte do sistema no app (babel.config.js). */
+const FONT_SCALE_CAP = 1.3;
 
 /** O indicador anda em nonos no Figma: 3 etapas de 3 passos. */
 const STEPS_PER_STAGE = 3;
@@ -106,13 +111,32 @@ export function KycTitles({ title, subtitle }: { title: string; subtitle?: strin
   );
 }
 
+/**
+ * Área de toque dos links de texto (13 a 14 de fonte): passa de 44 de altura,
+ * o mínimo do iPhone, e de 48, o do Android, sem mudar o espaço na tela.
+ */
+export const LINK_HIT_SLOP = { top: 15, bottom: 15, left: 12, right: 12 } as const;
+
+/**
+ * Largura do conteúdo da coluna e a escala de fonte que vale no app: com elas
+ * as telas decidem quando o que fica lado a lado no Figma passa a ficar
+ * empilhado (tela estreita ou fonte do sistema maior).
+ */
+export function useKycColumn() {
+  const { width, fontScale } = useWindowDimensions();
+  return {
+    width: Math.min(width, V2Layout.maxWidth) - COLUMN_PADDING * 2,
+    textScale: Math.min(fontScale, FONT_SCALE_CAP),
+  };
+}
+
 export const kycLayout = StyleSheet.create({
   /** Coluna do conteúdo, alinhada com o cabeçalho. */
   column: {
     width: '100%',
     maxWidth: V2Layout.maxWidth,
     alignSelf: 'center',
-    paddingHorizontal: 22,
+    paddingHorizontal: COLUMN_PADDING,
   },
   /** Tela inteira, abaixo do brilho. */
   screen: {

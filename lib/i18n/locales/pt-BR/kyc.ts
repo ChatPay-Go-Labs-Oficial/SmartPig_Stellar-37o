@@ -1,8 +1,10 @@
 /**
- * Cadastro Pix (Figma "Carteira · Cadastro Pix (novo)", telas 40a a 40p).
+ * Cadastro Pix (Figma "Carteira · Cadastro Pix (novo)", telas 40a a 40p e 41a
+ * a 41p).
  *
  * Os textos são os do Figma. Os que ele não desenha estão marcados com
- * "Fora do Figma".
+ * "Fora do Figma". Na etapa 2, o Figma desenha o RG: a variação de cada
+ * documento vai no contexto do i18next (`_DRIVERS`, `_PASSPORT`, `_ID_CARD`).
  */
 export const kyc = {
   /** Indicador do cabeçalho: "Etapa 1 de 3 · Seus dados". */
@@ -127,5 +129,127 @@ export const kyc = {
     message: 'Seu progresso será salvo. Você poderá continuar de onde parou.',
     stay: 'Continuar cadastro',
     exit: 'Sair',
+  },
+
+  // 41a: escolher o documento. Os nomes também servem às opções do 41j.
+  document: {
+    title: 'Escolha o documento',
+    subtitle: 'Selecione o documento que você vai fotografar.',
+    types: {
+      ID_CARD: { title: 'RG ou nova identidade', description: 'Frente e verso' },
+      DRIVERS: { title: 'CNH', description: 'Física ou digital (gov.br)' },
+      PASSPORT: { title: 'Passaporte', description: 'Página com a foto' },
+    },
+  },
+
+  // 41b.
+  photoTips: {
+    title: 'Orientações para a foto',
+    subtitle: 'Siga estas orientações para evitar a recusa do documento.',
+    whole: 'Documento inteiro, com espaço em volta',
+    glare: 'Sem reflexo de luz',
+    original: 'Documento original, sem cópias ou fotos de tela',
+    right: 'Correto',
+    wrong: 'Incorreto',
+    action: 'Abrir a câmera',
+  },
+
+  // 41c (frente), 41e (verso), 41f (selfie) e 41m (pedido de acesso, por cima
+  // da câmera).
+  camera: {
+    frontTitle: 'Posicione a frente do RG na moldura',
+    // Fora do Figma.
+    frontTitle_DRIVERS: 'Posicione a frente da CNH na moldura',
+    // Fora do Figma.
+    frontTitle_PASSPORT: 'Posicione a página com a foto na moldura',
+    frontSubtitle: 'Mantenha uma margem ao redor do documento',
+    backTitle: 'Posicione o verso do RG na moldura',
+    // Fora do Figma.
+    backTitle_DRIVERS: 'Posicione o verso da CNH na moldura',
+    backSubtitle: 'Mantenha o documento inteiro dentro da moldura',
+    selfieTitle: 'Posicione o rosto dentro da moldura',
+    selfieSubtitle: 'Sem boné, chapéu ou óculos escuros',
+    documentTip: 'Ambiente iluminado, sem reflexo',
+    selfieTip: 'Ambiente iluminado, rosto de frente',
+    pdf: 'Enviar a versão digital (PDF)',
+    // Fora do Figma: o botão de fotografar, para o leitor de tela.
+    shutter: 'Tirar a foto',
+  },
+
+  // 41d (frente), 41p (verso) e 41l (selfie).
+  review: {
+    frontTitle: 'Confira a foto da frente',
+    // Fora do Figma.
+    frontTitle_PASSPORT: 'Confira a foto do passaporte',
+    backTitle: 'Confira a foto do verso',
+    selfieTitle: 'Confira sua selfie',
+    subtitle: 'Confirme cada item antes de continuar.',
+    yourPhoto: 'Sua foto',
+    example: 'Como deve ser',
+    isDocument: 'O documento é um RG',
+    // Fora do Figma.
+    isDocument_DRIVERS: 'O documento é uma CNH',
+    // Fora do Figma.
+    isDocument_PASSPORT: 'O documento é um passaporte',
+    isBack: 'É o verso do RG',
+    // Fora do Figma.
+    isBack_DRIVERS: 'É o verso da CNH',
+    corners: 'Os quatro cantos estão visíveis',
+    legible: 'As informações estão legíveis',
+    selfieFace: 'O rosto está inteiro e centralizado',
+    selfieNoHat: 'Sem boné, chapéu ou óculos escuros',
+    selfieSharp: 'A foto está nítida e bem iluminada',
+    switch: 'Não é um RG? Trocar o documento',
+    // Fora do Figma.
+    switch_DRIVERS: 'Não é uma CNH? Trocar o documento',
+    // Fora do Figma.
+    switch_PASSPORT: 'Não é um passaporte? Trocar o documento',
+    confirm: 'Confirmar',
+    retake: 'Tirar nova foto',
+    // Fora do Figma: o envio sem a pré-análise (a 41g é só com ela).
+    sending: 'Enviando a foto',
+  },
+
+  // 41j.
+  switchDocument: {
+    title: 'Qual documento você fotografou?',
+    message: 'A foto será mantida. Selecione o documento correto.',
+  },
+
+  // 41k. O Figma desenha a CNH; o texto do RG está fora dele.
+  pdf: {
+    title: 'Confira o arquivo',
+    subtitle: 'O PDF da CNH digital já contém frente e verso.',
+    // Fora do Figma.
+    subtitle_ID_CARD: 'O PDF do RG digital já contém frente e verso.',
+    source: 'Do aplicativo gov.br',
+    isDocument: 'É a sua CNH',
+    // Fora do Figma.
+    isDocument_ID_CARD: 'É o seu RG',
+    downloaded: 'É o arquivo baixado do gov.br, não uma captura de tela',
+    choose: 'Escolher outro arquivo',
+    // Fora do Figma: o envio e o arquivo acima do limite do servidor.
+    sending: 'Enviando o arquivo',
+    tooLargeTitle: 'Arquivo muito grande',
+    tooLargeMessage: 'O PDF precisa ter até 3 MB.',
+  },
+
+  // 41n (documento) e 41o (selfie).
+  cameraDenied: {
+    title: 'Acesso à câmera desativado',
+    document:
+      'Para fotografar o documento, ative o acesso à câmera para o PigFi nos Ajustes do celular.',
+    selfie:
+      'A selfie precisa ser feita na hora, pela câmera. Ative o acesso à câmera para o PigFi nos Ajustes do celular.',
+    action: 'Abrir Ajustes',
+  },
+
+  // Fora do Figma: erro no envio da foto ou do PDF. "Tentar novamente" como na
+  // 42g.
+  uploadError: {
+    title: 'Não foi possível enviar a foto',
+    title_pdf: 'Não foi possível enviar o arquivo',
+    message: 'Verifique sua conexão e tente novamente.',
+    retry: 'Tentar novamente',
   },
 } as const;
