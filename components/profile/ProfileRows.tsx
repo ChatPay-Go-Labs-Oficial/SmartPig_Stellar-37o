@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { V2Icon, type V2IconName } from '@/components/v2';
@@ -19,6 +19,8 @@ interface ProfileRowProps {
   status?: { label: string; color: string };
   /** Valor à direita, antes da seta ("Lite"). */
   value?: string;
+  /** Antes do valor (bandeira do país, 49a). */
+  valueLeading?: ReactNode;
   onPress: () => void;
 }
 
@@ -26,7 +28,7 @@ interface ProfileRowProps {
  * Linha do Perfil dentro de um ListCard (Figma "verificação", "preferências",
  * "gerenciar conta"): selo com o ícone, título e seta.
  */
-function ProfileRowView({ icon, title, status, value, onPress }: ProfileRowProps) {
+function ProfileRowView({ icon, title, status, value, valueLeading, onPress }: ProfileRowProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -47,6 +49,7 @@ function ProfileRowView({ icon, title, status, value, onPress }: ProfileRowProps
           </Text>
         ) : null}
       </View>
+      {valueLeading}
       {value ? <Text style={styles.value}>{value}</Text> : null}
       <V2Icon name="chevron-right" size={18} color={V2Colors.text} />
     </Pressable>

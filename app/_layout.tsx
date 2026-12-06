@@ -53,6 +53,7 @@ import { OpeningSplash } from "@/components/entry/OpeningSplash";
 import { EntryBlockScreen } from "@/components/entry/EntryBlockScreen";
 import { V2Colors } from "@/constants/theme-v2";
 import { NotificationsGate } from "@/components/notifications/NotificationsGate";
+import { CountryGate } from "@/components/country/CountryGate";
 import { configureNotifications } from "@/lib/notifications/setup";
 import Animated, {
   runOnJS,
@@ -315,6 +316,16 @@ export default function RootLayout() {
                     animation: "slide_from_right",
                   }}
                 />
+                {/* País e idioma: a escolha do primeiro acesso e as trocas
+                    pelas Preferências, com a mesma apresentação do cadastro. */}
+                <Stack.Screen
+                  name="country"
+                  dangerouslySingular
+                  options={{
+                    presentation: Platform.OS === "android" ? "transparentModal" : "card",
+                    animation: "slide_from_right",
+                  }}
+                />
                 <Stack.Screen name="education" />
                 {/* Evolução do porquinho: uma cópia só na pilha. Toques repetidos
                     no mascote da Home empilhavam várias, e o "voltar" precisava de
@@ -334,6 +345,8 @@ export default function RootLayout() {
             {/* Registro do aparelho, toque no push (navega só depois do
                 AppGate liberar) e a pré-tela de permissão. */}
             <NotificationsGate />
+            {/* "Onde você mora?" uma vez por conta, depois do login. */}
+            <CountryGate />
             <VersionGate />
           </QueryClientProvider>
           <AppGate />

@@ -1,14 +1,18 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
+import { useAccent } from '@/hooks/use-accent';
 
 interface SheetLinkProps {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Texto na cor de destaque, quando o Figma pede (ex.: "Trocar de país?"). */
+  accent?: boolean;
 }
 
 /** Ação secundária em texto, sob o botão de um sheet (Figma "link": "Cancelar"). */
-export function SheetLink({ label, onPress, disabled = false }: SheetLinkProps) {
+export function SheetLink({ label, onPress, disabled = false, accent = false }: SheetLinkProps) {
+  const accentColors = useAccent();
   return (
     <Pressable
       onPress={onPress}
@@ -18,7 +22,7 @@ export function SheetLink({ label, onPress, disabled = false }: SheetLinkProps) 
       accessibilityState={{ disabled }}
       hitSlop={8}
     >
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, accent && { color: accentColors.base }]}>{label}</Text>
     </Pressable>
   );
 }

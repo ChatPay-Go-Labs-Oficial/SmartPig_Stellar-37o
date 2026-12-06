@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="v2/Bandeira/BR">
+<g clip-path="url(#clip0_0_187)">
+<path id="Vector" d="M32 0H0V32H32V0Z" fill="#009C3B"/>
+<path id="Vector_2" d="M16 5.6L27.4667 16L16 26.4L4.53333 16L16 5.6Z" fill="#FFDF00"/>
+<path id="Vector_3" d="M16 21.7333C19.1664 21.7333 21.7333 19.1664 21.7333 16C21.7333 12.8336 19.1664 10.2667 16 10.2667C12.8336 10.2667 10.2667 12.8336 10.2667 16C10.2667 19.1664 12.8336 21.7333 16 21.7333Z" fill="#002776"/>
+<path id="Vector_4" d="M10.5333 14.8C14.2667 14.1333 18 14.9333 21.2 16.9333" stroke-width="1.2" stroke="white"/>
+<circle id="contorno" cx="16" cy="16" r="15.3333" stroke-width="1.33333" stroke="white" stroke-opacity="0.16"/>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_187">
+<rect width="32" height="32" rx="16" fill="white"/>
+</clipPath>
+</defs>
+</svg>

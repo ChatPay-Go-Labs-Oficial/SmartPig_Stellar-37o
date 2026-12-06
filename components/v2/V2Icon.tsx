@@ -58,6 +58,8 @@ const FEATHER = {
   camera: 'camera',
   sun: 'sun',
   'file-text': 'file-text',
+  // País e idioma (48a, 49a).
+  globe: 'globe',
 } as const;
 
 // Sem par no Feather: cai para o contorno do Material Community.
@@ -84,6 +86,8 @@ const COMMUNITY = {
   receipt: 'receipt-text-outline',
   'cup-soda': 'cup-outline',
   landmark: 'bank-outline',
+  // Lucide "languages" (seletor de idioma, 48a e 49a); o Feather não tem.
+  languages: 'translate',
 } as const;
 
 const MATERIAL = {
