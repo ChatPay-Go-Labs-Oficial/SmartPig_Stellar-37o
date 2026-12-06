@@ -19,10 +19,10 @@ import {
   type KycPhotoSide,
 } from '@/lib/kyc/documents';
 import { deleteLocalFile, dropKycFile, heldKycFile, uploadKycDocument } from '@/lib/kyc/files';
-import { useHoldBack } from '@/hooks/use-kyc-flow';
+import { useFinishKycStage, useHoldBack } from '@/hooks/use-kyc-flow';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
-/** Indicador do cabeçalho: 4,5/9 na frente, 5/9 no verso, 6/9 na selfie (02-como). */
+/** Indicador do cabeçalho: 4,5/9 na frente, 5/9 no verso, 6/9 na selfie. */
 const STEP: Record<KycPhotoSide, number> = { front: 1.5, back: 2, selfie: 3 };
 
 /**
@@ -52,6 +52,7 @@ export default function KycPhotoReviewScreen() {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const mounted = useRef(true);
+  const finishStage = useFinishKycStage();
   useHoldBack(sending);
 
   useEffect(() => {
@@ -115,8 +116,8 @@ export default function KycPhotoReviewScreen() {
       }
       if (!mounted.current) return;
       if (side === 'selfie') {
-        // Etapa concluída: de volta à abertura (40f), como no fim de Seus dados.
-        router.dismissAll();
+        // Etapa concluída: de volta à abertura (40f), ou à revisão no "Editar".
+        finishStage();
       } else if (side === 'front' && hasBackSide(docType)) {
         router.replace({ pathname: '/kyc/camera', params: { side: 'back' } });
       } else {

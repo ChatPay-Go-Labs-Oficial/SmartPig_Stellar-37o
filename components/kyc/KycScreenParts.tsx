@@ -16,11 +16,11 @@ const FONT_SCALE_CAP = 1.3;
 const STEPS_PER_STAGE = 3;
 const TOTAL_STEPS = KYC_STAGES.length * STEPS_PER_STAGE;
 
-export interface KycProgress {
-  stage: KycStage;
-  /** Passo dentro da etapa, de 1 a 3. */
-  step: number;
-}
+/**
+ * Etapa e passo do indicador, ou "review": a revisão e os termos, com o
+ * indicador quase cheio (42b: 235 de 249).
+ */
+export type KycProgress = { stage: KycStage; /** Passo dentro da etapa, de 1 a 3. */ step: number } | 'review';
 
 interface KycHeaderProps {
   /** Sem ele o cabeçalho mostra só o X (aberturas 40a e 40f). */
@@ -29,7 +29,12 @@ interface KycHeaderProps {
   onBack?: () => void;
   /** Pergunta antes de sair (40k). As aberturas saem direto. */
   confirmClose?: boolean;
+  /** Só o espaço do cabeçalho, sem nada à vista (42d: o cadastro já foi enviado). */
+  hidden?: boolean;
 }
+
+/** Altura da linha do voltar e do X (StepHeader). */
+const HEADER_ROW_HEIGHT = 38;
 
 /**
  * Cabeçalho de etapa das telas do cadastro Pix, fixo, fora da rolagem: o
@@ -37,21 +42,28 @@ interface KycHeaderProps {
  * não leva nada para baixo da barra de status. O X pergunta antes de sair
  * (40k) e o rascunho fica salvo.
  */
-export function KycHeader({ progress, onBack, confirmClose = true }: KycHeaderProps) {
+export function KycHeader({ progress, onBack, confirmClose = true, hidden }: KycHeaderProps) {
   const { t } = useTranslation('kyc');
   const insets = useSafeAreaInsets();
   const { close } = useKycFlow();
   const [leaving, setLeaving] = useState(false);
 
-  const stageIndex = progress ? KYC_STAGES.indexOf(progress.stage) : -1;
-  const label = progress
-    ? t('progress', {
-        step: stageIndex + 1,
-        total: KYC_STAGES.length,
-        stage: t(`stages.${progress.stage}.title` as const),
-      })
-    : undefined;
-  const fraction = progress ? (stageIndex * STEPS_PER_STAGE + progress.step) / TOTAL_STEPS : 0;
+  if (hidden) return <View style={{ height: insets.top + 4 + HEADER_ROW_HEIGHT }} />;
+
+  let label: string | undefined;
+  let fraction = 0;
+  if (progress === 'review') {
+    label = t('submit.progress');
+    fraction = (TOTAL_STEPS - 0.5) / TOTAL_STEPS;
+  } else if (progress) {
+    const stageIndex = KYC_STAGES.indexOf(progress.stage);
+    label = t('progress', {
+      step: stageIndex + 1,
+      total: KYC_STAGES.length,
+      stage: t(`stages.${progress.stage}.title` as const),
+    });
+    fraction = (stageIndex * STEPS_PER_STAGE + progress.step) / TOTAL_STEPS;
+  }
 
   return (
     <>

@@ -29,6 +29,8 @@ const FEATHER = {
   bell: 'bell',
   gift: 'gift',
   check: 'check',
+  // Figma "pencil" (o Editar da revisão, 42b).
+  pencil: 'edit-2',
   alert: 'alert-circle',
   trending: 'trending-up',
   // Lucide volume-2 / volume-x (som da Home ligado e desligado).

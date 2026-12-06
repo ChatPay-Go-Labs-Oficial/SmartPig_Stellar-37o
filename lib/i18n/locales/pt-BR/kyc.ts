@@ -1,6 +1,6 @@
 /**
- * Cadastro Pix (Figma "Carteira · Cadastro Pix (novo)", telas 40a a 40p e 41a
- * a 41p).
+ * Cadastro Pix (Figma "Carteira · Cadastro Pix (novo)", telas 40a a 40p, 41a
+ * a 41p e 42a a 42h).
  *
  * Os textos são os do Figma. Os que ele não desenha estão marcados com
  * "Fora do Figma". Na etapa 2, o Figma desenha o RG: a variação de cada
@@ -33,6 +33,9 @@ export const kyc = {
     title: 'Continue seu cadastro Pix',
     subtitle_one: 'Seu progresso ficou salvo. Falta {{count}} etapa.',
     subtitle_other: 'Seu progresso ficou salvo. Faltam {{count}} etapas.',
+    // Fora do Figma: as três etapas feitas, de volta depois de uma recusa
+    // ("Enviar novamente").
+    subtitleReview: 'Seus dados ficaram salvos. Revise e envie de novo.',
     action: 'Continuar de onde parei',
   },
 
@@ -251,5 +254,98 @@ export const kyc = {
     title_pdf: 'Não foi possível enviar o arquivo',
     message: 'Verifique sua conexão e tente novamente.',
     retry: 'Tentar novamente',
+  },
+
+  // 42a e 42e: a chave dos saques.
+  pix: {
+    title: 'Chave Pix para saques',
+    subtitle: 'Informe uma chave Pix de conta bancária em seu nome.',
+    types: {
+      cpf: 'CPF',
+      email: 'E-mail',
+      phone: 'Celular',
+      evp: 'Chave aleatória',
+    },
+    cpfKey: '{{cpf}} · seu CPF',
+    hint: 'A chave deve estar vinculada a uma conta em seu nome.',
+    // Fora do Figma: formatos de exemplo e os erros.
+    emailPlaceholder: 'email@exemplo.com',
+    phonePlaceholder: '(00) 00000-0000',
+    evpPlaceholder: 'Cole a chave aqui',
+    emailInvalid: 'E-mail inválido. Verifique o endereço.',
+    phoneInvalid: 'Celular inválido. Verifique o DDD e o número.',
+    evpInvalid: 'Chave aleatória inválida. Verifique a chave copiada.',
+  },
+
+  // 42b, 42c, 42f e 42g: revisar e enviar.
+  submit: {
+    progress: 'Revisar e enviar',
+    title: 'Revise seus dados',
+    subtitle: 'Verifique as informações antes de enviar.',
+    edit: 'Editar',
+    // Fora do Figma: o leitor de tela diz qual bloco, e o bloco que um "Editar"
+    // deixou pela metade.
+    editLabel: 'Editar: {{section}}',
+    incomplete: 'Etapa incompleta. Toque em Editar para concluir.',
+    identity: 'CPF {{cpf}} · {{birthDate}}',
+    // O Figma desenha o RG pela câmera; os outros, fora do Figma.
+    documents_ID_CARD: 'RG · frente, verso e selfie',
+    documents_DRIVERS: 'CNH · frente, verso e selfie',
+    documents_PASSPORT: 'Passaporte · página com a foto e selfie',
+    documentsPdf_ID_CARD: 'RG digital (PDF) e selfie',
+    documentsPdf_DRIVERS: 'CNH digital (PDF) e selfie',
+    pixKey: '{{type}} · {{key}}',
+    terms: {
+      title: 'Aceite os termos',
+      subtitle: 'Abre a página do parceiro de pagamentos',
+      action: 'Ler e aceitar',
+      acceptedTitle: 'Termos aceitos',
+      acceptedSubtitle: 'Do nosso parceiro de pagamentos',
+      view: 'Ver',
+    },
+    action: 'Enviar cadastro',
+    // Depois de um erro no envio (42g).
+    retry: 'Tentar novamente',
+    sending: 'Enviando cadastro',
+    error: {
+      title: 'Não foi possível enviar',
+      network: 'Seus dados foram mantidos. Verifique sua conexão e tente novamente.',
+      // Fora do Figma: erro do servidor e a biometria cancelada.
+      server: 'Seus dados foram mantidos. Tente novamente em alguns minutos.',
+      // Quem não sabe o CEP (40p): o app não achou o CEP pela rua e o bairro.
+      address: 'Não achamos o CEP do seu endereço. Confira a rua e o bairro ou informe o CEP em Seus dados.',
+      biometricTitle: 'Envio não concluído',
+      biometric: 'Seus dados foram mantidos. Confirme com a biometria para terminar o envio.',
+    },
+    // Os textos da biometria do cadastro antigo, para a carteira receber pelo Pix.
+    biometric: {
+      title: 'Confirme para liberar o Pix',
+      subtitle: 'Ativação da sua conta PigFi',
+      description: 'Autorize a ativação do recebimento via Pix na sua conta.',
+    },
+  },
+
+  // Fora do Figma: a página dos termos da BlindPay, aberta pela revisão.
+  terms: {
+    loading: 'Preparando os termos...',
+    error: 'Não foi possível abrir os termos.',
+    retry: 'Tentar de novo',
+  },
+
+  // 42d e 42h.
+  sent: {
+    title: 'Cadastro enviado',
+    subtitle:
+      'A análise costuma levar alguns minutos. Você será notificado quando for concluída.',
+    sentTitle: 'Enviado',
+    sentAt: 'Hoje, {{time}}',
+    reviewTitle: 'Em análise',
+    reviewStatus: 'Em andamento',
+    resultTitle: 'Resultado',
+    resultStatus: 'Você será notificado',
+    notifications: 'Ative as notificações para receber o resultado',
+    enableNotifications: 'Ativar notificações',
+    notNow: 'Agora não',
+    done: 'Voltar ao app',
   },
 } as const;

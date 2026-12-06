@@ -26,6 +26,8 @@ interface KycScreenProps {
   onBack?: () => void;
   /** Pergunta antes de sair (40k). As aberturas saem direto. */
   confirmClose?: boolean;
+  /** Cabeçalho só como espaço, sem voltar nem X (42d). */
+  hideHeader?: boolean;
   /** Selo acima do título (40a). */
   badge?: ReactNode;
   title: string;
@@ -44,6 +46,7 @@ export function KycScreen({
   progress,
   onBack,
   confirmClose,
+  hideHeader,
   badge,
   title,
   subtitle,
@@ -55,7 +58,12 @@ export function KycScreen({
   return (
     <View style={kycLayout.screen}>
       <ScreenGlow />
-      <KycHeader progress={progress} onBack={onBack} confirmClose={confirmClose} />
+      <KycHeader
+        progress={progress}
+        onBack={onBack}
+        confirmClose={confirmClose}
+        hidden={hideHeader}
+      />
       {/* O rodapé reserva o espaço do teclado: a rolagem encolhe acima dele. */}
       <View style={styles.flex}>
         <FieldRevealContext value={reveal.show}>

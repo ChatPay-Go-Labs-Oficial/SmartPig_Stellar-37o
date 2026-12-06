@@ -42,6 +42,12 @@ function camera(side: KycPhotoSide): KycRoute {
   return { name: 'camera', params: { side } };
 }
 
+/** Documento, lados e selfie enviados (a etapa pode ter ficado pela metade num "Editar"). */
+export function documentsReady(draft: KycDraft): boolean {
+  if (!isKycDocType(draft.docType) || !draft.docFrontUrl || !draft.selfieUrl) return false;
+  return !hasBackSide(draft.docType) || draft.docBackUrl !== '';
+}
+
 /**
  * Pilha da retomada de "Documento e selfie" (40f): as telas até o primeiro item
  * que falta, na ordem em que a pessoa passou por elas, para o voltar seguir

@@ -57,7 +57,7 @@ export default function KycCameraScreen() {
   const docType = isKycDocType(storedType) ? storedType : 'ID_CARD';
   const selfie = side === 'selfie';
   // O PDF da versão digital vale pela frente e pelo verso: o link fica só na
-  // câmera da frente do RG e da CNH (02-como).
+  // câmera da frente do RG e da CNH.
   const offersPdf = side === 'front' && hasDigitalPdf(docType);
   const focused = useIsFocused();
   const pdf = useKycPdfPicker();

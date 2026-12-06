@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image, type ImageSource } from 'expo-image';
-import type { KycDocType } from '@/lib/kyc/documents';
+import { hasBackSide, type KycDocType } from '@/lib/kyc/documents';
 
 /**
  * Ilustrações dos documentos (Figma, página Componentes, "v2/Cadastro Pix ·
@@ -24,6 +24,9 @@ const DOCUMENTS: Record<KycDocType, { front: ImageSource; back: ImageSource }> =
 };
 
 const PASSPORT_COVER: ImageSource = require('@/assets/images/v2/documento-passaporte-capa.png');
+
+/** Silhueta neutra da selfie (v2/Documento/Selfie). */
+const SELFIE: ImageSource = require('@/assets/images/v2/documento-selfie.png');
 
 /** Exemplos de foto certa e errada (41b), já com a caixa escura. */
 export const PHOTO_EXAMPLES = {
@@ -59,6 +62,25 @@ export function DocumentThumb({
       contentFit="contain"
       accessible={false}
     />
+  );
+}
+
+/**
+ * Resumo do documento na revisão (42b): os lados e a selfie pelas
+ * ilustrações, nunca pelas fotos da pessoa. O passaporte só tem a página com
+ * a foto.
+ */
+export function DocumentSummary({ type }: { type: KycDocType }) {
+  return (
+    <View style={styles.summary} importantForAccessibility="no-hide-descendants">
+      <Image source={DOCUMENTS[type].front} style={styles.summaryCard} contentFit="contain" />
+      {hasBackSide(type) ? (
+        <Image source={DOCUMENTS[type].back} style={styles.summaryCard} contentFit="contain" />
+      ) : null}
+      <View style={styles.summarySelfie}>
+        <Image source={SELFIE} style={styles.summarySelfieImage} contentFit="cover" />
+      </View>
+    </View>
   );
 }
 
@@ -116,5 +138,27 @@ const styles = StyleSheet.create({
   example: {
     width: '73.4%',
     aspectRatio: 172 / 108,
+  },
+  // 42b: documento de 72 × 45 e a selfie de 36 × 46, lado a lado.
+  summary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  summaryCard: {
+    width: 72.24,
+    height: 45.36,
+  },
+  // Figma: a silhueta (36 × 45) no alto de uma caixa branca de 36 × 46.
+  summarySelfie: {
+    width: 36,
+    height: 46,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: '#fff',
+  },
+  summarySelfieImage: {
+    width: 36,
+    height: 45,
   },
 });

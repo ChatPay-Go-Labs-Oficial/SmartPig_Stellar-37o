@@ -15,7 +15,7 @@ import { beginNativePicker, endNativePicker } from '@/lib/security/native-picker
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /**
- * Indicador do cabeçalho (02-como): 4/9 antes da frente, 4,5/9 no verso e 5/9
+ * Indicador do cabeçalho: 4/9 antes da frente, 4,5/9 no verso e 5/9
  * na selfie. O Figma repete o 4/9 na 41o; a barra voltaria depois dos
  * documentos enviados.
  */

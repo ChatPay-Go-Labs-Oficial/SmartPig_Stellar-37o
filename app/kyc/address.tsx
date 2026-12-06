@@ -7,7 +7,11 @@ import { KycScreen } from '@/components/kyc/KycScreen';
 import { LINK_HIT_SLOP, useKycColumn } from '@/components/kyc/KycScreenParts';
 import { V2Colors, V2Font, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
-import { useKeyboardOnArrival, useKycResumePoint } from '@/hooks/use-kyc-flow';
+import {
+  useFinishKycStage,
+  useKeyboardOnArrival,
+  useKycResumePoint,
+} from '@/hooks/use-kyc-flow';
 import { CEP_LENGTH, formatCep, onlyDigits } from '@/lib/kyc/validation';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
@@ -42,6 +46,7 @@ export default function KycAddressScreen() {
   const draft = useKycDraftStore((s) => s.draft);
   const update = useKycDraftStore((s) => s.update);
   const completeStage = useKycDraftStore((s) => s.completeStage);
+  const finishStage = useFinishKycStage();
   useKycResumePoint('address');
 
   const streetRef = useRef<TextInput>(null);
@@ -122,9 +127,7 @@ export default function KycAddressScreen() {
       neighborhood: draft.neighborhood.trim(),
     });
     completeStage('data');
-    // A abertura (40f) não tem campo: o teclado fecha antes de voltar a ela.
-    Keyboard.dismiss();
-    router.dismissAll();
+    finishStage();
   }
 
   const numberAndComplement = (

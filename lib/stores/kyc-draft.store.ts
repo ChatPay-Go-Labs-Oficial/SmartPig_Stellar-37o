@@ -1,11 +1,12 @@
 import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
 import { isKycDocType, type KycDocType } from '@/lib/kyc/documents';
+import { isPixKeyType, type PixKeyType } from '@/lib/kyc/pix-key';
 
 /**
  * Rascunho do cadastro Pix novo. Separado do rascunho do fluxo antigo
- * (blindpay.store), que segue em uso para quem já tem cadastro até o fluxo
- * novo cobrir o envio.
+ * (blindpay.store), que só é apagado (na aprovação e na saída da conta) até
+ * sair com a entrada antiga, na 2ª PR.
  *
  * - Só no SecureStore (Keychain/Keystore), nunca em log. No iPhone, com
  *   WHEN_UNLOCKED_THIS_DEVICE_ONLY: não vai para outro aparelho pelo backup.
@@ -68,6 +69,25 @@ export interface KycDraft {
   docFrontUrl: string;
   docBackUrl: string;
   selfieUrl: string;
+  /** Tipo da chave Pix dos saques (42a); vazio até a escolha. */
+  pixKeyType: PixKeyType | '';
+  /**
+   * O que a pessoa digitou para a chave (e-mail, dígitos do celular ou chave
+   * aleatória). No CPF fica vazio: vale o `cpf` acima.
+   */
+  pixKey: string;
+  /**
+   * Aceite dos termos da BlindPay (42f → 42b): o `tos_id` que a página dos
+   * termos devolve. Vale para um envio só.
+   */
+  tosId: string;
+  /** O `tosId` do último cadastro aceito pelo servidor: um recusado precisa de outro aceite. */
+  submittedTosId: string;
+  /**
+   * Autorização para a carteira receber a moeda da BlindPay, ainda sem a
+   * assinatura: guardada para o envio continuar dela se parar na biometria.
+   */
+  trustlineXdr: string;
 }
 
 export const EMPTY_KYC_DRAFT: KycDraft = {
@@ -90,6 +110,11 @@ export const EMPTY_KYC_DRAFT: KycDraft = {
   docFrontUrl: '',
   docBackUrl: '',
   selfieUrl: '',
+  pixKeyType: '',
+  pixKey: '',
+  tosId: '',
+  submittedTosId: '',
+  trustlineXdr: '',
 };
 
 /** Algum campo já preenchido? */
@@ -149,6 +174,11 @@ function parseStored(raw: string | null, owner: string): StoredDraft | null {
     const draft: KycDraft = { ...EMPTY_KYC_DRAFT, ...value.draft };
     if (!isKycDocType(draft.docType)) draft.docType = '';
     if (draft.docSource !== 'camera' && draft.docSource !== 'pdf') draft.docSource = '';
+    if (!isPixKeyType(draft.pixKeyType)) draft.pixKeyType = '';
+    if (typeof draft.pixKey !== 'string') draft.pixKey = '';
+    if (typeof draft.tosId !== 'string') draft.tosId = '';
+    if (typeof draft.submittedTosId !== 'string') draft.submittedTosId = '';
+    if (typeof draft.trustlineXdr !== 'string') draft.trustlineXdr = '';
     return {
       version: STORAGE_VERSION,
       owner,
@@ -194,6 +224,7 @@ export const useKycDraftStore = create<KycDraftState>()((set, get) => {
 
   async function load(owner: string) {
     const startedAt = generation;
+    if (clearedFor === owner) clearedFor = null;
     cancelPendingWrite();
     const raw = await SecureStore.getItemAsync(STORAGE_KEY, SECURE_OPTIONS).catch(() => null);
     const stored = parseStored(raw, owner);
@@ -270,3 +301,43 @@ export const useKycDraftStore = create<KycDraftState>()((set, get) => {
     },
   };
 });
+
+/** Cadastros (app/kyc) abertos agora. */
+let openFlows = 0;
+/** Conta aprovada com o cadastro aberto: o rascunho sai quando ele fechar. */
+let clearOnClose: string | null = null;
+/** Conta cujo rascunho já saiu pela aprovação: não apaga de novo a cada consulta. */
+let clearedFor: string | null = null;
+
+/**
+ * Marca o cadastro aberto (app/kyc/_layout). Devolve a função do fechamento:
+ * a limpeza da aprovação espera por ela, para o rascunho não sumir de baixo
+ * das telas.
+ */
+export function holdKycDraft(): () => void {
+  openFlows += 1;
+  return () => {
+    openFlows -= 1;
+    if (openFlows > 0 || !clearOnClose) return;
+    const owner = clearOnClose;
+    clearOnClose = null;
+    clearApprovedKycDraft(owner);
+  };
+}
+
+/**
+ * Cadastro aprovado: o rascunho de `owner` não serve mais e sai do aparelho.
+ * Até a aprovação ele fica, para o "Refazer" depois de uma recusa.
+ */
+export function clearApprovedKycDraft(owner: string): void {
+  if (clearedFor === owner) return;
+  if (openFlows > 0) {
+    clearOnClose = owner;
+    return;
+  }
+  const state = useKycDraftStore.getState();
+  // O rascunho em memória é de outra conta: não é o desta aprovação.
+  if (state.owner !== null && state.owner !== owner) return;
+  clearedFor = owner;
+  void state.clear();
+}

@@ -25,6 +25,7 @@ export default function KycIntroScreen() {
   const started = completed.length > 0 || hasDraftData(draft);
   const next = nextKycRoutes(resumeAt, completed, draft);
   const current = started ? (KYC_STAGES.find((stage) => !completed.includes(stage)) ?? null) : null;
+  const remaining = KYC_STAGES.length - completed.length;
 
   return (
     <KycScreen
@@ -43,9 +44,11 @@ export default function KycIntroScreen() {
       }
       title={started ? t('resume.title') : t('intro.title')}
       subtitle={
-        started
-          ? t('resume.subtitle', { count: KYC_STAGES.length - completed.length })
-          : t('intro.subtitle')
+        !started
+          ? t('intro.subtitle')
+          : remaining > 0
+            ? t('resume.subtitle', { count: remaining })
+            : t('resume.subtitleReview')
       }
       footer={
         started ? (

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Keyboard } from 'react-native';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { CommonActions } from '@react-navigation/native';
-import { documentsResumeRoutes, type KycRoute } from '@/lib/kyc/documents';
+import { documentsReady, documentsResumeRoutes, type KycRoute } from '@/lib/kyc/documents';
 import {
   KYC_DATA_SCREENS,
   useKycDraftStore,
@@ -27,9 +27,42 @@ export function nextKycRoutes(
     }));
   }
   if (!completed.includes('data')) return [{ name: 'name' }];
-  if (!completed.includes('documents')) return documentsResumeRoutes(draft);
-  // TODO(parte 3): "Chave Pix" entra aqui.
-  return null;
+  // Um "Editar" na revisão pode ter parado no meio de uma foto nova.
+  if (!completed.includes('documents') || !documentsReady(draft)) {
+    return documentsResumeRoutes(draft);
+  }
+  // A chave escolhida fica no rascunho: a 42a abre com ela marcada. Com tudo
+  // feito (enviado e recusado, "Refazer"), a revisão, por cima da chave.
+  if (!completed.includes('pix')) return [{ name: 'pix' }];
+  return [{ name: 'pix' }, { name: 'review' }];
+}
+
+/** A revisão (42b) está na pilha: a pessoa veio de um "Editar". */
+function reviewInStack(navigation: { getState: () => { routes: { name: string }[] } | undefined }) {
+  return navigation.getState()?.routes.some((route) => route.name === 'review') ?? false;
+}
+
+/**
+ * Fim de uma etapa: de volta à revisão quando a pessoa veio do "Editar" dela;
+ * senão à abertura (40f), que mostra o que falta.
+ */
+export function useFinishKycStage() {
+  const navigation = useNavigation();
+  return useCallback(() => {
+    // A tela seguinte não tem campo: o teclado fecha antes.
+    Keyboard.dismiss();
+    if (reviewInStack(navigation)) router.dismissTo('/kyc/review');
+    else router.dismissAll();
+  }, [navigation]);
+}
+
+/** Abre a revisão (42b), ou volta a ela quando a chave foi trocada pelo "Editar". */
+export function useOpenKycReview() {
+  const navigation = useNavigation();
+  return useCallback(() => {
+    if (reviewInStack(navigation)) router.dismissTo('/kyc/review');
+    else router.push('/kyc/review');
+  }, [navigation]);
 }
 
 /** Navegação do cadastro Pix (pilha app/kyc, aberta por cima das abas). */

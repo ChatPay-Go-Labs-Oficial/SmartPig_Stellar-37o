@@ -18,12 +18,9 @@ export { RampMethodSelector } from './RampMethodSelector';
 export { BlindPayOnrampModal } from './BlindPayOnrampModal';
 export { BlindPayOfframpModal } from './BlindPayOfframpModal';
 export { OnboardingBackButton } from './OnboardingBackButton';
-export { OnboardingStepHeader } from './OnboardingStepHeader';
-export { OnboardingProgress } from './OnboardingProgress';
 export { RampStepIndicator } from './RampStepIndicator';
 export { Confetti } from './Confetti';
 export { TransferModal } from './TransferModal';
 export { DocPhotoTips } from './DocPhotoTips';
-export { GovBrPdfNote } from './GovBrPdfNote';
 export { VersionGate } from './VersionGate';
 
