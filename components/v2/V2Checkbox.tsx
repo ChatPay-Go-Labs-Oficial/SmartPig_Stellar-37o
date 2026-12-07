@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
@@ -10,6 +10,9 @@ interface V2CheckboxProps {
   label: string;
   disabled?: boolean;
   accessibilityHint?: string;
+  /** Linha inteira (o alvo do toque), para quem põe a caixa numa lista. */
+  style?: StyleProp<ViewStyle>;
+  labelStyle?: StyleProp<TextStyle>;
 }
 
 /**
@@ -17,7 +20,15 @@ interface V2CheckboxProps {
  * borda; marcada no destaque, com o check branco. A linha inteira é o alvo
  * do toque, e tocar de novo desmarca.
  */
-export function V2Checkbox({ checked, onChange, label, disabled = false, accessibilityHint }: V2CheckboxProps) {
+export function V2Checkbox({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+  accessibilityHint,
+  style,
+  labelStyle,
+}: V2CheckboxProps) {
   const accent = useAccent();
 
   return (
@@ -27,7 +38,12 @@ export function V2Checkbox({ checked, onChange, label, disabled = false, accessi
         onChange(!checked);
       }}
       disabled={disabled}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
+      style={({ pressed }) => [
+        styles.row,
+        style,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
@@ -42,7 +58,7 @@ export function V2Checkbox({ checked, onChange, label, disabled = false, accessi
       >
         {checked && <V2Icon name="check" size={14} color={V2Colors.onPrimary} />}
       </View>
-      <Text style={styles.label} maxFontSizeMultiplier={1.3}>
+      <Text style={[styles.label, labelStyle]} maxFontSizeMultiplier={1.3}>
         {label}
       </Text>
     </Pressable>

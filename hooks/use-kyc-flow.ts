@@ -1,0 +1,148 @@
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Keyboard } from 'react-native';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { CommonActions } from '@react-navigation/native';
+import { documentsReady, documentsResumeRoutes, type KycRoute } from '@/lib/kyc/documents';
+import {
+  KYC_DATA_SCREENS,
+  useKycDraftStore,
+  type KycDataScreen,
+  type KycDraft,
+  type KycStage,
+} from '@/lib/stores/kyc-draft.store';
+
+/**
+ * Para onde vai o "Continuar de onde parei" (40f): as telas até onde a pessoa
+ * parou ou, sem isso, até o primeiro item que falta na primeira etapa pendente.
+ * Null quando não há tela para a próxima etapa.
+ */
+export function nextKycRoutes(
+  resumeAt: KycDataScreen | null,
+  completed: readonly KycStage[],
+  draft: KycDraft,
+): KycRoute[] | null {
+  if (resumeAt) {
+    return KYC_DATA_SCREENS.slice(0, KYC_DATA_SCREENS.indexOf(resumeAt) + 1).map((name) => ({
+      name,
+    }));
+  }
+  if (!completed.includes('data')) return [{ name: 'name' }];
+  // Um "Editar" na revisão pode ter parado no meio de uma foto nova.
+  if (!completed.includes('documents') || !documentsReady(draft)) {
+    return documentsResumeRoutes(draft);
+  }
+  // A chave escolhida fica no rascunho: a 42a abre com ela marcada. Com tudo
+  // feito (enviado e recusado, "Refazer"), a revisão, por cima da chave.
+  if (!completed.includes('pix')) return [{ name: 'pix' }];
+  return [{ name: 'pix' }, { name: 'review' }];
+}
+
+/** A revisão (42b) está na pilha: a pessoa veio de um "Editar". */
+function reviewInStack(navigation: { getState: () => { routes: { name: string }[] } | undefined }) {
+  return navigation.getState()?.routes.some((route) => route.name === 'review') ?? false;
+}
+
+/**
+ * Fim de uma etapa: de volta à revisão quando a pessoa veio do "Editar" dela;
+ * senão à abertura (40f), que mostra o que falta.
+ */
+export function useFinishKycStage() {
+  const navigation = useNavigation();
+  return useCallback(() => {
+    // A tela seguinte não tem campo: o teclado fecha antes.
+    Keyboard.dismiss();
+    if (reviewInStack(navigation)) router.dismissTo('/kyc/review');
+    else router.dismissAll();
+  }, [navigation]);
+}
+
+/** Abre a revisão (42b), ou volta a ela quando a chave foi trocada pelo "Editar". */
+export function useOpenKycReview() {
+  const navigation = useNavigation();
+  return useCallback(() => {
+    if (reviewInStack(navigation)) router.dismissTo('/kyc/review');
+    else router.push('/kyc/review');
+  }, [navigation]);
+}
+
+/** Navegação do cadastro Pix (pilha app/kyc, aberta por cima das abas). */
+export function useKycFlow() {
+  const navigation = useNavigation();
+
+  /**
+   * Fecha o cadastro inteiro (X, "Sair"), com o rascunho já gravado. A pilha
+   * do cadastro sai de uma vez e volta para onde a pessoa estava.
+   */
+  const close = useCallback(() => {
+    Keyboard.dismiss();
+    void useKycDraftStore.getState().flush();
+    const parent = navigation.getParent();
+    if (parent?.canGoBack()) parent.goBack();
+    // Aberto direto por link, sem as abas embaixo.
+    else router.dismissTo('/(tabs)');
+  }, [navigation]);
+
+  const start = useCallback(() => {
+    router.push('/kyc/name');
+  }, []);
+
+  /** Reabre a tela onde a pessoa parou, com as anteriores na pilha (o voltar segue funcionando). */
+  const resume = useCallback(
+    (routes: KycRoute[]) => {
+      navigation.dispatch(
+        CommonActions.reset({
+          index: routes.length,
+          routes: [{ name: 'index' }, ...routes],
+        }),
+      );
+    },
+    [navigation],
+  );
+
+  return { close, start, resume };
+}
+
+/**
+ * Teclado entre as telas do cadastro. O OK do teclado avança sem fechá-lo
+ * (submitBehavior "submit") e a tela seguinte só troca o foco de campo: fechar
+ * e abrir em seguida às vezes deixava o campo novo focado com o teclado
+ * fechado, porque o pedido de fechar chegava depois. A tela que chega sem campo
+ * para focar (já preenchida) fecha o teclado: o foco ficaria no campo da tela
+ * de trás, escondida embaixo desta.
+ */
+export function useKeyboardOnArrival(focusesField: boolean) {
+  const [closeOnArrival] = useState(!focusesField);
+  useEffect(() => {
+    if (closeOnArrival) Keyboard.dismiss();
+  }, [closeOnArrival]);
+}
+
+/** Grava a tela como ponto de retomada sempre que ela aparece. */
+export function useKycResumePoint(screen: KycDataScreen) {
+  useFocusEffect(
+    useCallback(() => {
+      useKycDraftStore.getState().setResumeAt(screen);
+    }, [screen]),
+  );
+}
+
+/**
+ * Segura o voltar enquanto `holding` (a foto ou o PDF indo para o servidor):
+ * o voltar do cabeçalho já espera o envio, mas a tecla voltar do Android e o
+ * gesto de voltar do iPhone tiravam a tela no meio dele.
+ */
+export function useHoldBack(holding: boolean) {
+  const navigation = useNavigation();
+
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !holding });
+  }, [holding, navigation]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!holding) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+      return () => subscription.remove();
+    }, [holding]),
+  );
+}

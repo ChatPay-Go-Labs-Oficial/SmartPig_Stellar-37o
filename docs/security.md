@@ -52,6 +52,14 @@ Biometric failures or cancellations keep the app on a locked screen with no fina
 - Do not include personal payloads in telemetry or error messages.
 - Treat bank accounts and KYC status as personal data, even when the API returns opaque IDs.
 
+In the Pix sign-up (BlindPay, `app/kyc`):
+
+- Document photos and PDFs exist on the device only between capture and upload. Each file is removed right after upload, and the temporary-folder sweep (`lib/kyc/files.ts`) runs when the sign-up opens and closes, on sign-out and on account deletion.
+- Screens that show a file receive a key held by the app, never the file path in the route: routes can also be opened by links from outside the app (`pigfi://`).
+- Uploads use fixed file names: the name of the chosen file never leaves the device.
+- The draft lives only in SecureStore, owned by the account, and is removed on approval, sign-out and account deletion.
+- Only the 8 CEP digits go to ViaCEP or, in the lookup by address, state, city and street: never the number, name, CPF or tokens.
+
 ## Documentation and release checklist
 
 - [ ] No real secret or credential value was added.

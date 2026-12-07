@@ -27,6 +27,8 @@ export interface BlindPayReceiverRecord {
   blindpayReceiverId: string;
   name: string;
   taxId: string | null;
+  /** Situação guardada no backend (webhook ou a última consulta do status). */
+  kycStatus?: KycStatus;
   createdAt: string;
   updatedAt: string;
   bankAccounts?: BlindPayBankAccountRecord[];

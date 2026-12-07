@@ -53,8 +53,12 @@ As telas novas usam `components/v2` (exportado por `components/v2/index.ts`), co
 
 | Componente | Contrato |
 | --- | --- |
-| `Button3D` | Tecla 3D sem animacao de afundar; tamanhos inclusive `card` (texto 16) para botoes dentro de cards e cenas |
+| `Button3D` | Tecla 3D sem animacao de afundar; tamanhos inclusive `card` (texto 16) para botoes dentro de cards e cenas; o texto encolhe ate 80% quando nao cabe, em vez de ser cortado |
 | `V2Sheet` | Folha inferior padrao das telas V2 |
+| `StepHeader` | Cabecalho de etapa: voltar, fechar, nome da etapa e barra de progresso; o nome quebra em duas linhas em vez de ser cortado |
+| `V2TextField`, `V2SelectField` | Campo de texto com rotulo, apoio e erro, e campo de escolha que abre uma lista. Com `FieldRevealContext`, a tela rola o campo em foco para cima do rodape |
+| `BottomBar` | Rodape com o botao principal e o degrade sobre o fim da rolagem (`BOTTOM_BAR_FADE`) |
+| `V2Dialog` | Dialogo V2 com titulo, texto e botoes; toque fora e voltar do Android fecham |
 | `V2Switch` | Linha liga/desliga no padrao das listas do Perfil (selo com icone opcional, rotulo, apoio de uma linha e a chave a direita), dentro de um `ListCard`; a linha inteira e o toque. Figma `v2/Interruptor` e `v2/Chave`. Nao e o Switch nativo, para ter o mesmo desenho no iOS e no Android |
 | `V2Icon` | Icones do V2 (Lucide no Figma) |
 | `ScreenGlow`, `CardGlow`, `CircleGlow` | Brilhos de fundo de tela, de card e redondo |
@@ -63,10 +67,11 @@ As telas novas usam `components/v2` (exportado por `components/v2/index.ts`), co
 | `components/v2/lesson` | Licao: moldura, passos, perguntas, conclusoes e os visuais de cada tela |
 | `components/profile/UsernameSheet`, `components/wallet/SendSheet` | Criacao do @ e envio por @, sobre o `V2Sheet`, reaproveitando as pecas dos sheets de Guardar (campo de valor, avisos e resumo) |
 | `components/guardar` | Porquinhos: `PiggyCard` (inclusive bloqueado e com passos pendentes), `PiggySections` ("Pra liberar") e a cena `PiggyUnlockScene` |
+| `components/kyc` | Cadastro Pix: `KycScreen` (moldura das telas, com cabecalho de etapa, rolagem ate o campo em foco e rodape que acompanha o teclado pelo `hooks/use-keyboard-height.tsx`), `KycStages`, `KycPickerScreen` (lista com busca), `CameraFrame`, `DocumentArt`, `KycChecklist` e `KycNotice` |
 
 Cenas de celebracao (`LevelUpScene`, `PiggyUnlockScene`) ficam montadas no layout das abas e sao pedidas por uma store em memoria; usam `Confetti` e ocupam a tela inteira (`Dimensions.get('screen')`) para o Modal nao saltar no Android.
 
-Texto que muda entre Lite e Pro sai de `lib/copy/terms.ts`; o Lite nao usa termo cripto.
+Texto que muda entre Lite e Pro sai de `lib/copy/terms.ts`; o Lite nao usa termo cripto. Textos novos vao pelo i18next (`useTranslation`, `lib/i18n/locales`), com chaves tipadas.
 
 ## Interacao e feedback
 

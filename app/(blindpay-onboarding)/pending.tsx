@@ -20,7 +20,6 @@ import { useKycStatus } from "@/lib/queries/blindpay.queries";
 export default function PendingScreen() {
   const contractId = useAuthStore((s) => s.contractId);
   const clearKycDraft = useBlindPayStore((s) => s.clearKycDraft);
-  const startKycRetry = useBlindPayStore((s) => s.startKycRetry);
 
   // `useKycStatus` faz poll sozinho enquanto o status não é terminal e para
   // quando chega a aprovado/recusado — por isso não há setInterval aqui.
@@ -29,18 +28,17 @@ export default function PendingScreen() {
   const isApproved =
     kyc?.kycStatus === "APPROVED" || kyc?.kycStatus === "APPROVED_RFI";
 
-  // Aprovado é o único ponto em que o rascunho de KYC deixa de ser útil: até
-  // aqui ele é o que permite refazer o envio sem redigitar tudo.
+  // Rascunho do cadastro antigo, de quem preencheu por ele: sai na aprovação.
+  // O do cadastro novo sai pela própria consulta da situação (useKycStatus).
   useEffect(() => {
     if (isApproved) clearKycDraft();
   }, [isApproved, clearKycDraft]);
 
-  // O reenvio recomeça nos Termos de Uso, não nas fotos: o customer novo exige
-  // um `tos_id` novo, e o aceite anterior ficou preso ao cadastro recusado.
-  // O rascunho sobrevive, então os formulários seguintes já vêm preenchidos.
+  // O reenvio é pelo cadastro novo: com o rascunho, a abertura (40f) leva
+  // direto à revisão, que pede um aceite novo dos termos (o anterior ficou
+  // preso ao cadastro recusado).
   function handleRetry() {
-    startKycRetry();
-    safeReplace("/(blindpay-onboarding)/tos");
+    safeReplace("/kyc");
   }
 
   // Sem isso, a primeira renderização cai no ramo "nem aprovado nem recusado"

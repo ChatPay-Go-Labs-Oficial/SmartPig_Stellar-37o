@@ -52,6 +52,14 @@ Falhas ou cancelamentos de biometria mantem o app em uma tela bloqueada sem dado
 - Nao inclua payloads pessoais em telemetria ou mensagens de erro.
 - Trate contas bancarias e status KYC como dados pessoais, mesmo quando a API retornar IDs opacos.
 
+No cadastro Pix (BlindPay, `app/kyc`):
+
+- Fotos e PDF do documento existem no aparelho so entre a captura e o envio. Cada arquivo sai logo depois do envio, e a varredura das pastas temporarias (`lib/kyc/files.ts`) roda ao abrir e ao fechar o cadastro, na saida da conta e na exclusao.
+- Telas que mostram um arquivo recebem uma chave guardada pelo app, nunca o caminho do arquivo na rota: rotas tambem abrem por links de fora do app (`pigfi://`).
+- O envio usa nomes fixos de arquivo: o nome do arquivo escolhido nao sai do aparelho.
+- O rascunho fica so no SecureStore, com a conta como dona, e sai na aprovacao, na saida da conta e na exclusao.
+- Para o ViaCEP saem so os 8 digitos do CEP ou, na busca pelo endereco, estado, cidade e rua: nada de numero, nome, CPF ou token.
+
 ## Checklist de documentacao e release
 
 - [ ] Nenhum valor real de segredo ou credencial foi adicionado.

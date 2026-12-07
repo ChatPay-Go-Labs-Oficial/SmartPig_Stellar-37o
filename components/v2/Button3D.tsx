@@ -23,13 +23,18 @@ const DEPTH = 4;
 // tela e de sheet. Cartão: o regular com texto de 16, nas ações dentro do
 // cartão da subida de nível (37a). Compacto: o "Pegar" da recompensa do dia.
 // Pequeno: o "+3 XP" do card de Nível na Home. A largura dos menores vem de
-// quem usa (`style`).
+// quem usa (`style`). Inset: o mínimo entre o texto e as laterais da face.
 const SIZES = {
-  regular: { height: HEIGHT, radius: V2Radius.key, fontSize: 17, letterSpacing: 0.17, icon: 20, gap: 10 },
-  card: { height: HEIGHT, radius: V2Radius.key, fontSize: 16, letterSpacing: 0.16, icon: 20, gap: 10 },
-  compact: { height: 40, radius: 14, fontSize: 14, letterSpacing: 0, icon: 16, gap: 6 },
-  small: { height: 32, radius: 12, fontSize: 12.5, letterSpacing: 0, icon: 14, gap: 5 },
+  regular: { height: HEIGHT, radius: V2Radius.key, fontSize: 17, letterSpacing: 0.17, icon: 20, gap: 10, inset: 16 },
+  card: { height: HEIGHT, radius: V2Radius.key, fontSize: 16, letterSpacing: 0.16, icon: 20, gap: 10, inset: 16 },
+  compact: { height: 40, radius: 14, fontSize: 14, letterSpacing: 0, icon: 16, gap: 6, inset: 0 },
+  small: { height: 32, radius: 12, fontSize: 12.5, letterSpacing: 0, icon: 14, gap: 5, inset: 0 },
 } as const;
+/**
+ * Quanto o texto pode encolher quando não cabe na face (tela estreita com a
+ * fonte do sistema maior), em vez de encostar nas laterais ou ser cortado.
+ */
+const MIN_LABEL_SCALE = 0.8;
 
 // Vidro no acabamento das teclas da Carteira (ActionKey3D, Figma "v2/Ação 3D"
 // Neutra): face sólida com degradê, contorno fino, brilho de 1,5 px no topo e
@@ -120,7 +125,7 @@ export const Button3D = memo(function Button3D({
         style={[
           styles.face,
           rounded,
-          { height: metrics.height, gap: metrics.gap },
+          { height: metrics.height, gap: metrics.gap, paddingHorizontal: metrics.inset },
           isPrimary && { backgroundColor: accent.base },
           isLight && styles.lightFace,
         ]}
@@ -139,7 +144,12 @@ export const Button3D = memo(function Button3D({
         {loading && loadingLabel ? (
           <>
             <V2Spinner size={18} color={textColor} />
-            <Text style={[styles.label, labelSize, { color: textColor }]} numberOfLines={1}>
+            <Text
+              style={[styles.label, labelSize, { color: textColor }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={MIN_LABEL_SCALE}
+            >
               {loadingLabel}
             </Text>
           </>
@@ -148,7 +158,12 @@ export const Button3D = memo(function Button3D({
         ) : (
           <>
             {leading ?? (icon && <V2Icon name={icon} size={iconSize} color={textColor} />)}
-            <Text style={[styles.label, labelSize, { color: textColor }]} numberOfLines={1}>
+            <Text
+              style={[styles.label, labelSize, { color: textColor }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={MIN_LABEL_SCALE}
+            >
               {label}
             </Text>
           </>

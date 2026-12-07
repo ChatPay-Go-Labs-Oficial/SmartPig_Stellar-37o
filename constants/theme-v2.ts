@@ -22,6 +22,8 @@ export const V2Colors = {
   sheetTop: '#1a1326',
   sheetBase: '#120c1e',
   overlay: 'rgba(5,3,10,0.66)',
+  /** Camada sob o diálogo no meio da tela (Figma "Overlay 72%", 40k). */
+  overlayStrong: 'rgba(5,3,10,0.72)',
 
   /** Cartões e listas sobre o fundo. */
   surface: 'rgba(255,255,255,0.04)',

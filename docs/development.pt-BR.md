@@ -19,6 +19,8 @@ npm start
 
 Em dispositivo fisico, `localhost` aponta para o proprio dispositivo. Use o IP da maquina de desenvolvimento ou um endpoint HTTPS acessivel.
 
+Modulos nativos novos exigem um build novo do app, de desenvolvimento e de producao: a atualizacao OTA nao basta. Foi o caso do `expo-camera` e do `expo-image-manipulator`, do cadastro Pix.
+
 ## Variaveis de ambiente
 
 Todas as variaveis Expo abaixo sao incorporadas ao bundle do cliente e devem ser consideradas publicas.
@@ -51,6 +53,8 @@ components/layout/   estruturas compartilhadas de tela
 constants/           tema e conteudo estatico
 hooks/               comportamento reutilizavel de React
 lib/api/             contratos e chamadas HTTP
+lib/i18n/            textos do app (i18next)
+lib/kyc/             cadastro Pix: validacoes, CEP, arquivos e envio
 lib/queries/         hooks TanStack Query
 lib/stellar/         integracao e assinatura Stellar
 lib/stores/          estado Zustand

@@ -5,35 +5,16 @@ import { OnboardingBackButton } from '@/components/ui/OnboardingBackButton';
 import { Colors, Accent, Font, FontSize, Spacing } from '@/constants/theme';
 import { useAuthStore } from '@/lib/stores/auth.store';
 import { useBlindPayReceiver, useKycStatus } from '@/lib/queries/blindpay.queries';
-import { useBlindPayStore, type BlindPayOnboardingStep } from '@/lib/stores/blindpay.store';
 import { safeReplace } from '@/lib/navigation/safe-replace';
 
-// Passos preenchidos localmente, antes do cadastro existir no backend.
-// Cada tela grava o próprio nome em setCurrentStep(...) ao avançar, então
-// esse valor reflete fielmente onde o usuário parou — reabrir o app deve
-// retomar daqui, em vez de recomeçar do zero.
-const LOCAL_STEPS: BlindPayOnboardingStep[] = [
-  'tos',
-  'kyc-form',
-  'kyc-document',
-  'kyc-address',
-  'kyc-documents-intro',
-  'kyc-selfie',
-  'kyc-doc-front',
-  'kyc-doc-back',
-];
-
+/**
+ * Entrada do Pix para quem não está liberado: decide entre o cadastro novo
+ * (app/kyc), a situação da análise (pending) e o app. O preenchimento antigo
+ * saiu com a parte 3 do cadastro novo; esta tela e a pending saem na 2ª PR
+ * (Sua verificação).
+ */
 export default function BlindPayOnboardingIndex() {
   const contractId = useAuthStore((s) => s.contractId);
-  const {
-    tosId,
-    currentStep,
-    setReceiver,
-    setBankAccount,
-    setWallet,
-    setCurrentStep,
-    hydrateSecureFields,
-  } = useBlindPayStore();
 
   const { data: receiver, isLoading: receiverLoading, error, refetch } =
     useBlindPayReceiver(contractId);
@@ -45,77 +26,42 @@ export default function BlindPayOnboardingIndex() {
 
   const hasRouted = useRef(false);
 
-  // O rascunho de KYC (CPF, endereço, data de nascimento) e as URLs dos
-  // documentos enviados vivem no SecureStore, fora da rehidratação automática
-  // do zustand — repõe no estado uma vez aqui, antes de qualquer tela de
-  // formulário do onboarding montar.
-  useEffect(() => {
-    hydrateSecureFields();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   useEffect(() => {
     if (isLoading || hasRouted.current) return;
 
-    // Ainda sem cadastro no backend → retoma no passo local onde o usuário
-    // parou (currentStep), ou começa pelos Termos de Uso se for a primeira vez.
+    // Sem cadastro na BlindPay: o cadastro Pix novo, que retoma o rascunho.
     if (receiver === null) {
       hasRouted.current = true;
-      const resumeStep = LOCAL_STEPS.includes(currentStep)
-        ? currentStep
-        : tosId
-          ? 'kyc-form'
-          : 'tos';
-      setCurrentStep(resumeStep);
-      safeReplace(`/(blindpay-onboarding)/${resumeStep}`);
+      safeReplace('/kyc');
       return;
     }
 
     if (error || !receiver) return;
 
     hasRouted.current = true;
-    setReceiver(receiver.id);
 
+    // Recusado: o aviso com o motivo e o "Enviar novamente", que leva ao
+    // cadastro novo. Conta e carteira de pé não dizem nada aqui: um cadastro
+    // recusado mantém os dois.
+    if (kyc?.kycStatus === 'REJECTED') {
+      safeReplace('/(blindpay-onboarding)/pending');
+      return;
+    }
+
+    // O envio parou depois do cadastro, sem a chave Pix ou a carteira: o
+    // cadastro novo continua do passo que faltou (lib/kyc/submit).
     const hasBankAccount = (receiver.bankAccounts?.length ?? 0) > 0;
     const hasWallet = (receiver.blockchainWallets?.length ?? 0) > 0;
-    setBankAccount(hasBankAccount);
-    setWallet(hasWallet);
-
-    if (!hasBankAccount) {
-      setCurrentStep('bank-account');
-      safeReplace('/(blindpay-onboarding)/bank-account');
-      return;
-    }
-
-    if (!hasWallet) {
-      setCurrentStep('wallet');
-      safeReplace('/(blindpay-onboarding)/wallet');
-      return;
-    }
-
-    // Conta e wallet existem, mas isso não diz nada sobre o KYC: um cadastro
-    // recusado mantém os dois de pé. Antes daqui o usuário recusado caía em
-    // /(tabs) e só descobria o problema como erro cru no meio de um depósito.
-    if (kyc?.kycStatus === 'REJECTED') {
-      // Se já começou o reenvio (aceitou o ToS de novo, refez alguma foto),
-      // retoma de onde parou em vez de mandar de volta pro aviso de recusa.
-      if (LOCAL_STEPS.includes(currentStep)) {
-        hasRouted.current = true;
-        safeReplace(`/(blindpay-onboarding)/${currentStep}`);
-        return;
-      }
-      setCurrentStep('pending');
-      safeReplace('/(blindpay-onboarding)/pending');
+    if (!hasBankAccount || !hasWallet) {
+      safeReplace('/kyc');
       return;
     }
 
     if (kyc && kyc.kycStatus !== 'APPROVED' && kyc.kycStatus !== 'APPROVED_RFI') {
-      setCurrentStep('pending');
       safeReplace('/(blindpay-onboarding)/pending');
       return;
     }
 
-    setCurrentStep('check-status');
     safeReplace('/(tabs)');
   }, [receiver, isLoading, error, kyc]);
 

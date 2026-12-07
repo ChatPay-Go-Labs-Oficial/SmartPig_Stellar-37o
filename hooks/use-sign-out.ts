@@ -3,6 +3,8 @@ import { usePrivy } from '@privy-io/expo';
 import { useAppModeStore } from '@/lib/stores/app-mode.store';
 import { useAuthStore } from '@/lib/stores/auth.store';
 import { useBlindPayStore } from '@/lib/stores/blindpay.store';
+import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
+import { sweepKycTempFiles } from '@/lib/kyc/files';
 import { usePixStore } from '@/lib/stores/pix.store';
 import { useContactsStore } from '@/lib/stores/contacts.store';
 import { useLevelUpStore } from '@/lib/stores/level-up.store';
@@ -54,6 +56,10 @@ export function useSignOut(): () => Promise<void> {
     // hasBankAccount/hasWallet/receiverId são só cache local: o backend segue
     // sendo a fonte de verdade no próximo login.
     useBlindPayStore.getState().resetOnboarding();
+    // Rascunho do cadastro Pix novo (nome, CPF, endereço): sai com a conta,
+    // junto com foto ou PDF do documento que tenha ficado no aparelho.
+    await useKycDraftStore.getState().clear();
+    sweepKycTempFiles();
     usePixStore.getState().clearPixKey();
     // O modo Lite/Pro é da conta e volta do backend no próximo login.
     useAppModeStore.getState().reset();

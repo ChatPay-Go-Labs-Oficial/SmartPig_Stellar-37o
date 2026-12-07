@@ -1,6 +1,8 @@
 import { Buffer } from "buffer";
 import "react-native-get-random-values";
 import "react-native-url-polyfill/auto";
+// Textos do app (i18next): prontos antes de qualquer tela.
+import "@/lib/i18n";
 import { setAudioModeAsync } from "expo-audio";
 
 import { PrivyProvider, usePrivy, usePrivyClient } from "@privy-io/expo";
@@ -304,6 +306,15 @@ export default function RootLayout() {
                 />
                 <Stack.Screen name="(etherfuse-onboarding)" />
                 <Stack.Screen name="(blindpay-onboarding)" />
+                {/* Cadastro Pix novo: por cima das abas, com a apresentação
+                    de Detalhes do porquinho (mesmo motivo no Android). */}
+                <Stack.Screen
+                  name="kyc"
+                  options={{
+                    presentation: Platform.OS === "android" ? "transparentModal" : "card",
+                    animation: "slide_from_right",
+                  }}
+                />
                 <Stack.Screen name="education" />
                 {/* Evolução do porquinho: uma cópia só na pilha. Toques repetidos
                     no mascote da Home empilhavam várias, e o "voltar" precisava de

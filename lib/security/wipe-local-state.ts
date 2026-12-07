@@ -4,6 +4,8 @@ import { useBlindPayStore } from '@/lib/stores/blindpay.store';
 import { useContactsStore } from '@/lib/stores/contacts.store';
 import { useEtherfuseStore } from '@/lib/stores/etherfuse.store';
 import { useGiftStore } from '@/lib/stores/gift.store';
+import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
+import { sweepKycTempFiles } from '@/lib/kyc/files';
 import { useNotificationsStore } from '@/lib/stores/notifications.store';
 import { clearPushRegistration } from '@/lib/notifications/push-token';
 import { usePixStore } from '@/lib/stores/pix.store';
@@ -71,6 +73,13 @@ export async function wipeLocalState(): Promise<void> {
   // aqui sobra só a cópia local, que faria o próximo login achar que já está
   // registrado.
   await clearPushRegistration();
+
+  // Rascunho do cadastro Pix novo. Fica fora de PERSISTED_STORES porque não
+  // usa o persist do zustand: o clear() apaga a cópia do aparelho e a da
+  // memória, e nunca lança. A varredura leva foto ou PDF do documento que
+  // tenha ficado no aparelho; também nunca lança.
+  await useKycDraftStore.getState().clear();
+  sweepKycTempFiles();
 
   // In-memory state, through each store's own reset. Only the stores that hold
   // something worth clearing expose one; the rest carry preferences that the

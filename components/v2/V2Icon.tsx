@@ -29,6 +29,8 @@ const FEATHER = {
   bell: 'bell',
   gift: 'gift',
   check: 'check',
+  // Figma "pencil" (o Editar da revisão, 42b).
+  pencil: 'edit-2',
   alert: 'alert-circle',
   trending: 'trending-up',
   // Lucide volume-2 / volume-x (som da Home ligado e desligado).
@@ -49,6 +51,13 @@ const FEATHER = {
   // Visuais das lições (D1): cópias do registro (L1-T02) e guarda-volumes (L1-T04).
   monitor: 'monitor',
   package: 'package',
+  // Endereço encontrado pelo CEP (cadastro Pix, 40e).
+  'map-pin': 'map-pin',
+  // Cadastro Pix, documento e selfie: câmera desativada (41n), dica de luz nas
+  // câmeras (41c) e o PDF da versão digital (41k).
+  camera: 'camera',
+  sun: 'sun',
+  'file-text': 'file-text',
 } as const;
 
 // Sem par no Feather: cai para o contorno do Material Community.

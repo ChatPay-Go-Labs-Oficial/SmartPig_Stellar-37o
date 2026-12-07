@@ -38,7 +38,7 @@ export default function VerificationScreen() {
               <Button3D
                 label="Refazer verificação"
                 variant="glass"
-                onPress={() => router.push("/(blindpay-onboarding)")}
+                onPress={() => router.push("/kyc")}
               />
             </View>
           ) : null}

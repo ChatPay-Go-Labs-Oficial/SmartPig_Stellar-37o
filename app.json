@@ -2,7 +2,7 @@
   "expo": {
     "name": "PigFi",
     "slug": "pigfi",
-    "version": "1.0.12",
+    "version": "1.0.13",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "pigfi",
@@ -93,8 +93,15 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "O PigFi usa a câmera para fotografar seu documento e selfie durante a verificação de identidade.",
+          "cameraPermission": "A câmera é usada para fotografar o documento e a selfie do cadastro Pix.",
           "photosPermission": "O PigFi acessa suas fotos para enviar o documento e a selfie da verificação de identidade."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "A câmera é usada para fotografar o documento e a selfie do cadastro Pix.",
+          "recordAudioAndroid": false
         }
       ]
     ],

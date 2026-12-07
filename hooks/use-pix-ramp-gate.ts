@@ -33,6 +33,14 @@ export function usePixRampGate(enabled: boolean) {
     // usuário vê um flash de tela sem motivo aparente).
     if (isLoading) return false;
 
+    // Sem cadastro na BlindPay (o backend respondeu 404): cadastro Pix novo.
+    // Quem já tem cadastro passa pela entrada antiga, que decide entre a
+    // situação da análise e o cadastro novo, até a 2ª PR (Sua verificação).
+    if (receiver === null) {
+      router.push('/kyc');
+      return true;
+    }
+
     const hasRampAccounts =
       receiver &&
       (receiver.bankAccounts?.length ?? 0) > 0 &&
