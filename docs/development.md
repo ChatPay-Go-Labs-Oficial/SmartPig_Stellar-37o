@@ -54,7 +54,8 @@ constants/           theme and static content
 hooks/               reusable React behavior
 lib/api/             HTTP contracts and calls
 lib/i18n/            app copy (i18next)
-lib/kyc/             Pix sign-up: validation, CEP, files and submission
+lib/kyc/             sign-up: validation, addresses, files, submission and status
+lib/locale/          served countries
 lib/queries/         TanStack Query hooks
 lib/stellar/         Stellar integration and signing
 lib/stores/          Zustand state

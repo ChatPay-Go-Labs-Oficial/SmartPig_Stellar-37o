@@ -52,13 +52,17 @@ Biometric failures or cancellations keep the app on a locked screen with no fina
 - Do not include personal payloads in telemetry or error messages.
 - Treat bank accounts and KYC status as personal data, even when the API returns opaque IDs.
 
-In the Pix sign-up (BlindPay, `app/kyc`):
+In the sign-up (BlindPay, `app/kyc`) and in the answer to an information request (`app/info-request.tsx`):
 
-- Document photos and PDFs exist on the device only between capture and upload. Each file is removed right after upload, and the temporary-folder sweep (`lib/kyc/files.ts`) runs when the sign-up opens and closes, on sign-out and on account deletion.
+- Photos and PDFs of the document, the proofs and the answers exist on the device only between capture or picking and upload. Each file is removed right after upload, and the temporary-folder sweep (`lib/kyc/files.ts`) runs when the sign-up opens and closes, on sign-out and on account deletion.
 - Screens that show a file receive a key held by the app, never the file path in the route: routes can also be opened by links from outside the app (`pigfi://`).
 - Uploads use fixed file names: the name of the chosen file never leaves the device.
 - The draft lives only in SecureStore, owned by the account, and is removed on approval, sign-out and account deletion.
 - Only the 8 CEP digits go to ViaCEP or, in the lookup by address, state, city and street: never the number, name, CPF or tokens.
+- The sign-up status comes from the server. The device keeps only the notices (`kyc-notice.store.ts`: approval notice, tried action and dates), per account, with no sign-up data; removed on account deletion.
+- The rejection reason comes from the code of BlindPay's warning; its message is never shown.
+- Support opens WhatsApp with only the PigFi number: no personal data goes in the link.
+- Country and language live in AsyncStorage (`locale.store.ts`), with no personal data: the country is keyed by user id.
 
 ## Documentation and release checklist
 

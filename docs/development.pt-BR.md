@@ -54,7 +54,8 @@ constants/           tema e conteudo estatico
 hooks/               comportamento reutilizavel de React
 lib/api/             contratos e chamadas HTTP
 lib/i18n/            textos do app (i18next)
-lib/kyc/             cadastro Pix: validacoes, CEP, arquivos e envio
+lib/kyc/             cadastro: validacoes, enderecos, arquivos, envio e situacao
+lib/locale/          paises atendidos
 lib/queries/         hooks TanStack Query
 lib/stellar/         integracao e assinatura Stellar
 lib/stores/          estado Zustand

@@ -23,8 +23,9 @@ This document describes the architecture implemented in the mobile application. 
 | Stellar | `lib/stellar` | Configuration, signing, transfers and swaps |
 | Local state | `lib/stores` | Session, mode, preferences, ramp state and pending scenes |
 | Content | `constants`, `lib/copy` | Theme, flashcards, trail milestones and Lite/Pro terms |
-| Copy | `lib/i18n` | i18next: copy by language and namespace (only `pt-BR` today), with typed keys |
-| Pix sign-up | `lib/kyc` | Validation, postal code (CEP), IBGE states and cities, document files, Pix key and sign-up submission |
+| Copy | `lib/i18n` | i18next: copy by language and namespace, in Brazilian Portuguese and Spanish (Portuguese covers whatever Spanish lacks), with keys typed from Portuguese |
+| Sign-up | `lib/kyc` | Sign-up in the 4 countries: validation, postal code (CEP), states and cities from official lists, document and proof files, withdrawal account and submission; sign-up status, rejection, resubmission and information request |
+| Country | `lib/locale` | Served countries, suggested language for each and flags |
 
 ## Providers and initialization
 
@@ -37,6 +38,8 @@ This document describes the architecture implemented in the mobile application. 
 - `PrivyProvider` for authentication and the embedded wallet;
 - `QueryClientProvider` for remote state;
 - `AppGate`, which waits for Privy and Zustand hydration before redirecting;
+- removal of the old sign-up draft, which lived in AsyncStorage (`dropLegacyStorage`);
+- `CountryGate`, which opens "Onde você mora?" once per account, right after login and with the session ready;
 - `NotificationsGate` (push): device registration after sign-in, notification taps and buttons (navigates only once the `AppGate` stops covering the app: `router.navigate` with the anchor inside the tabs, `router.dismissTo` over them, so a tab never opens twice) and the permission pre-prompt, shown when the app opens, on the Home, after the opening and with no window holding it: every window that can be open on the Home (gift claim and the deposit after it, the account-deletion withdrawal, which holds it for the rest of that session, level up, unlocked piggy, the Home's Evolução! and the wait for its decision) holds it with `useHoldNotificationsPrompt` while open. It skips the opening in which the account was created (sign-up: `isNewUser` from the backend login) and waits for the next one: a new app start, or coming back after 30 minutes away. In return, the windows that open on their own (the Home's Evolução!, level up) wait until the pre-prompt has finished closing, system dialog included (`promptOnScreen`): on iOS a Modal opened while another is still closing does not show. The system dialog runs inside the native-picker guard, so coming back from it does not ask for biometrics again (Android). Handler, Android channels and notification buttons (categories) are configured at module load (`lib/notifications/setup.ts`, ids in `lib/notifications/config.ts`). Not mounted on web.
 
 The Privy token provider is registered in `lib/api/token.ts` and used by the HTTP client. The hash-signing provider is registered in `lib/stellar/signer.ts` for Stellar operations.
@@ -49,8 +52,9 @@ The Privy token provider is registered in `lib/api/token.ts` and used by the HTT
 | Main | `app/(tabs)` | Home, Save, Wallet, Trail (with Your level) and Profile |
 | Lesson | `app/learning/[moduleKey].tsx` | Trail V2 lesson, over the tabs |
 | Vault | `app/vault/[id]` | Details, deposits and withdrawals |
-| Pix sign-up | `app/kyc` | BlindPay sign-up, over the tabs: personal data, document and selfie, Pix key, review and submit |
-| BlindPay | `app/(blindpay-onboarding)` | Old Pix entry: routes to the sign-up (`app/kyc`), the review status or the app |
+| Sign-up | `app/kyc` | BlindPay sign-up, over the tabs: personal data, document and selfie, proofs (Colombia only), withdrawal account, review and submit; also the resubmission screens |
+| Sua verificação | `app/verification.tsx`, `app/info-request.tsx` | Sign-up status and the answer to an information request, over the tabs |
+| Country and language | `app/country` | First-access choice and changes from Preferences, over the tabs |
 | Etherfuse | `app/(etherfuse-onboarding)` | Registration, KYC, documents, agreements and bank account |
 | Content | `app/education.tsx`, `app/pigs.tsx` | Education and mascot evolution |
 
@@ -64,7 +68,9 @@ The Privy token provider is registered in `lib/api/token.ts` and used by the HTT
 | `level-up.store.ts`, `piggy-unlock.store.ts` | Memory | Level-up and unlocked-piggy scene requested and not yet shown |
 | `settings.store.ts` | AsyncStorage | Preferences such as muted audio |
 | `notifications.store.ts` | AsyncStorage (only whether the pre-prompt was answered) | Push permission, pending route from a tapped notification, windows holding the pre-prompt (`holds`), whether it is on screen, closing or with the system dialog open (`promptOnScreen`) and whether the account was created during this opening (`newAccount`, not persisted); the last device registration lives in SecureStore and is removed on sign-out and account deletion |
-| `kyc-draft.store.ts` | SecureStore, owned by the account (no Zustand persist; writes wait for typing to stop) | Pix sign-up draft: data, chosen document, links of uploaded photos, Pix key and terms acceptance; removed on approval, sign-out and account deletion |
+| `kyc-draft.store.ts` | SecureStore, owned by the account (no Zustand persist; writes wait for typing to stop) | Sign-up draft, for one country: data, chosen document, links of uploaded photos and proofs, withdrawal account, terms acceptance and a snapshot of the last submission; removed on approval, sign-out and account deletion |
+| `kyc-notice.store.ts` | AsyncStorage, per account | Sign-up notices: whether the approval notice is still due, the action tried before signing up and the dates of the last resubmission and the last answer to an information request; removed on account deletion |
+| `locale.store.ts` | AsyncStorage | Chosen language (per device; without a choice, it follows the device) and the country of each account that signed in on the device, by user id |
 | `etherfuse.store.ts` | Flow-specific | Onboarding and ramp navigation state |
 | `pix.store.ts`, `ui.store.ts` | Interface state | Temporary presentation and flow data |
 
@@ -89,7 +95,7 @@ API errors are read by `code` in `lib/api/errors.ts` (`readApiError`, `hasApiErr
 - **Activation:** the backend prepares the operation; the app signs and submits the response.
 - **Vault deposit/withdrawal:** the backend generates an unsigned XDR; the user signs through the wallet flow; the backend submits or reconciles it.
 - **Send by @ (USDC, EURC and XLM):** the backend only resolves the @ to the address; the app checks destination and balance on the network, signs with Privy (`buildSignedPayment`) and submits to Horizon (`submitSignedPayment`), checking by hash before reporting a network error.
-- **Pix sign-up (BlindPay):** the backend registers the wallet and, when it does not yet accept the BlindPay asset, returns the trustline XDR; the app asks for biometrics, signs and the backend submits.
+- **Sign-up (BlindPay):** the backend registers the wallet and, when it does not yet accept the BlindPay asset, returns the trustline XDR; the app asks for biometrics, signs and the backend submits.
 - **USDC transfer:** the app validates the account, trustline, balance and memo, builds the transaction, requests a Privy signature and submits it to Horizon.
 - **Stellar history:** USDC payments are read from Horizon and combined with backend operations in the UI.
 - **Swap:** `lib/stellar/swap.ts` provides path discovery and XLM/USDC swaps for flows that require the asset.

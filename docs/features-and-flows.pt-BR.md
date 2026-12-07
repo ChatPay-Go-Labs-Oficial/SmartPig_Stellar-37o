@@ -23,6 +23,8 @@ Em novembro de 2026 entraram as **notificacoes push**: a pre-tela de permissao, 
 
 Em dezembro de 2026 entrou o **cadastro Pix novo**, no visual V2, e sairam as telas antigas de preenchimento.
 
+No mesmo mes, o app passou a atender **Mexico, Argentina e Colombia**, alem do Brasil, com o **espanhol** como segundo idioma: a escolha do pais no primeiro acesso, o cadastro de cada pais e a tela **Sua verificacao**, com a situacao do cadastro, a recusa com reenvio e o pedido de informacao. O deposito e o saque fora do Brasil ainda nao estao no app.
+
 ## Autenticacao e carteira
 
 1. O usuario autentica com Google, codigo enviado por e-mail ou passkey.
@@ -110,26 +112,65 @@ Push pelo `expo-notifications` e pelo Expo Push Service. O backend decide o que 
 
 **Canais do Android**, criados na abertura do app, antes do pedido de permissao: `movimentacoes` (alta), `conta` (alta), `chama-trilha` (padrao) e `novidades` (baixa). Push sem canal cai em `movimentacoes` (`defaultChannel` no app.json).
 
-**Toque e botoes.** O toque e o botao da notificacao (categoria mandada pelo backend: "Ver carteira", "Ver no historico", "Resgatar"...) abrem a rota interna de `data.url`, so depois da sessao desbloqueada. Com o app aberto, o banner aparece e o push de transacao atualiza saldo e historico.
+**Toque e botoes.** O toque e o botao da notificacao (categoria mandada pelo backend: "Ver carteira", "Ver no historico", "Resgatar"...) abrem a rota interna de `data.url`, so depois da sessao desbloqueada. Com o app aberto, o banner aparece e o push de transacao atualiza saldo e historico. O toque numa notificacao do cadastro abre a Sua verificacao; a de aprovado abre o Depositar ou o Sacar quando a pessoa tinha tentado um deles antes do cadastro (`lib/notifications/responses.ts`).
 
 **Saida da conta.** O aparelho sai do push da conta antes do logout do Privy.
 
-## Cadastro Pix
+## Pais e idioma
 
-Cadastro na BlindPay de quem vai depositar e sacar por Pix. As telas ficam em `app/kyc`, por cima das abas, e os textos no i18next (`lib/i18n`, namespace `kyc`). Referencia visual: Figma, secao "Carteira - Cadastro Pix (novo)".
+Telas em `app/country`, por cima das abas, e textos no namespace `locale`. Referencia visual: Figma, telas 48 (primeiro acesso) e 49 (Preferencias).
 
-**Entrada.** Depositar e Sacar abrem o cadastro para quem ainda nao tem cadastro na BlindPay (`hooks/use-pix-ramp-gate.ts`). Quem ja tem passa pela entrada antiga, `app/(blindpay-onboarding)`, que leva a situacao da analise ou de volta ao cadastro quando o envio parou antes da chave Pix ou da carteira. O "Refazer verificacao" do Perfil e o "Enviar novamente" do cadastro recusado tambem abrem o cadastro.
+**Primeiro acesso.** "Onde voce mora?" aparece uma vez por conta, logo depois do login e antes da Home (`components/country/CountryGate.tsx`): Brasil, Mexico, Argentina ou Colombia. Quem mora em outro pais ve que o PigFi ainda nao esta disponivel la e volta a lista. A escolha e obrigatoria. A tela seguinte e a do idioma, ja no sugerido para o pais (espanhol no Mexico, na Argentina e na Colombia); o seletor do topo da primeira tela troca o idioma antes. Sair e entrar de novo nao pergunta outra vez, e outra conta no mesmo aparelho escolhe o dela. A pre-tela das notificacoes espera essa escolha.
+
+**Idioma.** Portugues do Brasil e espanhol (`lib/i18n`). Ate a pessoa escolher, vale o do aparelho: espanhol para qualquer variante de espanhol, portugues para o resto. A troca vale na hora e e do aparelho, nao da conta. Texto que falte no espanhol aparece em portugues, nunca a chave.
+
+**Preferencias.** "Pais onde voce mora" e "Idioma". Com um cadastro aprovado ou em analise, ir para outro pais pede confirmacao: o pais novo pede o proprio cadastro, e o saldo e os porquinhos continuam iguais.
+
+Guardado em `lib/stores/locale.store.ts` (AsyncStorage): o idioma escolhido e o pais de cada conta que entrou no aparelho, pelo id do usuario.
+
+## Cadastro
+
+Cadastro na BlindPay de quem vai depositar e sacar. As telas ficam em `app/kyc`, por cima das abas, e os textos no namespace `kyc`, com o que cada pais troca em `kyc-mx`, `kyc-ar` e `kyc-co` (`useKycTranslation`, em `hooks/use-kyc-country.ts`). O cadastro e o do pais da conta (`lib/kyc/country.ts`); a Colombia usa o cadastro reforcado da BlindPay (`enhanced`), com a etapa Comprovantes. Referencia visual: Figma, secao "Carteira - Cadastro Pix (novo)".
+
+**Entrada.** Depositar e Sacar, na Carteira, abrem o sheet `components/wallet/PixRampSheet.tsx`. Com o cadastro liberado no Brasil, ele abre o deposito ou o saque pelo Pix. Sem isso, mostra o metodo do pais travado e, embaixo, a situacao do cadastro com o proximo passo: fazer ou continuar o cadastro, ver a Sua verificacao, reenviar o que foi recusado ou responder ao pedido de informacao. Fora do Brasil, a conta aprovada ve o metodo do pais como "Em breve", ate o deposito e o saque do pais chegarem. O seletor antigo da exclusao de conta segue a mesma regra (`hooks/use-pix-ramp-gate.ts`).
 
 **Etapas.**
 
-1. **Seus dados:** nome (e o e-mail, quando o login nao traz), CPF e data de nascimento (so maiores de 18), CEP e endereco. O endereco vem do ViaCEP, com preenchimento a mao quando o CEP nao e achado ou a consulta falha. Estado e cidade sao escolhidos em listas com busca, nunca digitados: as UFs e os municipios do IBGE ficam no app (`lib/kyc/br-places.ts`). Quem nao sabe o CEP preenche o endereco sem ele.
-2. **Documento e selfie:** RG, CNH ou passaporte (do passaporte, so a pagina com a foto). Camera do proprio app (`expo-camera`, sem microfone e sem galeria), com moldura; a foto sai recortada na moldura e reduzida ate caber no limite do servidor. RG e CNH tambem podem ir pelo PDF da versao digital do gov.br, que vale como frente e verso (ate 3 MB). Cada foto e conferida antes de ir; confirmada, vai na hora ao servidor (`POST /ramp/upload`) e sai do aparelho.
-3. **Chave Pix** dos saques: o CPF do cadastro, e-mail, celular ou chave aleatoria.
-4. **Revisar e enviar:** resumo com "Editar" em cada bloco e os termos da BlindPay, na pagina dela aberta dentro do app; o aceite vale para um envio so.
+1. **Seus dados:** nome (e o e-mail, quando o login nao traz), numero fiscal (CPF no Brasil, CURP no Mexico, CUIL na Argentina, numero da cedula na Colombia), data de nascimento (so maiores de 18) e endereco. No Brasil, o endereco vem do CEP pelo ViaCEP, com preenchimento a mao quando o CEP nao e achado ou a consulta falha, e quem nao sabe o CEP preenche o endereco sem ele. Fora do Brasil, o endereco e digitado, com o codigo postal obrigatorio: 5 digitos no Mexico, 4 digitos ou o CPA (C1043AAZ) na Argentina e 6 digitos na Colombia. Estado e cidade sao sempre escolhidos em listas com busca, nunca digitados, com as listas oficiais no app (`lib/kyc/places.ts`): IBGE no Brasil, INEGI no Mexico, Georef na Argentina e DIVIPOLA do DANE na Colombia.
+2. **Documento e selfie:** no Brasil, RG, CNH ou passaporte; no Mexico, INE, carteira de motorista ou passaporte; na Argentina, DNI, carteira de motorista ou passaporte; na Colombia, cedula de cidadania, cedula de estrangeiro ou passaporte (a BlindPay nao aceita a carteira de motorista de la). Do passaporte, so a pagina com a foto. Camera do proprio app (`expo-camera`, sem microfone e sem galeria), com moldura; a foto sai recortada na moldura e reduzida ate caber no limite do servidor. RG e CNH tambem podem ir pelo PDF da versao digital do gov.br, que vale como frente e verso (ate 3 MB). Cada foto e conferida antes de ir; confirmada, vai na hora ao servidor (`POST /ramp/upload`) e sai do aparelho.
+3. **Comprovantes** (so na Colombia): o comprovante de endereco, com o tipo e a foto ou o PDF; de onde vem o dinheiro, com um comprovante; e a finalidade do uso ("Outro" pede a explicacao). O arquivo vai ao servidor assim que e escolhido; acima de 3 MB, sai do aparelho na hora e a pessoa recebe o aviso (`lib/kyc/proof-files.ts`).
+4. **Conta dos saques** (`lib/kyc/bank-account.ts`): a chave Pix no Brasil (o CPF do cadastro, e-mail, celular ou chave aleatoria); a CLABE de 18 digitos, com o digito verificador, no Mexico; o CBU ou o CVU de 22 digitos, ou o alias, na Argentina; e, na Colombia, o banco numa lista com busca, o tipo (poupanca ou corrente) e o numero. Fora do Brasil, o titular e o nome do cadastro, e a BlindPay confere a conta no envio.
+5. **Revisar e enviar:** resumo com "Editar" em cada bloco e os termos da BlindPay, na pagina dela aberta dentro do app; o aceite vale para um envio so.
 
-**Envio** (`lib/kyc/submit.ts`), em passos: o cadastro na BlindPay (criado ou, se recusado, refeito por `resubmit`), a conta da chave Pix e a carteira Stellar. Cada passo confere antes se ja foi feito: parar no meio (sem internet, app fechado, biometria cancelada) e tentar de novo continua do que faltou, sem duplicar. Sem o CEP, o app procura o CEP pelo endereco no ViaCEP antes do envio; sem certeza, o envio para e pede para conferir a rua e o bairro ou informar o CEP. Quando a carteira ainda nao aceita a moeda da BlindPay, o app pede a biometria e assina a autorizacao no aparelho. A tela Enviado mostra o andamento e, com as notificacoes desligadas, o convite para ativa-las.
+**Envio** (`lib/kyc/submit.ts`), em passos: o cadastro na BlindPay (criado ou, se recusado, refeito por `resubmit`), a conta dos saques e a carteira Stellar. Cada passo confere antes se ja foi feito: parar no meio (sem internet, app fechado, biometria cancelada) e tentar de novo continua do que faltou, sem duplicar. No Brasil, sem o CEP, o app procura o CEP pelo endereco no ViaCEP antes do envio; sem certeza, o envio para e pede para conferir a rua e o bairro ou informar o CEP. Quando a carteira ainda nao aceita a moeda da BlindPay, o app pede a biometria e assina a autorizacao no aparelho. A tela Enviado mostra o andamento e, com as notificacoes desligadas, o convite para ativa-las.
 
-**Rascunho** (`lib/stores/kyc-draft.store.ts`). O que foi preenchido fica no SecureStore, com a conta como dona: outra conta nunca o le. "Continuar de onde parei" retoma na tela que falta (`hooks/use-kyc-flow.ts`). Das fotos e do PDF, o rascunho guarda so os links devolvidos pelo servidor. Ele sai quando a situacao chega aprovada, na saida da conta e na exclusao de conta.
+**Rascunho** (`lib/stores/kyc-draft.store.ts`). O que foi preenchido fica no SecureStore, com a conta como dona: outra conta nunca o le. O rascunho e de um pais: ao abrir o cadastro em outro pais, o de antes sai. "Continuar de onde parei" retoma na tela que falta (`hooks/use-kyc-flow.ts`). Das fotos e dos arquivos, o rascunho guarda so os links devolvidos pelo servidor; do ultimo envio, um retrato, para a revisao do reenvio mostrar o que mudou. Ele sai quando a situacao chega aprovada, na saida da conta e na exclusao de conta.
+
+## Sua verificacao
+
+Situacao do cadastro (`lib/kyc/situation.ts`, lida por `hooks/use-kyc-situation.ts`): sem cadastro, pela metade, em analise, aprovado, recusado ou com pedido de informacao. Sai do cadastro na BlindPay, da situacao dele e do rascunho no aparelho, no pais do cadastro feito ou, sem cadastro, no da conta. Referencia visual: Figma, telas 43 a 47.
+
+**Onde aparece.**
+
+- Tela Sua verificacao (`app/verification.tsx`), por cima das abas, com o andamento (Enviado, Em analise, Resultado). Abre pelo Perfil, pelo cartao da Carteira, pela linha da Home e pelo toque na notificacao do cadastro. Sem cadastro, ou com ele pela metade, leva ao cadastro.
+- Cartao no topo da Carteira e linha na Home, enquanto a situacao durar. O aprovado aparece uma vez so, no primeiro lugar em que a pessoa o ve, e so para quem esperava a aprovacao neste aparelho.
+- Perfil, e Depositar e Sacar (secao Cadastro, Entrada).
+
+No aprovado, o botao segue a acao que a pessoa tentou antes do cadastro, Depositar ou Sacar; sem ela, "Depositar agora".
+
+**Recusa** (`lib/kyc/rejection.ts`). O motivo sai so do codigo de cada aviso que a BlindPay manda com a recusa (a lista do fornecedor de verificacao dela), nunca da mensagem, que vem em ingles. Tres casos:
+
+- itens a corrigir (a foto do documento, a selfie, o numero fiscal ou o comprovante de endereco): o reenvio e so deles;
+- recusa definitiva (fraude, adulteracao, sancoes, cadastro duplicado, menor de 18 anos e outras): sem reenvio, com o metodo indisponivel e o atendimento;
+- motivo desconhecido, ou sem codigo: o cadastro inteiro e revisto e reenviado.
+
+**Reenvio** (`lib/kyc/resend.ts`). As telas de cada item abrem por cima da Sua verificacao; o X e o voltar voltam a ela. No fim, a revisao marca o que mudou desde o ultimo envio (`lib/kyc/sent.ts`) e pede o aceite dos termos de novo: o `resubmit` da BlindPay manda o cadastro inteiro. O aviso quase nunca diz o lado do documento com problema; sem isso, vao a frente e o verso.
+
+**Pedido de informacao** (`lib/kyc/rfi.ts`). O compliance da BlindPay pede de novo um ou mais itens, com prazo: com depositos e saques suspensos ate a resposta, ou com eles ativos. A Sua verificacao lista o que foi pedido, e "Responder" abre a resposta (`app/info-request.tsx`): o pedido e lido de novo ao abrir (`GET /ramp/receiver/rfi`), cada secao vem com os campos dela (lista, texto, foto ou PDF) e tudo vai de uma vez (`POST /ramp/receiver/rfi`). Os textos da BlindPay vem em ingles: o comprovante de endereco e a profissao tem o texto do app, e o resto aparece como veio. Texto fora do formato pedido e acusado no campo antes do envio, e a tela rola ate o primeiro campo com aviso. Respondido, o cadastro volta a em analise, com a data da resposta; respondido em outro aparelho, a BlindPay marca o pedido como respondido e o app mostra igual.
+
+**Atendimento.** A recusa e o metodo indisponivel trazem "Fale com o atendimento", que abre a conversa com o PigFi no WhatsApp (`lib/support.ts`).
+
+**Avisos no aparelho** (`lib/stores/kyc-notice.store.ts`, AsyncStorage, por conta): se o aviso de aprovado ainda vai aparecer, a acao tentada antes do cadastro e as datas do ultimo reenvio e da ultima resposta (o servidor guarda so a do primeiro envio). Nada do cadastro em si; sai na exclusao da conta.
 
 ## Etherfuse e ramp
 
