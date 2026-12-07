@@ -71,6 +71,9 @@ export const kycMX = {
     subtitle: 'Informe a CLABE de uma conta bancária em seu nome.',
   },
   submit: {
+    resend: {
+      taxId: 'Apenas a CURP foi alterada. As demais informações foram mantidas.',
+    },
     identity: 'CURP {{cpf}} · {{birthDate}}',
     documents_ID_CARD: 'INE · frente, verso e selfie',
     // Fora do Figma.
@@ -79,6 +82,90 @@ export const kycMX = {
     biometric: {
       title: 'Confirme para liberar depósitos e saques',
       description: 'Autorize a ativação dos depósitos e saques na sua conta.',
+    },
+  },
+  // Sua verificação: o que muda no país (variáveis do Figma, modo do país).
+  // O reenvio do número fiscal (fora do Figma).
+  resend: {
+    taxId: 'Reenvio · CURP',
+  },
+  status: {
+    docOf: 'da INE',
+    docOf_DRIVERS: 'da carteira de motorista',
+    docOf_PASSPORT: 'do passaporte',
+    final: {
+      duplicate: 'Já existe um cadastro com esta CURP.',
+    },
+    reasons: {
+      taxId: {
+        short: 'CURP não validada',
+        title: 'Não conseguimos validar a CURP informada.',
+      },
+    },
+    approved: {
+      subtitle: 'Depósitos e saques estão liberados.',
+    },
+    rejected: {
+      // Fora do Figma: o título e o botão do número fiscal (43s).
+      titleTaxId: 'Verifique sua CURP',
+      taxIdSent: 'CURP enviada',
+      actionTaxId: 'Corrigir a CURP',
+      itemTaxId: 'CURP',
+      tipName: 'Nome e CURP iguais aos do documento',
+    },
+    info: {
+      deadlinePaused:
+        'Prazo para resposta: {{date}}. Até o envio, depósitos e saques ficam suspensos.',
+    },
+    parts: {
+      payout: 'Conta para saques',
+    },
+    card: {
+      // Fora do Figma.
+      final: { title: 'Depósitos e saques indisponíveis' },
+      review: {
+        title: 'Seu cadastro está em análise',
+      },
+      approved: { title: 'Cadastro aprovado' },
+      incomplete: { title: 'Conclua seu cadastro' },
+      rejected: { title: 'Ação necessária no cadastro' },
+      info: {
+        subtitleActive: 'Prazo: {{date}}. Depósitos e saques seguem disponíveis.',
+      },
+    },
+    home: {
+      // Fora do Figma.
+      final: { title: 'Depósitos e saques indisponíveis' },
+      review: { title: 'Cadastro em análise' },
+      approved: { title: 'Cadastro aprovado' },
+      incomplete: { title: 'Cadastro incompleto' },
+      rejected: { title: 'Ação necessária no cadastro' },
+    },
+    ramp: {
+      // Fora do Figma.
+      finalTitle: 'Depósitos e saques indisponíveis',
+      fixTaxId:
+        'Verifique a CURP para concluir a análise. As demais informações foram mantidas.',
+      depositMethod: 'SPEI',
+      withdrawMethod: 'SPEI',
+      depositDescription: 'Depósito em pesos mexicanos pelo SPEI',
+      withdrawDescription: 'Saque em pesos mexicanos pelo SPEI',
+      depositReview:
+        'O depósito via SPEI fica disponível após a aprovação. A análise costuma levar alguns minutos.',
+      withdrawReview:
+        'O saque via SPEI fica disponível após a aprovação. A análise costuma levar alguns minutos.',
+      depositNone:
+        'Para depositar, é necessário um cadastro com documento e selfie. Leva cerca de 5 minutos.',
+      withdrawNone:
+        'Para sacar, é necessário um cadastro com documento e selfie. Leva cerca de 5 minutos.',
+      incomplete_one:
+        'Falta {{count}} etapa para depositar e sacar. Seu progresso está salvo.',
+      incomplete_other:
+        'Faltam {{count}} etapas para depositar e sacar. Seu progresso está salvo.',
+      infoPaused:
+        'O parceiro de pagamentos solicitou informações para concluir o cadastro. Depósitos e saques voltam a funcionar após a análise.',
+      infoActive:
+        'Envie as informações até {{date}} para manter depósitos e saques disponíveis.',
     },
   },
 } satisfies Override<typeof kyc>;

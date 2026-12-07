@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getKycStatus, getReceiver } from '@/lib/api/blindpay';
+import { getKycStatus, getReceiver, getRfi } from '@/lib/api/blindpay';
 import { clearApprovedKycDraft } from '@/lib/stores/kyc-draft.store';
 
 export const blindpayKeys = {
   receiver: (userId: string) => ['blindpay-receiver', userId] as const,
   bankAccounts: (userId: string) => ['blindpay-bank-accounts', userId] as const,
   kycStatus: (userId: string) => ['blindpay-kyc-status', userId] as const,
+  rfi: (userId: string) => ['blindpay-rfi', userId] as const,
 };
 
 /** Intervalo de poll enquanto o KYC ainda não fechou. */
@@ -54,6 +55,28 @@ export function useKycStatus(userId: string | null) {
   }, [userId, status]);
 
   return query;
+}
+
+/**
+ * O pedido de informação aberto, lido de novo a cada abertura da resposta
+ * (43h): o da situação pode ter ficado para trás. null sem pedido aberto.
+ */
+export function useKycRfi(userId: string | null) {
+  return useQuery({
+    queryKey: blindpayKeys.rfi(userId ?? ''),
+    queryFn: async () => {
+      try {
+        return await getRfi();
+      } catch (err: any) {
+        if (err?.response?.status === 404) return null;
+        throw err;
+      }
+    },
+    enabled: !!userId,
+    staleTime: 0,
+    gcTime: 0,
+    meta: { skipErrorToast: true },
+  });
 }
 
 /** Trata 404 (ainda sem cadastro na BlindPay) como `null`, não como erro. */

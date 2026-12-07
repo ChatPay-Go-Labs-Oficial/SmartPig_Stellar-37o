@@ -9,14 +9,15 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
 import { V2Colors, V2Font, V2Layout, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useTerms } from '@/hooks/use-terms';
-import { usePixRampGate } from '@/hooks/use-pix-ramp-gate';
+import { useApprovedNotice, useKycSituation } from '@/hooks/use-kyc-situation';
 import { useScreenInsets } from '@/hooks/use-screen-insets';
 import { useAuthStore } from '@/lib/stores/auth.store';
+import { useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
 import { usePortfolioSummary } from '@/lib/queries/portfolio.queries';
 import { useVaults } from '@/lib/queries/vaults.queries';
 import { useWalletTotal } from '@/hooks/use-wallet-total';
@@ -29,6 +30,8 @@ import { WalletPiggyList } from '@/components/wallet/WalletPiggyList';
 import { SwapSheet } from '@/components/wallet/SwapSheet';
 import { SwapSoonSheet } from '@/components/wallet/SwapSoonSheet';
 import { MyGiftsSheet } from '@/components/wallet/MyGiftsSheet';
+import { PixRampSheet } from '@/components/wallet/PixRampSheet';
+import { KycSituationCard, noticeSituation } from '@/components/kyc/KycSituationCard';
 import { BlindPayOnrampModal, BlindPayOfframpModal, TransferModal } from '@/components/ui';
 import { SendSheet } from '@/components/wallet/SendSheet';
 import { UsernameSheet } from '@/components/profile/UsernameSheet';
@@ -37,6 +40,7 @@ import { GiftSendSheet } from '@/components/gifts/GiftSendSheet';
 import { useGiftEligibility } from '@/lib/queries/gifts.queries';
 import { attemptActivation } from '@/lib/api/wallets';
 import { lessonLockOf, type LessonLock } from '@/lib/utils/vault-access';
+import { startResend } from '@/lib/kyc/resend';
 
 type PixAction = 'deposit' | 'withdraw';
 type WalletSegment = 'coins' | 'piggies';
@@ -104,8 +108,14 @@ export default function WalletScreen() {
   const { data: giftEligibility } = useGiftEligibility();
 
   // ?gifts=1 abre Meus presentes direto (bloqueio "presente" da exclusão de
-  // conta, Figma 29i). O parâmetro sai em seguida, para não reabrir sozinho.
-  const { gifts: giftsParam } = useLocalSearchParams<{ gifts?: string }>();
+  // conta, Figma 29i). ?pix=deposit|withdraw abre o Depositar ou o Sacar (o
+  // botão do aprovado na Sua verificação, 43b e 47g). Os parâmetros saem em
+  // seguida, para não reabrir sozinhos.
+  const { gifts: giftsParam, pix: pixParam } = useLocalSearchParams<{
+    gifts?: string;
+    pix?: string;
+  }>();
+  const navigation = useNavigation();
   useEffect(() => {
     if (!giftsParam) return;
     setGiftsOpen(true);
@@ -131,24 +141,60 @@ export default function WalletScreen() {
   }, [activating, walletAddress, walletAccountId, contractId, setIsActivated, t]);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Depositar e Sacar via Pix passam pelo mesmo crivo de cadastro/KYC do
-  // seletor da Home. Um toque antes de as consultas terminarem fica guardado e
-  // é executado assim que elas chegam, em vez de ser ignorado.
-  const pixGate = usePixRampGate(isFocused);
+  // Situação do cadastro: o cartão no topo (43k, 43l, 45a a 45e) e o crivo
+  // do Depositar e do Sacar (44a a 45w).
+  const kyc = useKycSituation(isFocused);
+  const showApproved = useApprovedNotice(kyc.situation, kyc.accountId);
+  const kycNotice = noticeSituation(kyc.situation, showApproved);
+
+  // Com o cadastro aprovado no Brasil, Depositar e Sacar abrem direto o Pix;
+  // senão, o sheet com o método do país e a situação do cadastro. Um toque
+  // antes de a situação chegar fica guardado e é executado quando ela chega.
   const [pendingPix, setPendingPix] = useState<PixAction | null>(null);
+  const [rampSheetOpen, setRampSheetOpen] = useState(false);
+  const [rampAction, setRampAction] = useState<PixAction>('deposit');
+
+  function openRampModal(action: PixAction) {
+    if (action === 'deposit') setOnrampOpen(true);
+    else setOfframpOpen(true);
+  }
 
   function openPix(action: PixAction) {
-    const open = action === 'deposit' ? () => setOnrampOpen(true) : () => setOfframpOpen(true);
-    if (!pixGate.proceed(open)) setPendingPix(action);
+    const situation = kyc.situation;
+    if (situation.kind === 'loading') {
+      setPendingPix(action);
+      return;
+    }
+    const notice = useKycNoticeStore.getState();
+    if (situation.kind === 'approved' && kyc.country === 'BR') {
+      if (kyc.accountId) notice.clearIntent(kyc.accountId);
+      openRampModal(action);
+      return;
+    }
+    // O botão do aprovado (43b e 47g) segue a ação tentada antes dele.
+    if (kyc.accountId && situation.kind !== 'approved') {
+      notice.setIntent(kyc.accountId, action);
+    }
+    setRampAction(action);
+    setRampSheetOpen(true);
   }
 
   useEffect(() => {
-    if (!pendingPix || pixGate.isLoading) return;
+    if (!pendingPix || kyc.situation.kind === 'loading') return;
     const action = pendingPix;
     setPendingPix(null);
     openPix(action);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingPix, pixGate.isLoading]);
+  }, [pendingPix, kyc.situation.kind]);
+
+  useEffect(() => {
+    if (pixParam !== 'deposit' && pixParam !== 'withdraw') return;
+    // Pela navegação da Carteira: o router.setParams vale para a tela em foco,
+    // que logo depois do dismissTo ainda é a Sua verificação. O parâmetro
+    // ficava na Carteira, e um segundo "Depositar" não abria nada (07/12).
+    navigation.setParams({ pix: undefined } as never);
+    setPendingPix(pixParam);
+  }, [pixParam, navigation]);
 
   // Callbacks estáveis: as teclas são memoizadas, e abrir um modal (setState
   // aqui) não deve re-renderizar as quatro a cada toque.
@@ -218,6 +264,8 @@ export default function WalletScreen() {
             </View>
           )}
         </View>
+
+        {kycNotice ? <KycSituationCard situation={kycNotice} country={kyc.country} /> : null}
 
         {showLoading ? (
           <View style={styles.state}>
@@ -320,6 +368,35 @@ export default function WalletScreen() {
           </>
         )}
       </ScrollView>
+
+      <PixRampSheet
+        visible={rampSheetOpen}
+        action={rampAction}
+        situation={kyc.situation}
+        country={kyc.country}
+        onClose={() => setRampSheetOpen(false)}
+        onOpenRamp={() => {
+          setRampSheetOpen(false);
+          openRampModal(rampAction);
+        }}
+        onOpenForm={() => {
+          setRampSheetOpen(false);
+          router.push('/kyc');
+        }}
+        onOpenSituation={() => {
+          setRampSheetOpen(false);
+          router.push('/verification');
+        }}
+        onAnswer={() => {
+          setRampSheetOpen(false);
+          router.push('/info-request');
+        }}
+        onResend={(fixes) => {
+          setRampSheetOpen(false);
+          startResend(fixes);
+        }}
+        onRetry={kyc.retry}
+      />
 
       {/* Modais de operação: ainda no visual V1, abertos daqui. */}
       <BlindPayOnrampModal visible={onrampOpen} onClose={() => setOnrampOpen(false)} />

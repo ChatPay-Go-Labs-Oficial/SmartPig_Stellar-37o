@@ -32,7 +32,6 @@ export default function ProfileLayout() {
       {/* Uma cópia só de cada, mesmo com toque duplo na linha. */}
       <Stack.Screen name="preferences" dangerouslySingular options={subScreen} />
       <Stack.Screen name="notifications" dangerouslySingular options={subScreen} />
-      <Stack.Screen name="verification" dangerouslySingular options={subScreen} />
       <Stack.Screen name="account" dangerouslySingular options={subScreen} />
     </Stack>
   );

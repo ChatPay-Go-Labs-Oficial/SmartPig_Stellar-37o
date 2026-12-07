@@ -21,6 +21,7 @@ export { SegmentedControl, type SegmentOption } from './SegmentedControl';
 export { TabBar, type TabBarItem } from './TabBar';
 export { SubScreenHeader } from './SubScreenHeader';
 export { StepHeader } from './StepHeader';
+export { FitText } from './FitText';
 export { V2TextField, FieldRevealContext } from './V2TextField';
 export { V2SelectField } from './V2SelectField';
 export { BottomBar, BOTTOM_BAR_FADE } from './BottomBar';

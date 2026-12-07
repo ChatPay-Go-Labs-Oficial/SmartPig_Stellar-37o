@@ -62,12 +62,94 @@ export const kycAR: Translation<typeof base> = {
     subtitle: 'Escribe el CBU, CVU o alias de una cuenta a tu nombre.',
   },
   submit: {
+    resend: {
+      taxId: 'Solo se cambió el CUIL. El resto de la información se conservó.',
+    },
     identity: 'CUIL {{cpf}} · {{birthDate}}',
     documents_ID_CARD: 'DNI · frente, reverso y selfie',
     documents_DRIVERS: 'Licencia de conducir · frente, reverso y selfie',
     biometric: {
       title: 'Confirma para habilitar depósitos y retiros',
       description: 'Autoriza la activación de los depósitos y retiros en tu cuenta.',
+    },
+  },
+  // Sua verificação: o que muda no país (variáveis do Figma, modo do país).
+  resend: {
+    taxId: 'Reenvío · CUIL',
+  },
+  status: {
+    docOf: 'del DNI',
+    docOf_DRIVERS: 'de la licencia de conducir',
+    docOf_PASSPORT: 'del pasaporte',
+    final: {
+      duplicate: 'Ya existe un registro con este CUIL.',
+    },
+    reasons: {
+      taxId: {
+        short: 'CUIL no validado',
+        title: 'No pudimos validar el CUIL indicado.',
+      },
+    },
+    approved: {
+      subtitle: 'Los depósitos y retiros están habilitados.',
+    },
+    rejected: {
+      titleTaxId: 'Revisa tu CUIL',
+      taxIdSent: 'CUIL enviado',
+      actionTaxId: 'Corregir el CUIL',
+      itemTaxId: 'CUIL',
+      tipName: 'Nombre y CUIL iguales a los del documento',
+    },
+    info: {
+      deadlinePaused:
+        'Plazo para responder: {{date}}. Hasta el envío, los depósitos y retiros quedan suspendidos.',
+    },
+    parts: {
+      payout: 'Cuenta para retiros',
+    },
+    card: {
+      final: { title: 'Depósitos y retiros no disponibles' },
+      review: {
+        title: 'Tu registro está en revisión',
+      },
+      approved: { title: 'Registro aprobado' },
+      incomplete: { title: 'Completa tu registro' },
+      rejected: { title: 'Acción necesaria en el registro' },
+      info: {
+        subtitleActive: 'Plazo: {{date}}. Los depósitos y retiros siguen disponibles.',
+      },
+    },
+    home: {
+      final: { title: 'Depósitos y retiros no disponibles' },
+      review: { title: 'Registro en revisión' },
+      approved: { title: 'Registro aprobado' },
+      incomplete: { title: 'Registro incompleto' },
+      rejected: { title: 'Acción necesaria en el registro' },
+    },
+    ramp: {
+      finalTitle: 'Depósitos y retiros no disponibles',
+      fixTaxId:
+        'Revisa el CUIL para completar la revisión. El resto de la información se conservó.',
+      depositMethod: 'Transferencia',
+      withdrawMethod: 'Transferencia',
+      depositDescription: 'Depósito en pesos argentinos por transferencia',
+      withdrawDescription: 'Retiro en pesos argentinos por transferencia',
+      depositReview:
+        'El depósito por transferencia estará disponible después de la aprobación. La revisión suele tardar unos minutos.',
+      withdrawReview:
+        'El retiro por transferencia estará disponible después de la aprobación. La revisión suele tardar unos minutos.',
+      depositNone:
+        'Para depositar, necesitas un registro con documento y selfie. Toma unos 5 minutos.',
+      withdrawNone:
+        'Para retirar, necesitas un registro con documento y selfie. Toma unos 5 minutos.',
+      incomplete_one:
+        'Falta {{count}} paso para depositar y retirar. Tu progreso está guardado.',
+      incomplete_other:
+        'Faltan {{count}} pasos para depositar y retirar. Tu progreso está guardado.',
+      infoPaused:
+        'El socio de pagos solicitó información para completar el registro. Los depósitos y retiros vuelven a funcionar después de la revisión.',
+      infoActive:
+        'Envía la información antes del {{date}} para mantener los depósitos y retiros disponibles.',
     },
   },
 };

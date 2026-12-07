@@ -5,6 +5,7 @@ import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2TextField } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { useKeyboardOnArrival, useKycResumePoint } from '@/hooks/use-kyc-flow';
+import { useFinishResendItem, useKycResend } from '@/lib/kyc/resend';
 import {
   BIRTH_DATE_LENGTH,
   TAX_ID_LENGTH,
@@ -27,17 +28,22 @@ const TAX_ID_MAX_LENGTH = { BR: 14, MX: 18, AR: 13, CO: 13 } as const;
  * conferida pelo dígito verificador assim que está completa (40h), e a idade
  * antes de seguir (40l): menor de 18 não continua. A cédula não tem dígito
  * verificador nem tamanho fixo: de 3 a 10 números.
+ *
+ * No reenvio do número recusado (43s), o campo abre em foco e o "Continuar"
+ * segue para o próximo item, sem passar pelo endereço.
  */
 export default function KycIdentityScreen() {
   const { t, country } = useKycTranslation();
   const taxIdLength = TAX_ID_LENGTH[country];
   const draft = useKycDraftStore((s) => s.draft);
   const update = useKycDraftStore((s) => s.update);
-  useKycResumePoint('identity');
+  const resend = useKycResend();
+  const finishResend = useFinishResendItem();
+  useKycResumePoint(resend ? null : 'identity');
 
   const birthDateRef = useRef<TextInput>(null);
   const [initialFocus] = useState(() =>
-    draft.taxId.length < taxIdLength
+    resend || draft.taxId.length < taxIdLength
       ? 'taxId'
       : draft.birthDate.length < BIRTH_DATE_LENGTH
         ? 'birthDate'
@@ -67,6 +73,10 @@ export default function KycIdentityScreen() {
 
   function submit() {
     if (!valid) return;
+    if (resend) {
+      finishResend();
+      return;
+    }
     if (country === 'BR') {
       router.push('/kyc/cep');
       return;
@@ -78,7 +88,11 @@ export default function KycIdentityScreen() {
 
   return (
     <KycScreen
-      progress={{ stage: 'data', step: 2 }}
+      progress={
+        resend
+          ? { label: t('resend.taxId'), fraction: resend.fraction }
+          : { stage: 'data', step: 2 }
+      }
       onBack={() => router.back()}
       title={t('identity.title')}
       subtitle={t('identity.subtitle')}

@@ -89,10 +89,49 @@ export interface KycStatusResponse {
   /** Motivo da rejeição já achatado pelo backend, quando existe. */
   rejectionReason: string | null;
   warnings: unknown;
+  /** O pedido de informação aberto (KycRfi), em COMPLIANCE_REQUEST e APPROVED_RFI. */
   rfi: unknown | null;
   /** `true` só quando a BlindPay aceita uma nova tentativa. */
   canResubmit: boolean;
   updatedAt: string;
+}
+
+/**
+ * Pedido de informação da BlindPay, como o backend repassa: seções com título
+ * e descrição escritos pelo compliance, em inglês, e os campos a responder.
+ * Um campo com `items` é uma lista; com `multiple`, vários arquivos; o de
+ * arquivo leva o link do envio (regex `^https://...`).
+ */
+export interface KycRfiField {
+  key: string;
+  label: string;
+  required: boolean;
+  regex?: string;
+  items?: { label: string; value: string }[];
+  multiple?: boolean;
+}
+
+export interface KycRfiSection {
+  title: string;
+  description: string;
+  supporting_document?: string;
+  fields: KycRfiField[];
+}
+
+export interface KycRfi {
+  id: string;
+  status: 'pending' | 'submitted' | 'expired' | 'cancelled';
+  request: KycRfiSection[];
+  /** Prazo de 27 dias. */
+  expires_at: string;
+  submitted_at: string | null;
+  created_at: string;
+}
+
+export interface SubmitRfiRequest {
+  userId: string;
+  /** As respostas pela `key` de cada campo; os de vários arquivos, em lista. */
+  responses: Record<string, string | string[]>;
 }
 
 export interface CreateBankAccountRequest {
@@ -200,6 +239,23 @@ export async function resubmitReceiver(
   dto: CreateReceiverRequest,
 ): Promise<BlindPayReceiverRecord> {
   const { data } = await apiClient.post('/ramp/receiver/resubmit', dto);
+  return data;
+}
+
+/** O pedido de informação aberto, ou null quando não há nenhum. */
+export async function getRfi(): Promise<KycRfi | null> {
+  const { data } = await apiClient.get('/ramp/receiver/rfi');
+  // Sem pedido, o servidor responde null, que chega como corpo vazio.
+  return data && typeof data === 'object' ? (data as KycRfi) : null;
+}
+
+/**
+ * Responde o pedido de informação, tudo de uma vez: a BlindPay não aceita
+ * resposta parcial. Erros do backend: 404 `RFI_NOT_FOUND`, 400
+ * `RFI_NOT_PENDING` e 400 `RFI_INVALID`, com os campos recusados.
+ */
+export async function submitRfi(dto: SubmitRfiRequest): Promise<{ success: boolean }> {
+  const { data } = await apiClient.post('/ramp/receiver/rfi', dto);
   return data;
 }
 

@@ -19,6 +19,7 @@ import { findLoginEmail } from '@/lib/kyc/login-email';
 import { formatPixKey, isPixKeyType } from '@/lib/kyc/pix-key';
 import { findPlaceState } from '@/lib/kyc/places';
 import { proofsReady } from '@/lib/kyc/proofs';
+import { kycChanges } from '@/lib/kyc/sent';
 import {
   KycSubmitError,
   kycDataReady,
@@ -35,10 +36,16 @@ import { useKycDraftStore, type KycStage } from '@/lib/stores/kyc-draft.store';
 /** O que aparece no aviso de erro (42g): a troca de conta não tem aviso. */
 type ShownFailure = Exclude<KycSubmitFailure, 'account'>;
 
+/** Andamento do cabeçalho no reenvio (Figma 43n: 235 de 249). */
+const RESEND_FRACTION = 235 / 249;
+
 /**
  * Revisar e enviar (42b; termos não aceitos, 42f; enviando, 42c; erro, 42g).
  * O resumo vem do rascunho e cada bloco tem o seu "Editar". O envio segue em
  * passos que continuam de onde pararam (lib/kyc/submit).
+ *
+ * Depois de uma recusa, é o reenvio (43n e 43o): o que mudou desde o último
+ * envio ganha selo, a foto nova ganha borda e os termos pedem aceite de novo.
  */
 export default function KycReviewScreen() {
   const { t, country } = useKycTranslation();
@@ -91,6 +98,25 @@ export default function KycReviewScreen() {
     receiver && receiver.kycStatus !== 'REJECTED'
       ? true
       : draft.tosId !== '' && draft.tosId !== draft.submittedTosId;
+  // O reenvio: o que mudou desde o último envio (lib/kyc/sent).
+  const resending = receiver?.kycStatus === 'REJECTED';
+  const changes = resending ? kycChanges(draft) : null;
+  const changedPhotos = changes
+    ? [changes.front, changes.back, changes.selfie].filter(Boolean).length
+    : 0;
+  const badge = (stage: KycStage) =>
+    !changes?.stages.has(stage)
+      ? undefined
+      : stage !== 'documents'
+        ? t('submit.resend.changed')
+        : changedPhotos > 1
+          ? t('submit.resend.newPhotos')
+          : t('submit.resend.newPhoto');
+  const subtitle = !resending
+    ? t('submit.subtitle')
+    : !changes?.summary
+      ? t('submit.resend.unchanged')
+      : t(`submit.resend.${changes.summary}` as const);
   const canSend =
     !receiverFetching &&
     dataReady &&
@@ -173,18 +199,37 @@ export default function KycReviewScreen() {
     .filter(Boolean)
     .join(' · ');
   const docType = isKycDocType(draft.docType) ? draft.docType : null;
+  // No reenvio, o aceite vale de novo a cada envio (43n e 43o).
+  const termsTitle = termsAccepted
+    ? t('submit.terms.acceptedTitle')
+    : resending
+      ? t('submit.resend.termsTitle')
+      : t('submit.terms.title');
+  const termsSubtitle = resending
+    ? t('submit.resend.termsSubtitle')
+    : termsAccepted
+      ? t('submit.terms.acceptedSubtitle')
+      : t('submit.terms.subtitle');
 
   return (
     <KycScreen
-      progress="review"
+      progress={
+        resending ? { label: t('submit.resend.progress'), fraction: RESEND_FRACTION } : 'review'
+      }
       onBack={() => {
         if (!sending) router.back();
       }}
-      title={t('submit.title')}
-      subtitle={t('submit.subtitle')}
+      title={resending ? t('submit.resend.title') : t('submit.title')}
+      subtitle={subtitle}
       footer={
         <Button3D
-          label={failure ? t('submit.retry') : t('submit.action')}
+          label={
+            failure
+              ? t('submit.retry')
+              : resending
+                ? t('submit.resend.action')
+                : t('submit.action')
+          }
           loading={sending}
           loadingLabel={t('submit.sending')}
           disabled={!canSend}
@@ -204,7 +249,7 @@ export default function KycReviewScreen() {
       ) : null}
 
       <ListCard style={styles.summary}>
-        <ReviewBlock stage="data" onEdit={edit} incomplete={!dataReady}>
+        <ReviewBlock stage="data" onEdit={edit} incomplete={!dataReady} badge={badge('data')}>
           <View style={styles.lines}>
             {name ? <Text style={styles.value}>{name}</Text> : null}
             {draft.taxId && draft.birthDate ? (
@@ -219,10 +264,19 @@ export default function KycReviewScreen() {
           </View>
         </ReviewBlock>
 
-        <ReviewBlock stage="documents" onEdit={edit} incomplete={!docsReady}>
+        <ReviewBlock
+          stage="documents"
+          onEdit={edit}
+          incomplete={!docsReady}
+          badge={badge('documents')}
+        >
           {docType ? (
             <View style={styles.documents}>
-              <DocumentSummary type={docType} />
+              <DocumentSummary
+                type={docType}
+                changed={changes ?? undefined}
+                highlight={accent.base}
+              />
               {docsReady ? (
                 <Text style={styles.line}>
                   {draft.docSource === 'pdf' && (docType === 'ID_CARD' || docType === 'DRIVERS')
@@ -235,12 +289,17 @@ export default function KycReviewScreen() {
         </ReviewBlock>
 
         {withProofs ? (
-          <ReviewBlock stage="proofs" onEdit={edit} incomplete={!proofsOk}>
+          <ReviewBlock
+            stage="proofs"
+            onEdit={edit}
+            incomplete={!proofsOk}
+            badge={badge('proofs')}
+          >
             {proofsOk ? <Text style={styles.value}>{t('submit.proofs')}</Text> : null}
           </ReviewBlock>
         ) : null}
 
-        <ReviewBlock stage="pix" onEdit={edit} incomplete={!pixReady}>
+        <ReviewBlock stage="pix" onEdit={edit} incomplete={!pixReady} badge={badge('pix')}>
           {!pixReady ? null : country === 'CO' ? (
             // "Bancolombia · Poupança · 4321" (42b).
             <Text style={styles.value}>
@@ -279,22 +338,16 @@ export default function KycReviewScreen() {
           pressed && styles.pressed,
         ]}
         accessibilityRole="button"
-        accessibilityLabel={
-          termsAccepted
-            ? `${t('submit.terms.acceptedTitle')}. ${t('submit.terms.acceptedSubtitle')}. ${t('submit.terms.view')}`
-            : `${t('submit.terms.title')}. ${t('submit.terms.subtitle')}. ${t('submit.terms.action')}`
-        }
+        accessibilityLabel={`${termsTitle}. ${termsSubtitle}. ${
+          termsAccepted ? t('submit.terms.view') : t('submit.terms.action')
+        }`}
       >
         <View style={[styles.mark, termsAccepted ? { backgroundColor: accent.base } : styles.markIdle]}>
           {termsAccepted ? <V2Icon name="check" size={14} color={V2Colors.onPrimary} /> : null}
         </View>
         <View style={styles.termsTexts}>
-          <Text style={styles.termsTitle}>
-            {termsAccepted ? t('submit.terms.acceptedTitle') : t('submit.terms.title')}
-          </Text>
-          <Text style={styles.termsSubtitle}>
-            {termsAccepted ? t('submit.terms.acceptedSubtitle') : t('submit.terms.subtitle')}
-          </Text>
+          <Text style={styles.termsTitle}>{termsTitle}</Text>
+          <Text style={styles.termsSubtitle}>{termsSubtitle}</Text>
         </View>
         <Text style={[styles.link, { color: accent.light }]}>
           {termsAccepted ? t('submit.terms.view') : t('submit.terms.action')}
@@ -304,16 +357,21 @@ export default function KycReviewScreen() {
   );
 }
 
-/** Bloco do resumo: o nome da etapa, o "Editar" e o que foi preenchido nela. */
+/**
+ * Bloco do resumo: o nome da etapa, o "Editar" e o que foi preenchido nela.
+ * No reenvio, o selo do que mudou ("Nova foto", 43n).
+ */
 function ReviewBlock({
   stage,
   onEdit,
   incomplete,
+  badge,
   children,
 }: {
   stage: KycStage;
   onEdit: (stage: KycStage) => void;
   incomplete: boolean;
+  badge?: string;
   children: ReactNode;
 }) {
   const { t } = useKycTranslation();
@@ -326,6 +384,11 @@ function ReviewBlock({
         <Text style={styles.blockTitle} accessibilityRole="header">
           {title}
         </Text>
+        {badge ? (
+          <View style={[styles.badge, { backgroundColor: accent.alpha(0.14) }]}>
+            <Text style={[styles.badgeText, { color: accent.light }]}>{badge}</Text>
+          </View>
+        ) : null}
         <Pressable
           onPress={() => onEdit(stage)}
           hitSlop={LINK_HIT_SLOP}
@@ -364,6 +427,16 @@ const styles = StyleSheet.create({
     fontFamily: V2Font.bold,
     fontSize: 13,
     color: V2Colors.textSecondary,
+  },
+  // Figma 43n: 11 bold, pílula com 3/8 de respiro.
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  badgeText: {
+    fontFamily: V2Font.bold,
+    fontSize: 11,
   },
   edit: {
     flexDirection: 'row',

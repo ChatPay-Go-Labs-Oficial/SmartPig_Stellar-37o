@@ -7,6 +7,7 @@ import { KycRadioList } from '@/components/kyc/KycRadioList';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { useHoldBack } from '@/hooks/use-kyc-flow';
+import { useFinishResendItem, useKycResend } from '@/lib/kyc/resend';
 import { ADDRESS_PROOF_TYPES, isAddressProofType, type AddressProofType } from '@/lib/kyc/proofs';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
@@ -27,29 +28,41 @@ export default function KycAddressProofScreen() {
   );
   const [sending, setSending] = useState(false);
   useHoldBack(sending);
+  // No reenvio do comprovante recusado, só segue com um arquivo novo, e vai
+  // para o próximo item.
+  const resend = useKycResend();
+  const finishResend = useFinishResendItem();
+  const [sentUrl] = useState(url);
+  // O arquivo recusado não aparece como anexado: o campo abre vazio.
+  const fresh = !!url && (!resend || url !== sentUrl);
 
   function choose(type: AddressProofType) {
     setSelected(type);
     // Já com arquivo, o tipo novo vale para ele: a pessoa corrigiu a escolha.
-    if (url) update({ addressProofType: type });
+    if (fresh) update({ addressProofType: type });
   }
 
   function next() {
-    if (!url || sending) return;
+    if (!fresh || sending) return;
     if (stored !== selected) update({ addressProofType: selected });
-    router.push('/kyc/funds');
+    if (resend) finishResend();
+    else router.push('/kyc/funds');
   }
 
   return (
     <KycScreen
-      progress={{ stage: 'proofs', step: 1 }}
+      progress={
+        resend
+          ? { label: t('resend.addressProof'), fraction: resend.fraction }
+          : { stage: 'proofs', step: 1 }
+      }
       onBack={() => {
         if (!sending) router.back();
       }}
       title={t('proofs.addressTitle')}
       subtitle={t('proofs.addressSubtitle')}
       footer={
-        <Button3D label={tc('actions.continue')} onPress={next} disabled={!url || sending} />
+        <Button3D label={tc('actions.continue')} onPress={next} disabled={!fresh || sending} />
       }
     >
       <KycRadioList
@@ -62,7 +75,7 @@ export default function KycAddressProofScreen() {
       />
       <KycFileField
         proof="address"
-        fileName={url ? fileName : ''}
+        fileName={fresh ? fileName : ''}
         onUploaded={(addressProofUrl, addressProofName) =>
           update({ addressProofUrl, addressProofName, addressProofType: selected })
         }

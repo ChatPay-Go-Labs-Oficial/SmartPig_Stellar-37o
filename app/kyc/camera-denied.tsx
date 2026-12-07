@@ -12,6 +12,7 @@ import { useKycPdfPicker } from '@/hooks/use-kyc-pdf';
 import { hasDigitalPdf, isKycDocType, isKycPhotoSide, type KycPhotoSide } from '@/lib/kyc/documents';
 import { holdKycFile } from '@/lib/kyc/files';
 import { beginNativePicker, endNativePicker } from '@/lib/security/native-picker-guard';
+import { useKycResend } from '@/lib/kyc/resend';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /**
@@ -36,6 +37,10 @@ export default function KycCameraDeniedScreen() {
   const offersPdf = side !== 'selfie' && hasDigitalPdf(docType, country);
   const pdf = useKycPdfPicker();
   const inSettings = useRef(false);
+  // No reenvio, a câmera e o PDF seguem nele.
+  const resend = useKycResend();
+  const resending = resend !== null;
+  const doc = t('status.docOf', { context: docType });
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -47,7 +52,10 @@ export default function KycCameraDeniedScreen() {
       void Camera.getCameraPermissionsAsync()
         .then((permission) => {
           if (permission.granted) {
-            router.replace({ pathname: '/kyc/camera', params: { side } });
+            router.replace({
+              pathname: '/kyc/camera',
+              params: resending ? { side, resend: '1' } : { side },
+            });
           }
         })
         .catch(() => {});
@@ -59,7 +67,7 @@ export default function KycCameraDeniedScreen() {
         endNativePicker();
       }
     };
-  }, [side]);
+  }, [side, resending]);
 
   const openSettings = () => {
     if (inSettings.current) return;
@@ -74,13 +82,30 @@ export default function KycCameraDeniedScreen() {
 
   const choosePdf = () => {
     void pdf.choose((file) =>
-      router.push({ pathname: '/kyc/pdf-review', params: { file: holdKycFile(file) } }),
+      router.push({
+        pathname: '/kyc/pdf-review',
+        params: resending ? { file: holdKycFile(file), resend: '1' } : { file: holdKycFile(file) },
+      }),
     );
   };
 
   return (
     <KycScreen
-      progress={{ stage: 'documents', step: STEP[side] }}
+      progress={
+        resend
+          ? {
+              label:
+                side === 'selfie'
+                  ? t('resend.selfie')
+                  : docType === 'PASSPORT'
+                    ? t('resend.passport')
+                    : side === 'back'
+                      ? t('resend.back', { doc })
+                      : t('resend.front', { doc }),
+              fraction: resend.fraction,
+            }
+          : { stage: 'documents', step: STEP[side] }
+      }
       onBack={() => router.back()}
       badge={
         <View

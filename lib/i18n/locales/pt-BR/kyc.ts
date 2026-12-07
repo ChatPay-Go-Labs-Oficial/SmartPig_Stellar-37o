@@ -217,6 +217,22 @@ export const kyc = {
     sending: 'Enviando a foto',
   },
 
+  // O reenvio de um item recusado (43q e 43r): o cabeçalho, a câmera e a
+  // conferência. O Figma desenha a frente; os outros, fora do Figma.
+  resend: {
+    front: 'Reenvio · frente {{doc}}',
+    back: 'Reenvio · verso {{doc}}',
+    passport: 'Reenvio · passaporte',
+    selfie: 'Reenvio · selfie',
+    taxId: 'Reenvio · CPF',
+    addressProof: 'Reenvio · comprovante de endereço',
+    cameraFront: 'Nova foto da frente {{doc}}',
+    cameraBack: 'Nova foto do verso {{doc}}',
+    cameraPassport: 'Nova foto do passaporte',
+    reviewTitle: 'Confira a nova foto',
+    reviewSelfie: 'Confira a nova selfie',
+  },
+
   // 41j.
   switchDocument: {
     title: 'Qual documento você fotografou?',
@@ -420,6 +436,28 @@ export const kyc = {
       view: 'Ver',
     },
     action: 'Enviar cadastro',
+    // O reenvio depois da recusa (43n e 43o). O Figma desenha a foto da
+    // frente; o que mudou nos outros casos e o selo "Alterado", fora do Figma.
+    resend: {
+      progress: 'Reenviar cadastro',
+      title: 'Revise e reenvie',
+      front: 'Apenas a foto da frente foi alterada. As demais informações foram mantidas.',
+      back: 'Apenas a foto do verso foi alterada. As demais informações foram mantidas.',
+      document:
+        'Apenas as fotos do documento foram alteradas. As demais informações foram mantidas.',
+      selfie: 'Apenas a selfie foi alterada. As demais informações foram mantidas.',
+      taxId: 'Apenas o CPF foi alterado. As demais informações foram mantidas.',
+      addressProof:
+        'Apenas o comprovante de endereço foi alterado. As demais informações foram mantidas.',
+      many: 'Os itens marcados foram alterados. As demais informações foram mantidas.',
+      unchanged: 'Confira os dados e reenvie o cadastro.',
+      newPhoto: 'Nova foto',
+      newPhotos: 'Novas fotos',
+      changed: 'Alterado',
+      termsTitle: 'Aceite os termos novamente',
+      termsSubtitle: 'O parceiro de pagamentos exige o aceite a cada envio',
+      action: 'Reenviar cadastro',
+    },
     // Depois de um erro no envio (42g).
     retry: 'Tentar novamente',
     sending: 'Enviando cadastro',
@@ -463,5 +501,399 @@ export const kyc = {
     enableNotifications: 'Ativar notificações',
     notNow: 'Agora não',
     done: 'Voltar ao app',
+  },
+
+  // Pedido de informação (43h): a resposta, com os campos que a BlindPay
+  // pedir. O comprovante de endereço e a profissão com texto próprio; os
+  // outros itens, como a BlindPay os escreve.
+  rfi: {
+    header: 'Pedido de informação · até {{date}}',
+    // Fora do Figma: pedido sem prazo.
+    headerNoDate: 'Pedido de informação',
+    title: 'Informações solicitadas',
+    subtitle: 'Todas as informações devem ser enviadas de uma só vez.',
+    // Fora do Figma (texto do botão fora das variáveis).
+    submit: 'Enviar respostas',
+    // Fora do Figma.
+    sending: 'Enviando respostas',
+    sections: {
+      addressProof: {
+        title: 'Comprovante de endereço',
+        summary: 'Emitido nos últimos 90 dias, em seu nome',
+        description:
+          'O comprovante precisa ser dos últimos 90 dias, estar no seu nome e mostrar a data de emissão.',
+      },
+      occupation: {
+        title: 'Sua profissão',
+        summary: 'Ocupação ou fonte de renda',
+        description: 'Informe sua ocupação ou fonte de renda.',
+      },
+    },
+    fields: {
+      addressProofType: 'Tipo de comprovante',
+      addressProofFile: 'Arquivo',
+      occupation: 'Profissão',
+      occupationPlaceholder: 'Ex.: professora',
+    },
+    // A conta de luz no texto do 43h; os outros tipos, os da Colômbia (42m).
+    addressTypes: {
+      UTILITY_BILL: 'Conta de luz, água ou internet',
+    },
+    // Fora do Figma: a lista sem escolha, outro arquivo num campo de vários,
+    // a resposta fora do formato e os avisos do envio.
+    choose: 'Escolher',
+    addFile: 'Enviar outro arquivo',
+    format: 'Confira o formato desta resposta.',
+    invalid: 'Revise esta resposta.',
+    errorTitle: 'Não foi possível enviar as respostas',
+    errorMessage: 'Verifique sua conexão e tente novamente.',
+    retry: 'Tentar novamente',
+    closedTitle: 'Pedido encerrado',
+    closedMessage:
+      'Este pedido de informação não está mais aberto. Confira a situação do seu cadastro.',
+    closedAction: 'Ver situação',
+  },
+
+  // Sua verificação (Figma 43 a 47): a tela, o cartão da Carteira, a linha da
+  // Home e do Perfil e o Depositar e Sacar antes do cadastro aprovado. Os
+  // marcados "Fora do Figma" não estão desenhados. Os botões do Figma ficaram
+  // fora das variáveis: o texto em português do Brasil é o do Figma; o em
+  // espanhol e o dos outros países são Fora do Figma.
+  status: {
+    header: 'Sua verificação',
+    review: {
+      title: 'Cadastro em análise',
+      subtitle:
+        'A análise costuma levar alguns minutos. Você será notificado quando for concluída.',
+    },
+    approved: {
+      title: 'Cadastro aprovado',
+      subtitle: 'Depósitos e saques via Pix estão liberados.',
+      deposit: 'Depositar agora',
+      withdraw: 'Sacar agora',
+    },
+    // O documento com o artigo, para "a frente do RG" (43c, 43r e 43t).
+    docOf: 'do RG',
+    docOf_DRIVERS: 'da CNH',
+    docOf_PASSPORT: 'do passaporte',
+    docOf_FOREIGN_ID: 'da cédula de estrangeiro',
+    rejected: {
+      // Sem motivo, ou com um motivo fora da lista (43f): o cadastro inteiro.
+      title: 'Cadastro não aprovado',
+      subtitle: 'Revise seus dados e fotos e envie novamente.',
+      tipsTitle: 'Antes de reenviar, verifique',
+      tipName: 'Nome e CPF iguais aos do documento',
+      tipPhotos: 'Fotos com o documento inteiro, sem reflexo',
+      tipDocument: 'Documento original, dentro da validade',
+      action: 'Revisar e reenviar',
+      // Só alguns itens (43c, 43s e 43t). O Figma desenha a frente do
+      // documento, o número fiscal e dois itens; os outros, fora do Figma.
+      kept: 'As demais informações do cadastro foram mantidas.',
+      reasonTitle: 'Motivo da recusa',
+      titleFront: 'Envie uma nova foto da frente {{doc}}',
+      titleBack: 'Envie uma nova foto do verso {{doc}}',
+      titleBoth: 'Envie novas fotos {{doc}}',
+      titlePassport: 'Envie uma nova foto do passaporte',
+      titleSelfie: 'Envie uma nova selfie',
+      titleTaxId: 'Verifique seu CPF',
+      titleAddressProof: 'Envie um novo comprovante de endereço',
+      titleMany_one: '{{count}} item precisa ser reenviado',
+      titleMany_other: '{{count}} itens precisam ser reenviados',
+      taxIdSent: 'CPF enviado',
+      resend: 'Reenviar',
+      // Botões: "Enviar nova foto" (43c), "Corrigir o CPF" (43s) e "Reenviar
+      // itens" (43t) são do Figma, fora das variáveis; os outros, Fora do
+      // Figma. Em espanhol e nos outros países, todos Fora do Figma.
+      actionPhoto: 'Enviar nova foto',
+      actionPhotos: 'Enviar novas fotos',
+      actionSelfie: 'Enviar nova selfie',
+      actionTaxId: 'Corrigir o CPF',
+      actionAddressProof: 'Enviar novo comprovante',
+      actionMany: 'Reenviar itens',
+      // O nome de cada item na lista (43t) e no Depositar e Sacar (44b).
+      itemFront: 'Frente {{doc}}',
+      itemBack: 'Verso {{doc}}',
+      itemBoth: 'Frente e verso {{doc}}',
+      itemPassport: 'Passaporte',
+      itemSelfie: 'Selfie',
+      itemTaxId: 'CPF',
+      itemAddressProof: 'Comprovante de endereço',
+    },
+    // Sem reenvio (43e): cadastro duplicado, fraude ou sanções. O Figma
+    // desenha o duplicado; o texto dos outros, fora do Figma.
+    final: {
+      title: 'Cadastro não aprovado',
+      duplicate: 'Já existe um cadastro com este CPF.',
+      blocked: 'O parceiro de pagamentos não aprovou este cadastro.',
+      nextTitle: 'Próximos passos',
+      next: 'Este cadastro não pode ser reenviado. Saldo, porquinhos e transferências entre usuários seguem disponíveis.',
+      action: 'Entendi',
+    },
+    // O motivo de cada item: curto na lista (43t, 44b), o título e a dica no
+    // cartão (43c, 43s). O Figma desenha os cantos, a selfie escura e o número
+    // fiscal; os outros, fora do Figma.
+    reasons: {
+      corners: {
+        short: 'Cantos do documento não visíveis',
+        title: 'Os cantos do documento não estavam visíveis na foto.',
+        tip: 'Na nova foto, mantenha o documento inteiro dentro da moldura, com margem ao redor.',
+      },
+      legibility: {
+        short: 'Informações ilegíveis',
+        title: 'As informações do documento não estavam legíveis na foto.',
+        tip: 'Fotografe em um lugar iluminado, com o documento parado e em foco.',
+      },
+      glare: {
+        short: 'Reflexo de luz no documento',
+        title: 'Havia reflexo de luz sobre o documento.',
+        tip: 'Na nova foto, evite luz direta sobre o documento.',
+      },
+      expired: {
+        short: 'Documento vencido',
+        title: 'O documento enviado está vencido.',
+        tip: 'Fotografe um documento dentro da validade.',
+      },
+      sides: {
+        short: 'Frente ou verso ausente',
+        title: 'Faltou a foto de um dos lados do documento.',
+        tip: 'Fotografe a frente e o verso do mesmo documento.',
+      },
+      order: {
+        short: 'Frente e verso não conferem',
+        title: 'A frente e o verso não eram do mesmo documento.',
+        tip: 'Fotografe primeiro a frente e depois o verso do mesmo documento.',
+      },
+      original: {
+        short: 'Foto de cópia ou de tela',
+        title: 'A foto era de uma cópia, impressão ou tela.',
+        tip: 'Fotografe o documento original, em mãos.',
+      },
+      wrongType: {
+        short: 'Documento diferente do escolhido',
+        title: 'O documento fotografado não era o escolhido no cadastro.',
+        tip: 'Fotografe o documento escolhido. Para usar outro, troque o documento ao conferir a foto.',
+      },
+      otherDocument: {
+        short: 'Documento não aceito',
+        title: 'Este documento não pôde ser aceito.',
+        tip: 'Use outro documento entre as opções do cadastro. A troca fica na conferência da nova foto.',
+      },
+      selfieQuality: {
+        short: 'Foto com pouca iluminação',
+        title: 'A selfie estava escura ou fora de foco.',
+        tip: 'Faça a nova selfie em um lugar iluminado, com o rosto de frente para a câmera.',
+      },
+      selfieFraming: {
+        short: 'Rosto fora da moldura',
+        title: 'O rosto não estava inteiro dentro da moldura.',
+        tip: 'Segure o celular na altura dos olhos, com o rosto inteiro na moldura.',
+      },
+      selfieCovered: {
+        short: 'Rosto coberto',
+        title: 'Parte do rosto estava coberta.',
+        tip: 'Tire boné, chapéu, óculos escuros ou máscara antes da nova selfie.',
+      },
+      selfieFace: {
+        short: 'Rosto não encontrado',
+        title: 'Não foi possível encontrar um único rosto na selfie.',
+        tip: 'Na nova selfie, apenas você aparece, de frente para a câmera.',
+      },
+      selfieMatch: {
+        short: 'Rosto diferente do documento',
+        title: 'O rosto da selfie não correspondeu à foto do documento.',
+        tip: 'A selfie precisa ser do titular do documento, sem filtros.',
+      },
+      selfieLive: {
+        short: 'Selfie não feita na hora',
+        title: 'A selfie não foi reconhecida como feita na hora.',
+        tip: 'Faça a nova selfie pela câmera, sem fotografar outra foto ou uma tela.',
+      },
+      taxId: {
+        short: 'CPF não validado',
+        title: 'Não conseguimos validar o CPF informado.',
+        tip: 'Verifique se o número está correto. Se estiver, entre em contato com o atendimento.',
+      },
+      addressProof: {
+        short: 'Comprovante não aceito',
+        title: 'O comprovante de endereço não pôde ser aceito.',
+        tip: 'Envie um comprovante em seu nome, dos últimos 90 dias e com o endereço completo.',
+      },
+    },
+    // Linha de ajuda no fim da Sua verificação e do Depositar e Sacar (43c,
+    // 43e, 43f, 43s, 43t, 44d). Aparece quando o número do atendimento existe
+    // (lib/support).
+    support: {
+      question: 'Precisa de ajuda?',
+      action: 'Fale com o atendimento',
+    },
+    info: {
+      titlePaused: 'Informações adicionais necessárias',
+      titleActive: 'Informações adicionais solicitadas',
+      deadlinePaused:
+        'Prazo para resposta: {{date}}. Até o envio, depósitos e saques via Pix ficam suspensos.',
+      deadlineActive:
+        'Prazo para resposta: {{date}}. Depósitos e saques seguem disponíveis até lá.',
+      // O singular é a forma do plural do Figma ("27 dias restantes").
+      days_one: '{{count}} dia restante',
+      days_other: '{{count}} dias restantes',
+      businessDays_one: '{{count}} dia útil restante',
+      businessDays_other: '{{count}} dias úteis restantes',
+      requested: 'Informações solicitadas',
+      // Fora do Figma (textos dos botões fora das variáveis).
+      answer: 'Responder',
+      deposit: 'Depositar',
+    },
+    // O pedido respondido, em análise de novo (43u).
+    answered: {
+      title: 'Respostas enviadas',
+      subtitle:
+        'As informações estão em análise. Você será notificado quando a análise for concluída.',
+    },
+    error: {
+      title: 'Não foi possível carregar',
+      subtitle: 'Verifique sua conexão e tente novamente.',
+      retry: 'Tentar novamente',
+    },
+    timeline: {
+      sent: 'Enviado',
+      review: 'Em análise',
+      inProgress: 'Em andamento',
+      done: 'Concluída',
+      result: 'Resultado',
+      notified: 'Você será notificado',
+      approved: 'Aprovado',
+      rejected: 'Não aprovado',
+      answered: 'Respostas enviadas',
+    },
+    parts: {
+      data: 'Seus dados',
+      document: 'Documento',
+      selfie: 'Selfie',
+      proofs: 'Comprovantes',
+      payout: 'Chave Pix',
+      sent: 'Enviado',
+      approved: 'Aprovado',
+    },
+    // Cartão no topo da Carteira (43k, 43l, 45a a 45e, 47c).
+    card: {
+      review: {
+        title: 'Seu cadastro Pix está em análise',
+        subtitle: 'A análise costuma levar alguns minutos.',
+      },
+      approved: {
+        title: 'Cadastro Pix aprovado',
+        subtitle: 'Você já pode depositar e sacar.',
+      },
+      incomplete: {
+        title: 'Conclua seu cadastro Pix',
+        subtitle_one: 'Falta {{count}} etapa. Seu progresso está salvo.',
+        subtitle_other: 'Faltam {{count}} etapas. Seu progresso está salvo.',
+      },
+      // O subtítulo da recusa com itens é o título do item, com ponto (45a).
+      rejected: {
+        title: 'Ação necessária no cadastro Pix',
+        subtitle: 'Revise e reenvie o cadastro.',
+      },
+      // Sem reenvio (45d).
+      final: {
+        title: 'Pix indisponível',
+        subtitle: 'O cadastro não foi aprovado.',
+      },
+      info: {
+        title: 'Informações adicionais solicitadas',
+        subtitlePaused: 'Prazo para resposta: {{date}}.',
+        subtitleActive: 'Prazo: {{date}}. O Pix segue disponível.',
+      },
+    },
+    // Linha no card da carteira da Home (43m, 45f a 45k, 47d).
+    home: {
+      review: { title: 'Cadastro Pix em análise', status: 'Em andamento' },
+      approved: { title: 'Cadastro Pix aprovado', status: 'Você já pode depositar' },
+      incomplete: { title: 'Cadastro Pix incompleto', status: 'Continuar' },
+      rejected: { title: 'Ação necessária no cadastro Pix', status: 'Ver detalhes' },
+      // Sem reenvio (45j).
+      final: { title: 'Pix indisponível', status: 'Ver detalhes' },
+      info: { title: 'Informações solicitadas', status: 'Prazo: {{date}}' },
+    },
+    // Linha do Perfil (26d e 46a a 46f).
+    profile: {
+      title: 'Verificação de identidade',
+      none: 'Não iniciada',
+      incomplete: 'Incompleta',
+      review: 'Em análise',
+      approved: 'Aprovada',
+      rejected: 'Ação necessária',
+      // Sem reenvio (46f).
+      final: 'Não aprovada',
+      info: 'Informações solicitadas',
+    },
+    // Depositar e Sacar (44a a 44f, 45m a 45w).
+    ramp: {
+      depositTitle: 'Depositar fundos',
+      withdrawTitle: 'Sacar',
+      depositMethod: 'Pix',
+      withdrawMethod: 'Pix',
+      depositDescription: 'Depósito em reais pelo Pix',
+      withdrawDescription: 'Saque em reais pelo Pix',
+      lockedReview: 'Disponível após a aprovação do cadastro',
+      lockedIncomplete: 'Disponível após a conclusão do cadastro',
+      lockedPaused: 'Suspenso até o envio das informações',
+      reviewTitle: 'Cadastro em análise',
+      depositReview:
+        'O depósito via Pix fica disponível após a aprovação. A análise costuma levar alguns minutos.',
+      withdrawReview:
+        'O saque via Pix fica disponível após a aprovação. A análise costuma levar alguns minutos.',
+      stepSent: 'Enviado',
+      stepReview: 'Em análise',
+      stepApproval: 'Aprovação',
+      noneTitle: 'Cadastro necessário',
+      depositNone:
+        'Para usar o Pix, é necessário um cadastro com documento e selfie. Leva cerca de 5 minutos.',
+      withdrawNone:
+        'Para sacar pelo Pix, é necessário um cadastro com documento e selfie. Leva cerca de 5 minutos.',
+      incompleteTitle: 'Cadastro incompleto',
+      incomplete_one: 'Falta {{count}} etapa para usar o Pix. Seu progresso está salvo.',
+      incomplete_other: 'Faltam {{count}} etapas para usar o Pix. Seu progresso está salvo.',
+      rejectedTitle: 'Ação necessária no cadastro',
+      rejected: 'O cadastro não foi aprovado. Revise seus dados e fotos e envie novamente.',
+      // Recusa com itens (44b, 45p, 45v). O Figma desenha a foto; os outros,
+      // fora do Figma.
+      fixPhoto:
+        'Envie uma nova foto para concluir a análise. As demais informações foram mantidas.',
+      fixPhotos:
+        'Envie novas fotos para concluir a análise. As demais informações foram mantidas.',
+      fixSelfie:
+        'Envie uma nova selfie para concluir a análise. As demais informações foram mantidas.',
+      fixTaxId: 'Verifique o CPF para concluir a análise. As demais informações foram mantidas.',
+      fixAddressProof:
+        'Envie um novo comprovante para concluir a análise. As demais informações foram mantidas.',
+      fixMany:
+        'Reenvie os itens abaixo para concluir a análise. As demais informações foram mantidas.',
+      // Sem reenvio (44d, 45r, 45w).
+      lockedFinal: 'Indisponível para esta conta',
+      finalTitle: 'Pix indisponível',
+      final:
+        'O cadastro não foi aprovado pelo parceiro de pagamentos. Saldo, porquinhos e transferências seguem disponíveis.',
+      infoTitle: 'Informações adicionais solicitadas',
+      infoPaused:
+        'O parceiro de pagamentos solicitou informações para concluir o cadastro. O Pix volta a funcionar após a análise.',
+      infoActive: 'Envie as informações até {{date}} para manter o Pix disponível.',
+      deadlineDays_one: 'Prazo: {{date}} · {{count}} dia restante',
+      deadlineDays_other: 'Prazo: {{date}} · {{count}} dias restantes',
+      deadlineBusinessDays_one: 'Prazo: {{date}} · {{count}} dia útil restante',
+      deadlineBusinessDays_other: 'Prazo: {{date}} · {{count}} dias úteis restantes',
+      viewProgress: 'Ver andamento',
+      start: 'Fazer cadastro',
+      resume: 'Continuar cadastro',
+      details: 'Ver detalhes',
+      // 44c (botão) e 45n (link): do Figma, fora das variáveis; em espanhol e
+      // nos outros países, Fora do Figma.
+      answer: 'Enviar informações',
+      // Fora do Figma: conta aprovada fora do Brasil, até o depósito e o saque
+      // do país chegarem (Etapas 2 e 3 da Tranche 2).
+      soon: 'Em breve',
+      soonMessage: 'Seu cadastro está aprovado. O depósito e o saque no seu país chegam em breve.',
+      understood: 'Entendi',
+    },
   },
 } as const;

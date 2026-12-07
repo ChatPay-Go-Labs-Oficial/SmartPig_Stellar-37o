@@ -5,14 +5,14 @@ import { deleteLocalFile, KYC_MAX_UPLOAD_BYTES, localFileSize, pickedFileSize } 
 import { prepareImageFile } from './photo';
 
 /**
- * Arquivos dos comprovantes da Colômbia (Figma 42m, 42o e 42r): foto ou PDF
- * escolhido no aparelho. A imagem é regravada em JPEG, como a foto do
- * documento; o PDF vai como está. Acima do limite do servidor (3 MB), o
- * arquivo sai do aparelho na hora e a pessoa recebe o aviso. Depois do envio,
- * a tela o apaga (lib/kyc/files).
+ * Arquivos dos comprovantes da Colômbia (Figma 42m, 42o e 42r) e do pedido de
+ * informação (43h): foto ou PDF escolhido no aparelho. A imagem é regravada
+ * em JPEG, como a foto do documento; o PDF vai como está. Acima do limite do
+ * servidor (3 MB), o arquivo sai do aparelho na hora e a pessoa recebe o
+ * aviso. Depois do envio, a tela o apaga (lib/kyc/files).
  */
 
-export type KycProof = 'address' | 'funds';
+export type KycProof = 'address' | 'funds' | 'info';
 export type KycProofFormat = 'pdf' | 'jpg';
 
 export interface KycProofFile {
@@ -32,6 +32,7 @@ export type KycProofPick =
 const UPLOAD_NAMES: Record<KycProof, string> = {
   address: 'comprovante-endereco',
   funds: 'comprovante-origem',
+  info: 'informacao',
 };
 
 const IMAGE_NAME = /\.(jpe?g|png|heic|heif|webp)$/i;

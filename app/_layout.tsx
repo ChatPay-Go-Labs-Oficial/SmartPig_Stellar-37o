@@ -55,6 +55,7 @@ import { V2Colors } from "@/constants/theme-v2";
 import { NotificationsGate } from "@/components/notifications/NotificationsGate";
 import { CountryGate } from "@/components/country/CountryGate";
 import { configureNotifications } from "@/lib/notifications/setup";
+import { dropLegacyStorage } from "@/lib/security/wipe-local-state";
 import Animated, {
   runOnJS,
   useAnimatedStyle,
@@ -168,6 +169,10 @@ const queryClient = new QueryClient({
 // No módulo, não num efeito: o handler do push com o app aberto e os canais
 // do Android precisam existir antes da primeira tela (e do primeiro push).
 configureNotifications(queryClient);
+
+// Rascunho do cadastro antigo (nome, CPF e endereço no AsyncStorage): sai do
+// aparelho de quem atualizou o app. Sem esperar: nada depende dele.
+dropLegacyStorage();
 
 // Sem tema, o React Navigation usa o claro padrão: o fundo quase branco dele
 // aparece por um instante nas transições (ex.: voltar do Histórico). O app é
@@ -306,11 +311,30 @@ export default function RootLayout() {
                   }}
                 />
                 <Stack.Screen name="(etherfuse-onboarding)" />
-                <Stack.Screen name="(blindpay-onboarding)" />
                 {/* Cadastro Pix novo: por cima das abas, com a apresentação
                     de Detalhes do porquinho (mesmo motivo no Android). */}
                 <Stack.Screen
                   name="kyc"
+                  options={{
+                    presentation: Platform.OS === "android" ? "transparentModal" : "card",
+                    animation: "slide_from_right",
+                  }}
+                />
+                {/* Sua verificação (43a): a situação do cadastro, com a
+                    mesma apresentação dele. Uma cópia só na pilha. */}
+                <Stack.Screen
+                  name="verification"
+                  dangerouslySingular
+                  options={{
+                    presentation: Platform.OS === "android" ? "transparentModal" : "card",
+                    animation: "slide_from_right",
+                  }}
+                />
+                {/* Resposta ao pedido de informação (43h), por cima da Sua
+                    verificação ou da Carteira. Uma cópia só na pilha. */}
+                <Stack.Screen
+                  name="info-request"
+                  dangerouslySingular
                   options={{
                     presentation: Platform.OS === "android" ? "transparentModal" : "card",
                     animation: "slide_from_right",

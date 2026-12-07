@@ -17,9 +17,13 @@ const STEPS_PER_STAGE = 3;
 
 /**
  * Etapa e passo do indicador, ou "review": a revisão e os termos, com o
- * indicador quase cheio (42b: 235 de 249).
+ * indicador quase cheio (42b: 235 de 249). No reenvio de um item recusado
+ * (43n, 43r), o rótulo e o andamento dele.
  */
-export type KycProgress = { stage: KycStage; /** Passo dentro da etapa, de 1 a 3. */ step: number } | 'review';
+export type KycProgress =
+  | { stage: KycStage; /** Passo dentro da etapa, de 1 a 3. */ step: number }
+  | 'review'
+  | { label: string; /** De 0 a 1. */ fraction: number };
 
 interface KycHeaderProps {
   /** Sem ele o cabeçalho mostra só o X (aberturas 40a e 40f). */
@@ -56,6 +60,9 @@ export function KycHeader({ progress, onBack, confirmClose = true, hidden }: Kyc
   if (progress === 'review') {
     label = t('submit.progress');
     fraction = (totalSteps - 0.5) / totalSteps;
+  } else if (progress && 'label' in progress) {
+    label = progress.label;
+    fraction = progress.fraction;
   } else if (progress) {
     const stageIndex = stages.indexOf(progress.stage);
     label = t('progress', {

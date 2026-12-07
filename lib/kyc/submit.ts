@@ -31,6 +31,8 @@ import {
 } from '@/lib/kyc/validation';
 import { signBlindPayXdr } from '@/lib/queries/blindpay-ramp.queries';
 import { draftCountry, useKycDraftStore, type KycDraft } from '@/lib/stores/kyc-draft.store';
+import { useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
+import { sentKycSnapshot } from '@/lib/kyc/sent';
 
 /**
  * Envio do cadastro (42b → 42d): o que o cadastro antigo fazia em três telas,
@@ -248,7 +250,13 @@ export async function submitKycDraft({
       if (receiver) await resubmitReceiver(request);
       else await createReceiver(request);
       ensureOwner();
-      store().update({ submittedTosId: draft.tosId });
+      store().update({
+        submittedTosId: draft.tosId,
+        // O que foi neste envio: o reenvio depois de uma recusa (43n) marca o que mudou.
+        sentDraft: sentKycSnapshot(draft),
+      });
+      // O servidor mantém a data do primeiro envio: a do reenvio fica no aparelho.
+      useKycNoticeStore.getState().markSent(userId, new Date().toISOString());
       // Com as contas e as carteiras de agora (o resubmit recria as de antes).
       receiver = await findReceiver(userId);
       ensureOwner();

@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { V2Colors, V2Font, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
@@ -12,6 +12,11 @@ interface WalletSummaryCardProps {
   /** Há moeda além do dólar no saldo: mostra com "≈", como a Carteira. */
   estimated: boolean;
   onPress: () => void;
+  /**
+   * Linha da situação do cadastro, embaixo de um divisor (Figma 43m). Com ela,
+   * o toque da carteira fica na parte de cima e a linha tem o toque dela.
+   */
+  status?: ReactNode;
 }
 
 /**
@@ -19,20 +24,14 @@ interface WalletSummaryCardProps {
  * caminho para a aba Carteira, onde ficam Depositar, Sacar e Presentear.
  * O cartão inteiro é o toque; a pílula é só a indicação.
  */
-function WalletSummaryCardView({ amountUsd, estimated, onPress }: WalletSummaryCardProps) {
+function WalletSummaryCardView({ amountUsd, estimated, onPress, status }: WalletSummaryCardProps) {
   const accent = useAccent();
   const { t } = useTerms();
   const value =
     amountUsd === null ? '—' : `${estimated ? '≈ ' : ''}${formatWalletUsd(amountUsd)}`;
 
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-      accessibilityRole="button"
-      accessibilityLabel={`${t('home.wallet.label')}: ${value}`}
-      accessibilityHint={t('home.wallet.go')}
-    >
+  const header = (
+    <>
       <View style={[styles.seal, { backgroundColor: accent.alpha(0.14) }]}>
         <V2Icon name="wallet" size={20} color={accent.base} />
       </View>
@@ -47,7 +46,38 @@ function WalletSummaryCardView({ amountUsd, estimated, onPress }: WalletSummaryC
       </View>
 
       <NavChip label={t('home.wallet.go')} chevron />
-    </Pressable>
+    </>
+  );
+  const a11y = {
+    accessibilityRole: 'button' as const,
+    accessibilityLabel: `${t('home.wallet.label')}: ${value}`,
+    accessibilityHint: t('home.wallet.go'),
+  };
+
+  if (!status) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.card, styles.row, pressed && styles.pressed]}
+        {...a11y}
+      >
+        {header}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={[styles.card, styles.withStatus]}>
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.row, pressed && styles.headerPressed]}
+        {...a11y}
+      >
+        {header}
+      </Pressable>
+      <View style={styles.divider} />
+      {status}
+    </View>
   );
 }
 
@@ -55,17 +85,30 @@ export const WalletSummaryCard = memo(WalletSummaryCardView);
 
 const styles = StyleSheet.create({
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
     padding: 14,
     borderRadius: V2Radius.list,
     borderWidth: 1,
     borderColor: V2Colors.surfaceBorderStrong,
     backgroundColor: V2Colors.surface,
   },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   pressed: {
     backgroundColor: 'rgba(255,255,255,0.07)',
+  },
+  // 43m: a linha da situação 12 abaixo do saldo, com o divisor no meio.
+  withStatus: {
+    gap: 12,
+  },
+  headerPressed: {
+    opacity: 0.8,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: V2Colors.divider,
   },
   seal: {
     width: 40,

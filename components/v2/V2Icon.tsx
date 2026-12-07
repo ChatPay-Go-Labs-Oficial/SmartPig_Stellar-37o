@@ -88,6 +88,10 @@ const COMMUNITY = {
   landmark: 'bank-outline',
   // Lucide "languages" (seletor de idioma, 48a e 49a); o Feather não tem.
   languages: 'translate',
+  // Lucide "id-card" e "scan-face" (Sua verificação, 43a a 47g): documento,
+  // cadastro por fazer e selfie. O Feather não tem.
+  'id-card': 'card-account-details-outline',
+  'scan-face': 'face-recognition',
 } as const;
 
 const MATERIAL = {

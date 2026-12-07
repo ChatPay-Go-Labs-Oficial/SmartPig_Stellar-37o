@@ -77,6 +77,9 @@ export const kycAR = {
     subtitle: 'Informe o CBU, CVU ou alias de uma conta em seu nome.',
   },
   submit: {
+    resend: {
+      taxId: 'Apenas o CUIL foi alterado. As demais informações foram mantidas.',
+    },
     identity: 'CUIL {{cpf}} · {{birthDate}}',
     documents_ID_CARD: 'DNI · frente, verso e selfie',
     // Fora do Figma.
@@ -85,6 +88,90 @@ export const kycAR = {
     biometric: {
       title: 'Confirme para liberar depósitos e saques',
       description: 'Autorize a ativação dos depósitos e saques na sua conta.',
+    },
+  },
+  // Sua verificação: o que muda no país (variáveis do Figma, modo do país).
+  // O reenvio do número fiscal (fora do Figma).
+  resend: {
+    taxId: 'Reenvio · CUIL',
+  },
+  status: {
+    docOf: 'do DNI',
+    docOf_DRIVERS: 'da carteira de motorista',
+    docOf_PASSPORT: 'do passaporte',
+    final: {
+      duplicate: 'Já existe um cadastro com este CUIL.',
+    },
+    reasons: {
+      taxId: {
+        short: 'CUIL não validado',
+        title: 'Não conseguimos validar o CUIL informado.',
+      },
+    },
+    approved: {
+      subtitle: 'Depósitos e saques estão liberados.',
+    },
+    rejected: {
+      // Fora do Figma: o título e o botão do número fiscal (43s).
+      titleTaxId: 'Verifique seu CUIL',
+      taxIdSent: 'CUIL enviado',
+      actionTaxId: 'Corrigir o CUIL',
+      itemTaxId: 'CUIL',
+      tipName: 'Nome e CUIL iguais aos do documento',
+    },
+    info: {
+      deadlinePaused:
+        'Prazo para resposta: {{date}}. Até o envio, depósitos e saques ficam suspensos.',
+    },
+    parts: {
+      payout: 'Conta para saques',
+    },
+    card: {
+      // Fora do Figma.
+      final: { title: 'Depósitos e saques indisponíveis' },
+      review: {
+        title: 'Seu cadastro está em análise',
+      },
+      approved: { title: 'Cadastro aprovado' },
+      incomplete: { title: 'Conclua seu cadastro' },
+      rejected: { title: 'Ação necessária no cadastro' },
+      info: {
+        subtitleActive: 'Prazo: {{date}}. Depósitos e saques seguem disponíveis.',
+      },
+    },
+    home: {
+      // Fora do Figma.
+      final: { title: 'Depósitos e saques indisponíveis' },
+      review: { title: 'Cadastro em análise' },
+      approved: { title: 'Cadastro aprovado' },
+      incomplete: { title: 'Cadastro incompleto' },
+      rejected: { title: 'Ação necessária no cadastro' },
+    },
+    ramp: {
+      // Fora do Figma.
+      finalTitle: 'Depósitos e saques indisponíveis',
+      fixTaxId:
+        'Verifique o CUIL para concluir a análise. As demais informações foram mantidas.',
+      depositMethod: 'Transferência',
+      withdrawMethod: 'Transferência',
+      depositDescription: 'Depósito em pesos argentinos por transferência',
+      withdrawDescription: 'Saque em pesos argentinos por transferência',
+      depositReview:
+        'O depósito por transferência fica disponível após a aprovação. A análise costuma levar alguns minutos.',
+      withdrawReview:
+        'O saque por transferência fica disponível após a aprovação. A análise costuma levar alguns minutos.',
+      depositNone:
+        'Para depositar, é necessário um cadastro com documento e selfie. Leva cerca de 5 minutos.',
+      withdrawNone:
+        'Para sacar, é necessário um cadastro com documento e selfie. Leva cerca de 5 minutos.',
+      incomplete_one:
+        'Falta {{count}} etapa para depositar e sacar. Seu progresso está salvo.',
+      incomplete_other:
+        'Faltam {{count}} etapas para depositar e sacar. Seu progresso está salvo.',
+      infoPaused:
+        'O parceiro de pagamentos solicitou informações para concluir o cadastro. Depósitos e saques voltam a funcionar após a análise.',
+      infoActive:
+        'Envie as informações até {{date}} para manter depósitos e saques disponíveis.',
     },
   },
 } satisfies Override<typeof kyc>;

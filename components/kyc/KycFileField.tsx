@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button3D, V2Dialog, V2Icon, V2Spinner } from '@/components/v2';
+import { Button3D, FitText, V2Dialog, V2Icon, V2Spinner } from '@/components/v2';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useKycTranslation } from '@/hooks/use-kyc-country';
@@ -22,15 +22,24 @@ interface KycFileFieldProps {
   onUploaded: (url: string, name: string) => void;
   /** Envio em andamento: a tela segura o voltar e o "Continuar". */
   onSendingChange?: (sending: boolean) => void;
+  /** Texto da caixa vazia; sem ele, "Enviar foto ou PDF". */
+  uploadLabel?: string;
 }
 
 /**
- * Arquivo de um comprovante da Colômbia: "Enviar foto ou PDF" (42m) e o
- * arquivo anexado com "Trocar arquivo" (42r, 42o). O arquivo vai para o
- * servidor assim que é escolhido e sai do aparelho depois do envio. Com erro
- * no envio, ele fica até a pessoa tentar de novo ou fechar o aviso.
+ * Arquivo de um comprovante da Colômbia ou do pedido de informação (43h):
+ * "Enviar foto ou PDF" (42m) e o arquivo anexado com "Trocar arquivo" (42r,
+ * 42o). O arquivo vai para o servidor assim que é escolhido e sai do aparelho
+ * depois do envio. Com erro no envio, ele fica até a pessoa tentar de novo ou
+ * fechar o aviso.
  */
-export function KycFileField({ proof, fileName, onUploaded, onSendingChange }: KycFileFieldProps) {
+export function KycFileField({
+  proof,
+  fileName,
+  onUploaded,
+  onSendingChange,
+  uploadLabel,
+}: KycFileFieldProps) {
   const { t } = useKycTranslation();
   const { t: tc } = useTranslation();
   const accent = useAccent();
@@ -134,9 +143,8 @@ export function KycFileField({ proof, fileName, onUploaded, onSendingChange }: K
       <View style={[styles.box, styles.attached]}>
         <V2Icon name="file-text" size={18} color={V2Colors.textSecondary} />
         <View style={styles.texts}>
-          <Text style={styles.name} numberOfLines={1} ellipsizeMode="middle">
-            {fileName}
-          </Text>
+          {/* O nome inteiro: diminui para caber e, se não der, quebra a linha. */}
+          <FitText style={styles.name}>{fileName}</FitText>
           <View style={styles.status}>
             <V2Icon name="check" size={14} color={V2Colors.success} />
             <Text style={styles.statusText}>{t('proofs.attached')}</Text>
@@ -165,7 +173,9 @@ export function KycFileField({ proof, fileName, onUploaded, onSendingChange }: K
         ]}
       >
         <V2Icon name="file-text" size={18} color={accent.light} />
-        <Text style={[styles.uploadText, { color: accent.light }]}>{t('proofs.upload')}</Text>
+        <Text style={[styles.uploadText, { color: accent.light }]}>
+          {uploadLabel ?? t('proofs.upload')}
+        </Text>
       </Pressable>
     );
   }
@@ -230,9 +240,6 @@ const styles = StyleSheet.create({
     fontFamily: V2Font.bold,
     fontSize: 14,
     color: V2Colors.text,
-    // No Android, o nome encurtado no meio perdia parte da última letra
-    // (o "f" de ".pdf"): a folga deixa a letra inteira.
-    paddingRight: 4,
   },
   status: {
     flexDirection: 'row',

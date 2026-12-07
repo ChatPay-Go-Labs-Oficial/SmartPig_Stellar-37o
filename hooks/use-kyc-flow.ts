@@ -127,11 +127,11 @@ export function useKeyboardOnArrival(focusesField: boolean) {
   }, [closeOnArrival]);
 }
 
-/** Grava a tela como ponto de retomada sempre que ela aparece. */
-export function useKycResumePoint(screen: KycDataScreen) {
+/** Grava a tela como ponto de retomada sempre que ela aparece (null: não grava, como no reenvio). */
+export function useKycResumePoint(screen: KycDataScreen | null) {
   useFocusEffect(
     useCallback(() => {
-      useKycDraftStore.getState().setResumeAt(screen);
+      if (screen) useKycDraftStore.getState().setResumeAt(screen);
     }, [screen]),
   );
 }

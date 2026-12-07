@@ -51,9 +51,12 @@ export default function KycLayout() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: V2Colors.background },
-          // Sem animação entre as telas, como no cadastro antigo: a de deslizar
-          // derruba o app no Android com o Fabric (ver o comentário em
-          // app/(blindpay-onboarding)/_layout.tsx, react-native-screens#3249).
+          // Sem animação entre as telas: a de deslizar dispara o
+          // startViewTransition nas views das telas, e com o Fabric o mount
+          // layer estoura com "addViewAt: cannot insert view [...] View
+          // already has a parent" ao reinserir a view
+          // (software-mansion/react-native-screens#3249; o fix #3250 no RNS
+          // não basta, o RN core pré-compilado ainda não trata isso).
           animation: 'none',
         }}
       />

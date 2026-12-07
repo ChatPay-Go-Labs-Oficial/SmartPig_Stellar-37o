@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
-import { V2Icon, type V2IconName } from '@/components/v2';
+import { FitText, V2Icon, type V2IconName } from '@/components/v2';
 
 /** Título de um grupo do Perfil (Figma "título do grupo": "Conta", "App"). */
 export function ProfileGroupTitle({ title }: { title: string }) {
@@ -40,13 +40,10 @@ function ProfileRowView({ icon, title, status, value, valueLeading, onPress }: P
         <V2Icon name={icon} size={19} color={V2Colors.text} />
       </View>
       <View style={styles.texts}>
-        <Text style={styles.title} numberOfLines={1}>
-          {title}
-        </Text>
+        {/* Diminui para caber e, se não der, quebra a linha: nunca cortado. */}
+        <FitText style={styles.title}>{title}</FitText>
         {status ? (
-          <Text style={[styles.status, { color: status.color }]} numberOfLines={1}>
-            {status.label}
-          </Text>
+          <FitText style={[styles.status, { color: status.color }]}>{status.label}</FitText>
         ) : null}
       </View>
       {valueLeading}

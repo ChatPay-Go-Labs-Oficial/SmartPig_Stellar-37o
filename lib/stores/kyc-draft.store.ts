@@ -13,9 +13,9 @@ import {
 } from '@/lib/kyc/proofs';
 
 /**
- * Rascunho do cadastro Pix novo. Separado do rascunho do fluxo antigo
- * (blindpay.store), que só é apagado (na aprovação e na saída da conta) até
- * sair com a entrada antiga, na 2ª PR.
+ * Rascunho do cadastro. O do fluxo antigo (blindpay.store) saiu com a entrada
+ * antiga, e o que sobrou dele no aparelho é apagado na abertura do app
+ * (dropLegacyStorage).
  *
  * - Só no SecureStore (Keychain/Keystore), nunca em log. No iPhone, com
  *   WHEN_UNLOCKED_THIS_DEVICE_ONLY: não vai para outro aparelho pelo backup.
@@ -137,6 +137,12 @@ export interface KycDraft {
   /** O `tosId` do último cadastro aceito pelo servidor: um recusado precisa de outro aceite. */
   submittedTosId: string;
   /**
+   * Os dados do último cadastro aceito pelo servidor (sentKycSnapshot), em
+   * JSON: a revisão do reenvio (43n e 43o) marca o que mudou desde então.
+   * Vazio em rascunho de antes desta versão.
+   */
+  sentDraft: string;
+  /**
    * Autorização para a carteira receber a moeda da BlindPay, ainda sem a
    * assinatura: guardada para o envio continuar dela se parar na biometria.
    */
@@ -179,6 +185,7 @@ export const EMPTY_KYC_DRAFT: KycDraft = {
   purposeNote: '',
   tosId: '',
   submittedTosId: '',
+  sentDraft: '',
   trustlineXdr: '',
 };
 
@@ -262,6 +269,7 @@ function parseStored(raw: string | null, owner: string): StoredDraft | null {
       'fundsProofUrl',
       'fundsProofName',
       'purposeNote',
+      'sentDraft',
     ] as const) {
       if (typeof draft[key] !== 'string') draft[key] = '';
     }
@@ -290,6 +298,9 @@ function parseStored(raw: string | null, owner: string): StoredDraft | null {
 
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 let hydrating: { owner: string; promise: Promise<void> } | null = null;
+// A remoção do rascunho no aparelho em andamento (clear): uma leitura pedida
+// logo depois espera por ela, para não trazer de volta o que está saindo.
+let clearing: Promise<void> | null = null;
 // Sobe a cada clear(): uma leitura que termina depois da saída da conta não
 // devolve o rascunho para a memória.
 let generation = 0;
@@ -350,7 +361,7 @@ export const useKycDraftStore = create<KycDraftState>()((set, get) => {
       const state = get();
       if (state.hydrated && state.owner === owner) return Promise.resolve();
       if (hydrating?.owner === owner) return hydrating.promise;
-      const previous = hydrating?.promise ?? Promise.resolve();
+      const previous = Promise.all([hydrating?.promise, clearing]).then(() => {});
       const promise = previous
         .then(() => load(owner))
         .finally(() => {
@@ -407,7 +418,10 @@ export const useKycDraftStore = create<KycDraftState>()((set, get) => {
         resumeAt: null,
         hydrated: false,
       });
-      await SecureStore.deleteItemAsync(STORAGE_KEY, SECURE_OPTIONS).catch(() => {});
+      const removal = SecureStore.deleteItemAsync(STORAGE_KEY, SECURE_OPTIONS).catch(() => {});
+      clearing = removal;
+      await removal;
+      if (clearing === removal) clearing = null;
     },
   };
 });

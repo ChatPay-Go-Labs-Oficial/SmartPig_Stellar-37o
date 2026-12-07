@@ -73,6 +73,9 @@ export const kycCO = {
     subtitle: 'Informe uma conta bancária em seu nome.',
   },
   submit: {
+    resend: {
+      taxId: 'Apenas o número da cédula foi alterado. As demais informações foram mantidas.',
+    },
     identity: 'Número da cédula {{cpf}} · {{birthDate}}',
     documents_ID_CARD: 'Cédula · frente, verso e selfie',
     documents_FOREIGN_ID: 'Cédula · frente, verso e selfie',
@@ -84,5 +87,93 @@ export const kycCO = {
   },
   sent: {
     subtitle: 'A análise pode levar até 1 dia útil. Você será notificado quando for concluída.',
+  },
+  // Sua verificação: o que muda no país (variáveis do Figma, modo do país).
+  // O reenvio do número fiscal (fora do Figma).
+  resend: {
+    taxId: 'Reenvio · número da cédula',
+  },
+  status: {
+    docOf: 'da cédula',
+    docOf_FOREIGN_ID: 'da cédula de estrangeiro',
+    docOf_PASSPORT: 'do passaporte',
+    final: {
+      duplicate: 'Já existe um cadastro com este número da cédula.',
+    },
+    reasons: {
+      taxId: {
+        short: 'Número da cédula não validado',
+        title: 'Não conseguimos validar o número da cédula informado.',
+      },
+    },
+    review: {
+      subtitle: 'A análise pode levar até 1 dia útil. Você será notificado quando for concluída.',
+    },
+    approved: {
+      subtitle: 'Depósitos e saques estão liberados.',
+    },
+    rejected: {
+      // Fora do Figma: o título e o botão do número fiscal (43s).
+      titleTaxId: 'Verifique seu número da cédula',
+      taxIdSent: 'Número da cédula enviado',
+      actionTaxId: 'Corrigir o número da cédula',
+      itemTaxId: 'Número da cédula',
+      tipName: 'Nome e número da cédula iguais aos do documento',
+    },
+    info: {
+      deadlinePaused:
+        'Prazo para resposta: {{date}}. Até o envio, depósitos e saques ficam suspensos.',
+    },
+    parts: {
+      payout: 'Conta para saques',
+    },
+    card: {
+      // Fora do Figma.
+      final: { title: 'Depósitos e saques indisponíveis' },
+      review: {
+        title: 'Seu cadastro está em análise',
+        subtitle: 'A análise pode levar até 1 dia útil.',
+      },
+      approved: { title: 'Cadastro aprovado' },
+      incomplete: { title: 'Conclua seu cadastro' },
+      rejected: { title: 'Ação necessária no cadastro' },
+      info: {
+        subtitleActive: 'Prazo: {{date}}. Depósitos e saques seguem disponíveis.',
+      },
+    },
+    home: {
+      // Fora do Figma.
+      final: { title: 'Depósitos e saques indisponíveis' },
+      review: { title: 'Cadastro em análise' },
+      approved: { title: 'Cadastro aprovado' },
+      incomplete: { title: 'Cadastro incompleto' },
+      rejected: { title: 'Ação necessária no cadastro' },
+    },
+    ramp: {
+      // Fora do Figma.
+      finalTitle: 'Depósitos e saques indisponíveis',
+      fixTaxId:
+        'Verifique o número da cédula para concluir a análise. As demais informações foram mantidas.',
+      depositMethod: 'PSE',
+      withdrawMethod: 'Transferência bancária',
+      depositDescription: 'Depósito em pesos colombianos pelo PSE',
+      withdrawDescription: 'Saque em pesos colombianos por transferência bancária',
+      depositReview:
+        'O depósito via PSE fica disponível após a aprovação. A análise pode levar até 1 dia útil.',
+      withdrawReview:
+        'O saque por transferência bancária fica disponível após a aprovação. A análise pode levar até 1 dia útil.',
+      depositNone:
+        'Para depositar, é necessário um cadastro com documento e selfie. Leva cerca de 10 minutos.',
+      withdrawNone:
+        'Para sacar, é necessário um cadastro com documento e selfie. Leva cerca de 10 minutos.',
+      incomplete_one:
+        'Falta {{count}} etapa para depositar e sacar. Seu progresso está salvo.',
+      incomplete_other:
+        'Faltam {{count}} etapas para depositar e sacar. Seu progresso está salvo.',
+      infoPaused:
+        'O parceiro de pagamentos solicitou informações para concluir o cadastro. Depósitos e saques voltam a funcionar após a análise.',
+      infoActive:
+        'Envie as informações até {{date}} para manter depósitos e saques disponíveis.',
+    },
   },
 } satisfies Override<typeof kyc>;

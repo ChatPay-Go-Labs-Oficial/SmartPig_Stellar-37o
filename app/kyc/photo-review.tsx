@@ -20,6 +20,12 @@ import {
   type KycPhotoSide,
 } from '@/lib/kyc/documents';
 import { deleteLocalFile, dropKycFile, heldKycFile, uploadKycDocument } from '@/lib/kyc/files';
+import {
+  resendSides,
+  useFinishResendItem,
+  useKycResend,
+  useKycResendStore,
+} from '@/lib/kyc/resend';
 import { useFinishKycStage, useHoldBack } from '@/hooks/use-kyc-flow';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
@@ -36,6 +42,9 @@ const STEP: Record<KycPhotoSide, number> = { front: 1.5, back: 2, selfie: 3 };
  *
  * A foto chega por uma chave da câmera, nunca pelo endereço (lib/kyc/files):
  * sem chave válida, a tela não abre e o cadastro volta à abertura.
+ *
+ * No reenvio (43r), só a foto recusada: confirmada, segue para o verso quando
+ * ele também vai de novo, ou para o próximo item (lib/kyc/resend).
  */
 export default function KycPhotoReviewScreen() {
   const { t, country } = useKycTranslation();
@@ -54,6 +63,8 @@ export default function KycPhotoReviewScreen() {
   const [failed, setFailed] = useState(false);
   const mounted = useRef(true);
   const finishStage = useFinishKycStage();
+  const resend = useKycResend();
+  const finishResend = useFinishResendItem();
   useHoldBack(sending);
 
   useEffect(() => {
@@ -76,12 +87,25 @@ export default function KycPhotoReviewScreen() {
         ];
   const allChecked = checked.every(Boolean);
 
-  const title =
-    side === 'selfie'
+  const doc = t('status.docOf', { context: docType });
+  const title = resend
+    ? side === 'selfie'
+      ? t('resend.reviewSelfie')
+      : t('resend.reviewTitle')
+    : side === 'selfie'
       ? t('review.selfieTitle')
       : side === 'back'
         ? t('review.backTitle')
         : t('review.frontTitle', { context: docType });
+  // 43r: "Reenvio · frente do RG".
+  const resendLabel =
+    side === 'selfie'
+      ? t('resend.selfie')
+      : docType === 'PASSPORT'
+        ? t('resend.passport')
+        : side === 'back'
+          ? t('resend.back', { doc })
+          : t('resend.front', { doc });
 
   const retake = () => {
     if (!sending) router.back();
@@ -92,6 +116,8 @@ export default function KycPhotoReviewScreen() {
     useKycDraftStore
       .getState()
       .update({ docType: type, docSource: '', docFrontUrl: '', docBackUrl: '' });
+    // No reenvio, o outro documento vai inteiro: frente e verso.
+    if (resend) useKycResendStore.getState().bothSides();
     setChecked([false, false, false]);
     setSwitching(false);
   };
@@ -99,6 +125,13 @@ export default function KycPhotoReviewScreen() {
   const confirm = async () => {
     if (sending || !uri) return;
     const owner = useKycDraftStore.getState().owner;
+    // No reenvio, o verso vai de novo junto com a frente, salvo quando só a
+    // frente foi recusada (e o verso de antes vale).
+    const resendBack =
+      resend !== null &&
+      side === 'front' &&
+      hasBackSide(docType) &&
+      resendSides(resend.fix, useKycDraftStore.getState().draft) !== 'front';
     setSending(true);
     try {
       const url = await uploadKycDocument(uri, side);
@@ -106,6 +139,26 @@ export default function KycPhotoReviewScreen() {
       const store = useKycDraftStore.getState();
       // A conta mudou no meio do envio: o link não é desta.
       if (store.owner !== owner) return;
+      if (resend) {
+        if (side === 'front') {
+          store.update({
+            docFrontUrl: url,
+            docSource: 'camera',
+            ...(resendBack ? { docBackUrl: '' } : {}),
+          });
+        } else if (side === 'back') {
+          store.update({ docBackUrl: url });
+        } else {
+          store.update({ selfieUrl: url });
+        }
+        if (!mounted.current) return;
+        if (resendBack) {
+          router.replace({ pathname: '/kyc/camera', params: { side: 'back', resend: '1' } });
+        } else {
+          finishResend();
+        }
+        return;
+      }
       if (side === 'front') {
         // Frente nova: o verso (ou o PDF) de antes não vale mais.
         store.update({ docFrontUrl: url, docSource: 'camera', docBackUrl: '' });
@@ -136,7 +189,11 @@ export default function KycPhotoReviewScreen() {
 
   return (
     <KycScreen
-      progress={{ stage: 'documents', step: STEP[side] }}
+      progress={
+        resend
+          ? { label: resendLabel, fraction: resend.fraction }
+          : { stage: 'documents', step: STEP[side] }
+      }
       onBack={retake}
       title={title}
       subtitle={t('review.subtitle')}
