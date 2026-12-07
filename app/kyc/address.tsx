@@ -259,8 +259,15 @@ export default function KycAddressScreen() {
           />
           <View style={pairStyle}>
             <V2SelectField
-              // Os nomes das províncias argentinas não têm sigla: meia coluna.
-              style={stacked ? undefined : country === 'AR' ? styles.half : styles.state}
+              // Os nomes das províncias argentinas e dos departamentos colombianos
+              // não têm sigla: meia coluna.
+              style={
+                stacked
+                  ? undefined
+                  : country === 'AR' || country === 'CO'
+                    ? styles.half
+                    : styles.state
+              }
               label={t('address.state')}
               value={stateLabel}
               placeholder={t('address.statePlaceholder')}

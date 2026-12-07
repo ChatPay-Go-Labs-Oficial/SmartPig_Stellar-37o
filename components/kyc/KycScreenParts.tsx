@@ -5,16 +5,15 @@ import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, StepHeader, V2Dialog } from '@/components/v2';
 import { V2Colors, V2Font, V2Layout } from '@/constants/theme-v2';
 import { useKycFlow } from '@/hooks/use-kyc-flow';
-import { KYC_STAGES, type KycStage } from '@/lib/stores/kyc-draft.store';
+import { kycStagesFor, type KycStage } from '@/lib/stores/kyc-draft.store';
 
 /** Respiro dos lados da coluna do conteúdo. */
 const COLUMN_PADDING = 22;
 /** Teto da fonte do sistema no app (babel.config.js). */
 const FONT_SCALE_CAP = 1.3;
 
-/** O indicador anda em nonos no Figma: 3 etapas de 3 passos. */
+/** O indicador anda em nonos no Figma: 3 etapas de 3 passos (4 na Colômbia). */
 const STEPS_PER_STAGE = 3;
-const TOTAL_STEPS = KYC_STAGES.length * STEPS_PER_STAGE;
 
 /**
  * Etapa e passo do indicador, ou "review": a revisão e os termos, com o
@@ -43,26 +42,28 @@ const HEADER_ROW_HEIGHT = 38;
  * (40k) e o rascunho fica salvo.
  */
 export function KycHeader({ progress, onBack, confirmClose = true, hidden }: KycHeaderProps) {
-  const { t } = useKycTranslation();
+  const { t, country } = useKycTranslation();
   const insets = useSafeAreaInsets();
   const { close } = useKycFlow();
   const [leaving, setLeaving] = useState(false);
 
   if (hidden) return <View style={{ height: insets.top + 4 + HEADER_ROW_HEIGHT }} />;
 
+  const stages = kycStagesFor(country);
+  const totalSteps = stages.length * STEPS_PER_STAGE;
   let label: string | undefined;
   let fraction = 0;
   if (progress === 'review') {
     label = t('submit.progress');
-    fraction = (TOTAL_STEPS - 0.5) / TOTAL_STEPS;
+    fraction = (totalSteps - 0.5) / totalSteps;
   } else if (progress) {
-    const stageIndex = KYC_STAGES.indexOf(progress.stage);
+    const stageIndex = stages.indexOf(progress.stage);
     label = t('progress', {
       step: stageIndex + 1,
-      total: KYC_STAGES.length,
+      total: stages.length,
       stage: t(`stages.${progress.stage}.title` as const),
     });
-    fraction = (stageIndex * STEPS_PER_STAGE + progress.step) / TOTAL_STEPS;
+    fraction = (stageIndex * STEPS_PER_STAGE + Math.min(progress.step, STEPS_PER_STAGE)) / totalSteps;
   }
 
   return (

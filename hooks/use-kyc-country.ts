@@ -3,15 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { useCountry } from '@/hooks/use-locale';
 import { kycCountryFor, type KycCountry } from '@/lib/kyc/country';
 
-/** País do cadastro: o da conta (48a), com o Brasil para a Colômbia e sem escolha. */
+/** País do cadastro: o da conta (48a), com o Brasil sem escolha. */
 export function useKycCountry(): KycCountry {
   return kycCountryFor(useCountry());
 }
 
-/** Namespace com o que o cadastro de cada país troca no `kyc` (kyc-mx.ts, kyc-ar.ts). */
-const COUNTRY_NS: Partial<Record<KycCountry, 'kycMX' | 'kycAR'>> = {
+/** Namespace com o que o cadastro de cada país troca no `kyc` (kyc-mx.ts, kyc-ar.ts, kyc-co.ts). */
+const COUNTRY_NS: Partial<Record<KycCountry, 'kycMX' | 'kycAR' | 'kycCO'>> = {
   MX: 'kycMX',
   AR: 'kycAR',
+  CO: 'kycCO',
 };
 
 /**

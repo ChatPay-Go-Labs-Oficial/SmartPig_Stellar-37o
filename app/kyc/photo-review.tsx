@@ -12,10 +12,10 @@ import { LINK_HIT_SLOP } from '@/components/kyc/KycScreenParts';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import {
-  KYC_DOC_TYPES,
   hasBackSide,
   isKycDocType,
   isKycPhotoSide,
+  kycDocTypesFor,
   type KycDocType,
   type KycPhotoSide,
 } from '@/lib/kyc/documents';
@@ -38,7 +38,7 @@ const STEP: Record<KycPhotoSide, number> = { front: 1.5, back: 2, selfie: 3 };
  * sem chave válida, a tela não abre e o cadastro volta à abertura.
  */
 export default function KycPhotoReviewScreen() {
-  const { t } = useKycTranslation();
+  const { t, country } = useKycTranslation();
   const { t: tc } = useTranslation();
   const accent = useAccent();
   const params = useLocalSearchParams<{ side?: string; file?: string }>();
@@ -201,7 +201,7 @@ export default function KycPhotoReviewScreen() {
         message={t('switchDocument.message')}
       >
         <View style={styles.options}>
-          {KYC_DOC_TYPES.filter((type) => type !== docType).map((type) => (
+          {kycDocTypesFor(country).filter((type) => type !== docType).map((type) => (
             <Pressable
               key={type}
               onPress={() => switchTo(type)}

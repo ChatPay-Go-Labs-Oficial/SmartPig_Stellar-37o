@@ -119,3 +119,26 @@ export async function preparePhoto(source: LocalPhoto, crop: Rect | null): Promi
     deleteLocalFile(source.uri);
   }
 }
+
+/**
+ * Imagem escolhida no seletor (os comprovantes da Colômbia, 42m e 42o):
+ * inteira, regravada como a foto (lado maior de até 2048 px, JPEG sem EXIF).
+ * O original sai do aparelho, dê certo ou não.
+ */
+export async function prepareImageFile(uri: string): Promise<LocalPhoto> {
+  let size: Size;
+  try {
+    const context = ImageManipulator.manipulate(uri);
+    try {
+      const image = await context.renderAsync();
+      size = { width: image.width, height: image.height };
+      image.release();
+    } finally {
+      context.release();
+    }
+  } catch (error) {
+    deleteLocalFile(uri);
+    throw error;
+  }
+  return preparePhoto({ uri, ...size }, null);
+}

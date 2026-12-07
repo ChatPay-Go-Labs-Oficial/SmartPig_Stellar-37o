@@ -1,11 +1,10 @@
 import type { CountryCode } from '@/lib/locale/countries';
 
 /**
- * Países com cadastro próprio no app. A Colômbia (cadastro `enhanced`, com
- * comprovantes) entra depois; até lá a conta da Colômbia segue o do Brasil,
- * como antes da escolha do país.
+ * Países com cadastro próprio no app. A Colômbia tem o cadastro reforçado da
+ * BlindPay (`enhanced`), com a etapa dos comprovantes.
  */
-export const KYC_COUNTRIES = ['BR', 'MX', 'AR'] as const;
+export const KYC_COUNTRIES = ['BR', 'MX', 'AR', 'CO'] as const;
 export type KycCountry = (typeof KYC_COUNTRIES)[number];
 
 export function isKycCountry(value: unknown): value is KycCountry {

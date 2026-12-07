@@ -8,12 +8,12 @@ import { DocumentThumb } from '@/components/kyc/DocumentArt';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
-import { KYC_DOC_TYPES, isKycDocType, type KycDocType } from '@/lib/kyc/documents';
+import { isKycDocType, kycDocTypesFor, type KycDocType } from '@/lib/kyc/documents';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /** Escolha do documento (41a). O RG vem marcado, como no Figma. */
 export default function KycDocumentScreen() {
-  const { t } = useKycTranslation();
+  const { t, country } = useKycTranslation();
   const { t: tc } = useTranslation();
   const accent = useAccent();
   const stored = useKycDraftStore((s) => s.draft.docType);
@@ -37,7 +37,7 @@ export default function KycDocumentScreen() {
       footer={<Button3D label={tc('actions.continue')} onPress={next} />}
     >
       <View style={styles.options} accessibilityRole="radiogroup">
-        {KYC_DOC_TYPES.map((type) => {
+        {kycDocTypesFor(country).map((type) => {
           const active = type === selected;
           const title = t(`document.types.${type}.title` as const);
           const description = t(`document.types.${type}.description` as const);

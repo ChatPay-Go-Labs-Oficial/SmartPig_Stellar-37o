@@ -3,6 +3,7 @@ import { BackHandler, Keyboard } from 'react-native';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { CommonActions } from '@react-navigation/native';
 import { documentsReady, documentsResumeRoutes, type KycRoute } from '@/lib/kyc/documents';
+import { proofsReady, proofsResumeRoutes } from '@/lib/kyc/proofs';
 import {
   dataScreensFor,
   draftCountry,
@@ -33,6 +34,10 @@ export function nextKycRoutes(
   // Um "Editar" na revisão pode ter parado no meio de uma foto nova.
   if (!completed.includes('documents') || !documentsReady(draft)) {
     return documentsResumeRoutes(draft);
+  }
+  // Os comprovantes, só na Colômbia.
+  if (country === 'CO' && (!completed.includes('proofs') || !proofsReady(draft))) {
+    return proofsResumeRoutes(draft);
   }
   // A chave escolhida fica no rascunho: a 42a abre com ela marcada (fora do
   // Brasil, a 42i com a conta). Com tudo feito (enviado e recusado,

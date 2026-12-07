@@ -9,10 +9,18 @@ import {
   type CreateReceiverRequest,
 } from '@/lib/api/blindpay';
 import { submitTrustlineXdr } from '@/lib/api/etherfuse-ramp';
-import { bankAccountDetails, isValidAccount, sameStoredAccount } from '@/lib/kyc/bank-account';
+import {
+  bankAccountDetails,
+  coAccountDetails,
+  coAccountReady,
+  isValidAccount,
+  sameStoredAccount,
+  sameStoredCoAccount,
+} from '@/lib/kyc/bank-account';
 import { findCepByAddress } from '@/lib/kyc/cep';
-import { documentsReady, isKycDocType } from '@/lib/kyc/documents';
+import { blindPayDocType, documentsReady, isKycDocType } from '@/lib/kyc/documents';
 import { isPixKeyType, pixKeyForSubmit } from '@/lib/kyc/pix-key';
+import { proofsReady } from '@/lib/kyc/proofs';
 import {
   brDateToIso,
   cleanName,
@@ -31,8 +39,9 @@ import { draftCountry, useKycDraftStore, type KycDraft } from '@/lib/stores/kyc-
  * 1. Cadastro na BlindPay: cria; recusado, refaz (`resubmit`, que pede um
  *    aceite novo dos termos); em qualquer outra situação, já foi. No Brasil,
  *    sem o CEP, o app o acha antes pelo endereço.
- * 2. Conta dos saques: a chave Pix no Brasil, a CLABE no México e o CBU, CVU
- *    ou alias na Argentina; criada se ainda não estiver lá.
+ * 2. Conta dos saques: a chave Pix no Brasil, a CLABE no México, o CBU, CVU
+ *    ou alias na Argentina e a conta ACH na Colômbia; criada se ainda não
+ *    estiver lá.
  * 3. Carteira: registra o endereço Stellar se ainda não estiver lá.
  * 4. Autorização para a carteira receber a moeda da BlindPay, assinada no
  *    aparelho com a biometria (a rede de teste pede; na principal, a moeda já
@@ -48,6 +57,7 @@ const BANK_ACCOUNT_NAME = {
   BR: 'Minha conta Pix',
   MX: 'Minha conta SPEI',
   AR: 'Minha conta para transferências',
+  CO: 'Minha conta bancária',
 } as const;
 
 /**
@@ -85,10 +95,12 @@ export function kycDataReady(draft: KycDraft, loginEmail: string | null): boolea
 
 /**
  * Conta dos saques escolhida e válida: a chave Pix (a de CPF segue o CPF dos
- * dados) ou, fora do Brasil, a conta digitada.
+ * dados) ou, fora do Brasil, a conta digitada (na Colômbia, com o banco e o
+ * tipo).
  */
 export function pixKeyReady(draft: KycDraft): boolean {
   const country = draftCountry(draft);
+  if (country === 'CO') return coAccountReady(draft.bankCode, draft.accountKind, draft.account);
   if (country !== 'BR') return isValidAccount(country, draft.account);
   return (
     isPixKeyType(draft.pixKeyType) &&
@@ -96,14 +108,20 @@ export function pixKeyReady(draft: KycDraft): boolean {
   );
 }
 
-/** O rascunho tem tudo o que o envio precisa. */
+/** O rascunho tem tudo o que o envio precisa (na Colômbia, também os comprovantes). */
 export function kycDraftReady(draft: KycDraft, loginEmail: string | null): boolean {
-  return kycDataReady(draft, loginEmail) && documentsReady(draft) && pixKeyReady(draft);
+  return (
+    kycDataReady(draft, loginEmail) &&
+    documentsReady(draft) &&
+    (draftCountry(draft) !== 'CO' || proofsReady(draft)) &&
+    pixKeyReady(draft)
+  );
 }
 
 /**
  * O cadastro como a BlindPay recebe, com o CEP de `postalCodeFor`. O país do
- * documento é o do cadastro.
+ * documento é o do cadastro. A Colômbia exige o cadastro reforçado
+ * (`enhanced`), com os comprovantes e a finalidade.
  */
 export function receiverRequest(
   draft: KycDraft,
@@ -114,6 +132,7 @@ export function receiverRequest(
   const country = draftCountry(draft);
   const birthDate = brDateToIso(draft.birthDate);
   const line2 = [draft.complement.trim(), draft.neighborhood.trim()].filter(Boolean).join(', ');
+  const enhanced = country === 'CO';
   return {
     userId,
     email: loginEmail ?? draft.email.trim(),
@@ -122,7 +141,7 @@ export function receiverRequest(
     taxId: normalizeTaxId(country, draft.taxId),
     country,
     type: 'individual',
-    kycType: 'standard',
+    kycType: enhanced ? 'enhanced' : 'standard',
     addressLine1: `${draft.street.trim()}, ${draft.number.trim()}`,
     addressLine2: line2 || undefined,
     city: draft.city,
@@ -130,11 +149,23 @@ export function receiverRequest(
     postalCode,
     dateOfBirth: birthDate ? `${birthDate}T00:00:00Z` : undefined,
     idDocCountry: country,
-    idDocType: isKycDocType(draft.docType) ? draft.docType : undefined,
+    // A cédula de estrangeiro vai como documento de identidade.
+    idDocType: isKycDocType(draft.docType) ? blindPayDocType(draft.docType) : undefined,
     idDocFrontUrl: draft.docFrontUrl,
     idDocBackUrl: draft.docBackUrl || undefined,
     selfieFileUrl: draft.selfieUrl,
     tosId: draft.tosId,
+    ...(enhanced
+      ? {
+          proofOfAddressDocType: draft.addressProofType,
+          proofOfAddressDocFile: draft.addressProofUrl,
+          sourceOfFundsDocType: draft.fundsSource,
+          sourceOfFundsDocFile: draft.fundsProofUrl,
+          purposeOfTransactions: draft.purpose,
+          purposeOfTransactionsExplanation:
+            draft.purpose === 'other' ? draft.purposeNote.trim() : undefined,
+        }
+      : {}),
   };
 }
 
@@ -207,7 +238,7 @@ export async function submitKycDraft({
       country === 'BR' && isPixKeyType(draft.pixKeyType)
         ? pixKeyForSubmit(draft.pixKeyType, draft.pixKey, draft.taxId)
         : null;
-    if (country === 'BR' ? !pixKey : !isValidAccount(country, draft.account)) {
+    if (!pixKeyReady(draft) || (country === 'BR' && !pixKey)) {
       throw new KycSubmitError('server');
     }
 
@@ -228,6 +259,29 @@ export async function submitKycDraft({
     if (country === 'BR') {
       if (pixKey && !accounts.some((account) => account.pixKey === pixKey)) {
         await createBankAccount({ userId, name: BANK_ACCOUNT_NAME.BR, pixKey });
+        ensureOwner();
+      }
+    } else if (country === 'CO') {
+      if (
+        !accounts.some((account) =>
+          sameStoredCoAccount(draft.bankCode, draft.account, account.details),
+        )
+      ) {
+        // O titular é a pessoa do cadastro, com a cédula de Seus dados.
+        await createBankAccount({
+          userId,
+          name: BANK_ACCOUNT_NAME.CO,
+          ...coAccountDetails({
+            firstName: cleanName(draft.firstName),
+            lastName: cleanName(draft.lastName),
+            cedula: normalizeTaxId(country, draft.taxId),
+            foreignId: draft.docType === 'FOREIGN_ID',
+            email: loginEmail ?? draft.email.trim(),
+            bankCode: draft.bankCode,
+            account: draft.account,
+            kind: draft.accountKind === 'checking' ? 'checking' : 'saving',
+          }),
+        });
         ensureOwner();
       }
     } else if (

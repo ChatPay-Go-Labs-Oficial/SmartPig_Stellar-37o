@@ -6,7 +6,7 @@ import { KycStages } from '@/components/kyc/KycStages';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { nextKycRoutes, useKycFlow } from '@/hooks/use-kyc-flow';
-import { KYC_STAGES, hasDraftData, useKycDraftStore } from '@/lib/stores/kyc-draft.store';
+import { hasDraftData, kycStagesFor, useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /**
  * Abertura do cadastro: as três etapas (40a) ou, para quem parou no meio, o
@@ -24,8 +24,9 @@ export default function KycIntroScreen() {
   // sem digitar nada continua vendo a abertura (40a).
   const started = completed.length > 0 || hasDraftData(draft);
   const next = nextKycRoutes(resumeAt, completed, draft);
-  const current = started ? (KYC_STAGES.find((stage) => !completed.includes(stage)) ?? null) : null;
-  const remaining = KYC_STAGES.length - completed.length;
+  const stages = kycStagesFor(country);
+  const current = started ? (stages.find((stage) => !completed.includes(stage)) ?? null) : null;
+  const remaining = stages.filter((stage) => !completed.includes(stage)).length;
 
   return (
     <KycScreen

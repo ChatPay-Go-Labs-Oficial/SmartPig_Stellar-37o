@@ -14,17 +14,19 @@ import {
   isValidTaxId,
   normalizeTaxId,
   onlyDigits,
+  taxIdComplete as isTaxIdComplete,
 } from '@/lib/kyc/validation';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
-/** Tamanho do campo com a máscara: 000.000.000-00 e 00-00000000-0. */
-const TAX_ID_MAX_LENGTH = { BR: 14, MX: 18, AR: 13 } as const;
+/** Tamanho do campo com a máscara: 000.000.000-00, 00-00000000-0 e 1.020.304.050. */
+const TAX_ID_MAX_LENGTH = { BR: 14, MX: 18, AR: 13, CO: 13 } as const;
 
 /**
  * Seus dados, passo 2: CPF e data de nascimento (40c); no México a CURP, na
- * Argentina o CUIL. A identificação é conferida pelo dígito verificador assim
- * que está completa (40h), e a idade antes de seguir (40l): menor de 18 não
- * continua.
+ * Argentina o CUIL, na Colômbia o número da cédula. A identificação é
+ * conferida pelo dígito verificador assim que está completa (40h), e a idade
+ * antes de seguir (40l): menor de 18 não continua. A cédula não tem dígito
+ * verificador nem tamanho fixo: de 3 a 10 números.
  */
 export default function KycIdentityScreen() {
   const { t, country } = useKycTranslation();
@@ -43,7 +45,7 @@ export default function KycIdentityScreen() {
   );
   useKeyboardOnArrival(initialFocus !== null);
 
-  const taxIdComplete = draft.taxId.length === taxIdLength;
+  const taxIdComplete = isTaxIdComplete(country, draft.taxId);
   const taxIdValid = taxIdComplete && isValidTaxId(country, draft.taxId);
   const birthDateComplete = draft.birthDate.length === BIRTH_DATE_LENGTH;
   const birthDateProblem = birthDateComplete ? checkBirthDate(draft.birthDate) : null;

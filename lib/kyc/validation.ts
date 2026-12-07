@@ -158,14 +158,47 @@ export function isValidCuil(value: string): boolean {
   return check === Number(d[10]);
 }
 
+// ─── Colômbia ────────────────────────────────────────────────────────────────
+
+/**
+ * Número da cédula: só dígitos, sem dígito verificador. De 3 a 10, a regra da
+ * BlindPay para a cédula de cidadania (a de estrangeiro tem de 6 a 10).
+ */
+export const CEDULA_MIN_LENGTH = 3;
+export const CEDULA_MAX_LENGTH = 10;
+
+/** 1.020.304.050: pontos a cada três dígitos, da direita. */
+export function formatCedula(value: string): string {
+  const d = onlyDigits(value).slice(0, CEDULA_MAX_LENGTH);
+  return d.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function isValidCedula(value: string): boolean {
+  return new RegExp(`^\\d{${CEDULA_MIN_LENGTH},${CEDULA_MAX_LENGTH}}$`).test(value);
+}
+
 // ─── Identificação por país ──────────────────────────────────────────────────
 
-/** Tamanho da identificação: CPF, CURP ou CUIL. */
+/**
+ * Tamanho da identificação: CPF, CURP ou CUIL. Na Colômbia, o máximo da
+ * cédula, que tem tamanho variável.
+ */
 export const TAX_ID_LENGTH: Record<KycCountry, number> = {
   BR: CPF_LENGTH,
   MX: CURP_LENGTH,
   AR: CUIL_LENGTH,
+  CO: CEDULA_MAX_LENGTH,
 };
+
+/**
+ * A identificação já tem o tamanho para ser conferida (e mostrar o erro, 40h).
+ * A cédula, de tamanho variável, a partir do mínimo.
+ */
+export function taxIdComplete(country: KycCountry, value: string): boolean {
+  return country === 'CO'
+    ? value.length >= CEDULA_MIN_LENGTH
+    : value.length === TAX_ID_LENGTH[country];
+}
 
 /** O que o rascunho guarda do que foi digitado na identificação. */
 export function normalizeTaxId(country: KycCountry, value: string): string {
@@ -183,6 +216,8 @@ export function formatTaxId(country: KycCountry, value: string): string {
       return normalizeCurp(value);
     case 'AR':
       return formatCuil(value);
+    case 'CO':
+      return formatCedula(value);
   }
 }
 
@@ -194,30 +229,43 @@ export function isValidTaxId(country: KycCountry, value: string): boolean {
       return isValidCurp(value);
     case 'AR':
       return isValidCuil(value);
+    case 'CO':
+      return isValidCedula(value);
   }
 }
 
-// ─── Código postal (México e Argentina) ──────────────────────────────────────
+// ─── Código postal (México, Argentina e Colômbia) ────────────────────────────
 
 /**
  * México: 5 dígitos. Argentina: o código antigo de 4 dígitos ou o CPA de 8
- * caracteres (C1043AAZ).
+ * caracteres (C1043AAZ). Colômbia: 6 dígitos.
  */
 export const POSTAL_CODE_MAX_LENGTH: Record<Exclude<KycCountry, 'BR'>, number> = {
   MX: 5,
   AR: 8,
+  CO: 6,
 };
 const AR_CPA = /^[A-Z]\d{4}[A-Z]{3}$/;
 
-/** O código postal como o rascunho guarda: dígitos no México; letras maiúsculas e dígitos na Argentina. */
+/**
+ * O código postal como o rascunho guarda: dígitos no México e na Colômbia;
+ * letras maiúsculas e dígitos na Argentina.
+ */
 export function normalizePostalCode(country: Exclude<KycCountry, 'BR'>, value: string): string {
   const clean =
-    country === 'MX' ? onlyDigits(value) : value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    country === 'AR' ? value.toUpperCase().replace(/[^A-Z0-9]/g, '') : onlyDigits(value);
   return clean.slice(0, POSTAL_CODE_MAX_LENGTH[country]);
 }
 
 export function isValidPostalCode(country: Exclude<KycCountry, 'BR'>, value: string): boolean {
-  return country === 'MX' ? /^\d{5}$/.test(value) : /^\d{4}$/.test(value) || AR_CPA.test(value);
+  switch (country) {
+    case 'MX':
+      return /^\d{5}$/.test(value);
+    case 'AR':
+      return /^\d{4}$/.test(value) || AR_CPA.test(value);
+    case 'CO':
+      return /^\d{6}$/.test(value);
+  }
 }
 
 // Letras (com acento), espaço, apóstrofo, ponto e hífen: "Ana Maria",

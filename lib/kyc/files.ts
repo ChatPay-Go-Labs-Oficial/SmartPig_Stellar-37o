@@ -88,6 +88,15 @@ export function localFileSize(uri: string): number | null {
 }
 
 /**
+ * Tamanho do arquivo escolhido no seletor, medido na cópia do app. O número
+ * que o seletor informa vem do índice do Android e pode estar errado: na lista
+ * "Documentos", um arquivo recém-chegado aparece com 0 B.
+ */
+export function pickedFileSize(asset: { uri: string; size?: number | null }): number | null {
+  return localFileSize(asset.uri) ?? asset.size ?? null;
+}
+
+/**
  * Pastas onde a câmera (Camera), o ajuste da foto (ImageManipulator) e os
  * seletores (DocumentPicker e o ImagePicker do cadastro antigo) gravam, dentro
  * do cache do app. Os mesmos nomes no Android e no iPhone.
@@ -138,7 +147,7 @@ export async function pickKycPdf(): Promise<KycPdfPick> {
     });
     const asset = result.canceled ? null : result.assets?.[0];
     if (!asset) return { status: 'canceled' };
-    const size = asset.size ?? localFileSize(asset.uri);
+    const size = pickedFileSize(asset);
     if (size !== null && size > KYC_MAX_UPLOAD_BYTES) {
       deleteLocalFile(asset.uri);
       return { status: 'too-large' };

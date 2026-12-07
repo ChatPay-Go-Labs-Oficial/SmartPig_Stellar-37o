@@ -12,6 +12,7 @@ export const kyc: Translation<typeof pt> = {
   stages: {
     data: { title: 'Tus datos', description: 'Nombre, CPF y dirección' },
     documents: { title: 'Documento y selfie', description: 'RG, CNH o pasaporte' },
+    proofs: { title: 'Comprobantes', description: 'Domicilio y origen de los fondos' },
     pix: { title: 'Clave Pix', description: 'Cuenta que recibirá tus retiros' },
   },
   stageStatus: {
@@ -119,6 +120,7 @@ export const kyc: Translation<typeof pt> = {
       ID_CARD: { title: 'RG o nueva identidad', description: 'Frente y reverso' },
       DRIVERS: { title: 'CNH', description: 'Física o digital (gov.br)' },
       PASSPORT: { title: 'Pasaporte', description: 'Página con la foto' },
+      FOREIGN_ID: { title: 'Cédula de extranjería', description: 'Frente y reverso' },
     },
   },
 
@@ -247,6 +249,81 @@ export const kyc: Translation<typeof pt> = {
       CVU: 'CVU',
       ALIAS: 'Alias',
     },
+    bank: 'Banco',
+    kind: 'Tipo de cuenta',
+    kinds: {
+      saving: 'Ahorros',
+      checking: 'Corriente',
+    },
+    number: 'Número de cuenta',
+    invalid_CO: 'Número de cuenta no válido. Revisa los números.',
+    bankPlaceholder: 'Selecciona el banco',
+    numberPlaceholder: 'Solo los números',
+  },
+
+  bankPicker: {
+    title: 'Selecciona tu banco',
+    subtitle: 'La cuenta debe estar a tu nombre.',
+    search: 'Buscar banco',
+    empty: 'Ningún banco con ese nombre.',
+  },
+
+  proofs: {
+    addressTitle: 'Comprobante de domicilio',
+    addressSubtitle: 'A tu nombre, emitido en los últimos 90 días y con la dirección completa.',
+    addressTypes: {
+      UTILITY_BILL: 'Recibo de luz, agua, gas o internet',
+      BANK_STATEMENT: 'Extracto bancario o de tarjeta',
+      RENTAL_AGREEMENT: 'Contrato de arriendo vigente',
+      GOVERNMENT_CORRESPONDENCE: 'Carta o cobro del gobierno',
+    },
+    upload: 'Enviar foto o PDF',
+    attached: 'Archivo adjunto',
+    replace: 'Cambiar archivo',
+    fundsTitle: '¿De dónde viene el dinero que vas a usar en PigFi?',
+    fundsSubtitle: 'Elige el origen principal.',
+    fundsSources: {
+      salary: 'Salario',
+      business_income: 'Ingresos de negocio propio',
+      savings: 'Ahorros',
+      pension_retirement: 'Jubilación o pensión',
+      sale_of_assets_real_estate: 'Venta de bienes o inmuebles',
+      inheritance: 'Herencia',
+      gifts: 'Regalo o donación',
+      government_benefits: 'Subsidio del gobierno',
+    },
+    fundsProofTitle: 'Envía un comprobante del origen',
+    fundsProofHints: {
+      salary: 'Para salario: desprendible de nómina o extracto bancario a tu nombre.',
+      business_income:
+        'Para ingresos de negocio propio: extracto bancario o declaración de renta a tu nombre.',
+      savings: 'Para ahorros: extracto bancario a tu nombre.',
+      pension_retirement:
+        'Para jubilación o pensión: comprobante de pago o extracto bancario a tu nombre.',
+      sale_of_assets_real_estate: 'Para venta de bienes o inmuebles: contrato o escritura de la venta.',
+      inheritance: 'Para herencia: documento de la sucesión.',
+      gifts: 'Para regalo o donación: documento de la donación o extracto con el valor recibido.',
+      government_benefits:
+        'Para subsidio del gobierno: comprobante del subsidio o extracto bancario a tu nombre.',
+    },
+    purposeTitle: '¿Para qué vas a usar PigFi?',
+    purposeSubtitle: 'Elige el uso principal.',
+    purposes: {
+      protect_wealth: 'Guardar y proteger mi dinero',
+      personal_or_living_expenses: 'Gastos personales',
+      payments_to_friends_or_family_abroad: 'Enviar dinero a familia o amigos',
+      receive_salary: 'Recibir mi salario',
+      receive_payment_for_freelancing: 'Recibir pagos por trabajos independientes',
+      purchase_good_and_services: 'Comprar productos y servicios',
+      other: 'Otro',
+    },
+    purposeNote: '¿Cuál es el uso?',
+    purposeNotePlaceholder: 'Cuéntalo en pocas palabras',
+    sending: 'Enviando el archivo',
+    tooLargeTitle: 'Archivo muy grande',
+    tooLargeMessage: 'El archivo debe tener hasta 3 MB.',
+    unsupportedTitle: 'Archivo no aceptado',
+    unsupportedMessage: 'Envía una foto o un PDF.',
   },
 
   submit: {
@@ -262,6 +339,9 @@ export const kyc: Translation<typeof pt> = {
     documents_PASSPORT: 'Pasaporte · página con la foto y selfie',
     documentsPdf_ID_CARD: 'RG digital (PDF) y selfie',
     documentsPdf_DRIVERS: 'CNH digital (PDF) y selfie',
+    documents_FOREIGN_ID: 'Cédula de extranjería · frente, reverso y selfie',
+    proofs: 'Comprobante de domicilio y origen de los fondos',
+    bankAccount: '{{bank}} · {{kind}} · {{last}}',
     pixKey: '{{type}} · {{key}}',
     terms: {
       title: 'Acepta los términos',

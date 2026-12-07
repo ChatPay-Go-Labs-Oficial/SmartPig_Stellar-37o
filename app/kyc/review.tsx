@@ -13,11 +13,12 @@ import { LINK_HIT_SLOP } from '@/components/kyc/KycScreenParts';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useHoldBack } from '@/hooks/use-kyc-flow';
-import { accountType } from '@/lib/kyc/bank-account';
+import { accountType, coBankName, lastDigits } from '@/lib/kyc/bank-account';
 import { documentsReady, isKycDocType } from '@/lib/kyc/documents';
 import { findLoginEmail } from '@/lib/kyc/login-email';
 import { formatPixKey, isPixKeyType } from '@/lib/kyc/pix-key';
 import { findPlaceState } from '@/lib/kyc/places';
+import { proofsReady } from '@/lib/kyc/proofs';
 import {
   KycSubmitError,
   kycDataReady,
@@ -80,6 +81,9 @@ export default function KycReviewScreen() {
 
   const dataReady = kycDataReady(draft, loginEmail);
   const docsReady = documentsReady(draft);
+  // Os comprovantes, só na Colômbia.
+  const withProofs = country === 'CO';
+  const proofsOk = !withProofs || proofsReady(draft);
   const pixReady = pixKeyReady(draft);
   // O cadastro já chegou à BlindPay (o envio parou depois dele): o aceite
   // valeu. Recusado, o reenvio pede um aceite novo.
@@ -91,6 +95,7 @@ export default function KycReviewScreen() {
     !receiverFetching &&
     dataReady &&
     docsReady &&
+    proofsOk &&
     pixReady &&
     termsAccepted &&
     !!contractId &&
@@ -102,6 +107,8 @@ export default function KycReviewScreen() {
       router.push('/kyc/name');
     } else if (stage === 'documents') {
       router.push('/kyc/document');
+    } else if (stage === 'proofs') {
+      router.push('/kyc/address-proof');
     } else {
       // Vindo da chave (42a) ou da conta (42i), volta a ela; pela retomada
       // também, que abre as duas.
@@ -218,7 +225,7 @@ export default function KycReviewScreen() {
               <DocumentSummary type={docType} />
               {docsReady ? (
                 <Text style={styles.line}>
-                  {draft.docSource === 'pdf' && docType !== 'PASSPORT'
+                  {draft.docSource === 'pdf' && (docType === 'ID_CARD' || docType === 'DRIVERS')
                     ? t('submit.documentsPdf', { context: docType })
                     : t('submit.documents', { context: docType })}
                 </Text>
@@ -227,8 +234,23 @@ export default function KycReviewScreen() {
           ) : null}
         </ReviewBlock>
 
+        {withProofs ? (
+          <ReviewBlock stage="proofs" onEdit={edit} incomplete={!proofsOk}>
+            {proofsOk ? <Text style={styles.value}>{t('submit.proofs')}</Text> : null}
+          </ReviewBlock>
+        ) : null}
+
         <ReviewBlock stage="pix" onEdit={edit} incomplete={!pixReady}>
-          {!pixReady ? null : country !== 'BR' ? (
+          {!pixReady ? null : country === 'CO' ? (
+            // "Bancolombia · Poupança · 4321" (42b).
+            <Text style={styles.value}>
+              {t('submit.bankAccount', {
+                bank: coBankName(draft.bankCode) ?? '',
+                kind: t(`account.kinds.${draft.accountKind === 'checking' ? 'checking' : 'saving'}` as const),
+                last: lastDigits(draft.account),
+              })}
+            </Text>
+          ) : country !== 'BR' ? (
             // "CLABE · 012180001234567890", "Alias · ana.fernandez.mp" (42b).
             <Text style={styles.value}>
               {t('submit.pixKey', {

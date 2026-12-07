@@ -10,7 +10,8 @@ export interface BlindPayBankAccountRecord {
   pixKey: string | null;
   /**
    * Dados da conta fora do Pix, como a BlindPay os guarda: `spei_clabe` no
-   * México, `transfers_type` e `transfers_account` na Argentina. Null no Pix.
+   * México, `transfers_type` e `transfers_account` na Argentina,
+   * `ach_cop_bank_code` e `ach_cop_bank_account` na Colômbia. Null no Pix.
    */
   details?: Record<string, unknown> | null;
   isDefault: boolean;
@@ -32,7 +33,7 @@ export interface BlindPayReceiverRecord {
   blindpayReceiverId: string;
   name: string;
   taxId: string | null;
-  /** País do cadastro (BR, MX, AR); o backend de antes do país não manda. */
+  /** País do cadastro (BR, MX, AR, CO); o backend de antes do país não manda. */
   country?: string;
   /** Situação guardada no backend (webhook ou a última consulta do status). */
   kycStatus?: KycStatus;
@@ -63,6 +64,13 @@ export interface CreateReceiverRequest {
   idDocFrontUrl?: string;
   idDocBackUrl?: string;
   tosId?: string;
+  /** Cadastro reforçado (Colômbia): origem do dinheiro, finalidade e comprovante de endereço. */
+  sourceOfFundsDocType?: string;
+  sourceOfFundsDocFile?: string;
+  purposeOfTransactions?: string;
+  purposeOfTransactionsExplanation?: string;
+  proofOfAddressDocType?: string;
+  proofOfAddressDocFile?: string;
 }
 
 /**
@@ -103,6 +111,17 @@ export interface CreateBankAccountRequest {
     transfersType: 'CBU' | 'CVU' | 'ALIAS';
     transfersAccount: string;
     beneficiaryName: string;
+  };
+  /** Colômbia: a conta da ACH COP, com o banco e o documento do titular. */
+  achCop?: {
+    beneficiaryFirstName: string;
+    beneficiaryLastName: string;
+    documentType: 'CC' | 'CE';
+    documentId: string;
+    email: string;
+    bankCode: string;
+    bankAccount: string;
+    accountType: 'checking' | 'saving';
   };
 }
 

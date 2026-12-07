@@ -13,14 +13,20 @@ import type { KycCountry } from '@/lib/kyc/country';
  *   localidades), baixado em 06/12/2026: 24 províncias e 3.818 localidades, em
  *   ar-cities.json. A Cidade Autônoma de Buenos Aires é uma cidade só (no Georef
  *   ela vem dividida em bairros, que aqui são o campo Bairro).
+ * - Colômbia: municípios da DIVIPOLA do DANE (datos.gov.co, conjunto
+ *   gdxc-w37w, atualizado em 24/01/2025), baixado em 06/12/2026: 32
+ *   departamentos e Bogotá, D.C., com 1.122 municípios, em co-cities.json. O
+ *   DANE escreve em maiúsculas; a lista vem com maiúscula só no começo das
+ *   palavras ("San José de Cúcuta").
  *
  * As cidades ficam por estado, sem nome repetido, em ordem alfabética. O
  * código do estado é o da ISO 3166-2, sem o país: a sigla no Brasil ("SP"), o
- * código no México ("CMX") e a letra na Argentina ("C"). É o que vai para a
- * BlindPay, como a sigla já ia.
+ * código no México ("CMX"), a letra na Argentina ("C") e o código na Colômbia
+ * ("ANT", "DC"). É o que vai para a BlindPay, como a sigla já ia.
  *
- * Para atualizar México e Argentina: baixar de novo, agrupar o nome da cidade
- * pelo código ISO do estado, tirar os repetidos e ordenar sem acento.
+ * Para atualizar México, Argentina e Colômbia: baixar de novo, agrupar o nome
+ * da cidade pelo código ISO do estado, tirar os repetidos e ordenar sem
+ * acento.
  */
 
 export interface PlaceState {
@@ -108,6 +114,50 @@ const AR_STATES: readonly PlaceState[] = [
   { code: 'T', name: 'Tucumán', short: 'Tucumán' },
 ];
 
+/**
+ * Os 32 departamentos da Colômbia e Bogotá, D.C. O campo mostra o nome, menos
+ * o de Bogotá e o do arquipélago, longos demais.
+ */
+const CO_STATES: readonly PlaceState[] = [
+  { code: 'AMA', name: 'Amazonas', short: 'Amazonas' },
+  { code: 'ANT', name: 'Antioquia', short: 'Antioquia' },
+  { code: 'ARA', name: 'Arauca', short: 'Arauca' },
+  {
+    code: 'SAP',
+    name: 'Archipiélago de San Andrés, Providencia y Santa Catalina',
+    short: 'San Andrés',
+  },
+  { code: 'ATL', name: 'Atlántico', short: 'Atlántico' },
+  { code: 'DC', name: 'Bogotá, D.C.', short: 'Bogotá', alias: 'Distrito Capital' },
+  { code: 'BOL', name: 'Bolívar', short: 'Bolívar' },
+  { code: 'BOY', name: 'Boyacá', short: 'Boyacá' },
+  { code: 'CAL', name: 'Caldas', short: 'Caldas' },
+  { code: 'CAQ', name: 'Caquetá', short: 'Caquetá' },
+  { code: 'CAS', name: 'Casanare', short: 'Casanare' },
+  { code: 'CAU', name: 'Cauca', short: 'Cauca' },
+  { code: 'CES', name: 'Cesar', short: 'Cesar' },
+  { code: 'CHO', name: 'Chocó', short: 'Chocó' },
+  { code: 'COR', name: 'Córdoba', short: 'Córdoba' },
+  { code: 'CUN', name: 'Cundinamarca', short: 'Cundinamarca' },
+  { code: 'GUA', name: 'Guainía', short: 'Guainía' },
+  { code: 'GUV', name: 'Guaviare', short: 'Guaviare' },
+  { code: 'HUI', name: 'Huila', short: 'Huila' },
+  { code: 'LAG', name: 'La Guajira', short: 'La Guajira' },
+  { code: 'MAG', name: 'Magdalena', short: 'Magdalena' },
+  { code: 'MET', name: 'Meta', short: 'Meta' },
+  { code: 'NAR', name: 'Nariño', short: 'Nariño' },
+  { code: 'NSA', name: 'Norte de Santander', short: 'Norte de Santander' },
+  { code: 'PUT', name: 'Putumayo', short: 'Putumayo' },
+  { code: 'QUI', name: 'Quindío', short: 'Quindío' },
+  { code: 'RIS', name: 'Risaralda', short: 'Risaralda' },
+  { code: 'SAN', name: 'Santander', short: 'Santander' },
+  { code: 'SUC', name: 'Sucre', short: 'Sucre' },
+  { code: 'TOL', name: 'Tolima', short: 'Tolima' },
+  { code: 'VAC', name: 'Valle del Cauca', short: 'Valle del Cauca' },
+  { code: 'VAU', name: 'Vaupés', short: 'Vaupés' },
+  { code: 'VID', name: 'Vichada', short: 'Vichada' },
+];
+
 const BR_PLACE_STATES: readonly PlaceState[] = BR_STATES.map((state) => ({
   code: state.uf,
   name: state.name,
@@ -119,6 +169,7 @@ const STATES: Record<KycCountry, readonly PlaceState[]> = {
   BR: BR_PLACE_STATES,
   MX: MX_STATES,
   AR: AR_STATES,
+  CO: CO_STATES,
 };
 
 /** Estados do país, em ordem alfabética do nome. */
@@ -143,6 +194,8 @@ function loadCities(country: KycCountry): CitiesByState {
       return require('./mx-cities.json') as CitiesByState;
     case 'AR':
       return require('./ar-cities.json') as CitiesByState;
+    case 'CO':
+      return require('./co-cities.json') as CitiesByState;
   }
 }
 

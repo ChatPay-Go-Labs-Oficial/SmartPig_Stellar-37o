@@ -7,11 +7,15 @@ import { hasBackSide, type KycDocType } from '@/lib/kyc/documents';
  * Ilustrações dos documentos (Figma, página Componentes, "v2/Cadastro Pix ·
  * Ilustrações"), exportadas em 3x. Fundo transparente nos cantos.
  */
+const ID_CARD_ART = {
+  front: require('@/assets/images/v2/documento-rg-frente.png') as ImageSource,
+  back: require('@/assets/images/v2/documento-rg-verso.png') as ImageSource,
+};
+
 const DOCUMENTS: Record<KycDocType, { front: ImageSource; back: ImageSource }> = {
-  ID_CARD: {
-    front: require('@/assets/images/v2/documento-rg-frente.png'),
-    back: require('@/assets/images/v2/documento-rg-verso.png'),
-  },
+  ID_CARD: ID_CARD_ART,
+  // A cédula de estrangeiro (Colômbia) usa a ilustração da identidade, como no Figma.
+  FOREIGN_ID: ID_CARD_ART,
   DRIVERS: {
     front: require('@/assets/images/v2/documento-cnh-frente.png'),
     back: require('@/assets/images/v2/documento-cnh-verso.png'),

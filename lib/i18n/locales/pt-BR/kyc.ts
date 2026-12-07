@@ -12,6 +12,8 @@ export const kyc = {
   stages: {
     data: { title: 'Seus dados', description: 'Nome, CPF e endereço' },
     documents: { title: 'Documento e selfie', description: 'RG, CNH ou passaporte' },
+    // Só na Colômbia (40a e 40f), entre o documento e a conta.
+    proofs: { title: 'Comprovantes', description: 'Endereço e origem dos recursos' },
     pix: { title: 'Chave Pix', description: 'Conta que receberá os seus saques' },
   },
   stageStatus: {
@@ -142,6 +144,8 @@ export const kyc = {
       ID_CARD: { title: 'RG ou nova identidade', description: 'Frente e verso' },
       DRIVERS: { title: 'CNH', description: 'Física ou digital (gov.br)' },
       PASSPORT: { title: 'Passaporte', description: 'Página com a foto' },
+      // Só na Colômbia, no lugar da CNH.
+      FOREIGN_ID: { title: 'Cédula de estrangeiro', description: 'Frente e verso' },
     },
   },
 
@@ -300,6 +304,88 @@ export const kyc = {
       CVU: 'CVU',
       ALIAS: 'Alias',
     },
+    // Colômbia (42i): banco, tipo e número.
+    bank: 'Banco',
+    kind: 'Tipo de conta',
+    kinds: {
+      saving: 'Poupança',
+      checking: 'Corrente',
+    },
+    number: 'Número da conta',
+    invalid_CO: 'Número de conta inválido. Verifique os números.',
+    // Fora do Figma: o banco ainda não escolhido e o formato do número.
+    bankPlaceholder: 'Selecione o banco',
+    numberPlaceholder: 'Só os números',
+  },
+
+  // 42p: o banco da conta na Colômbia.
+  bankPicker: {
+    title: 'Selecione seu banco',
+    subtitle: 'A conta precisa estar em seu nome.',
+    search: 'Buscar banco',
+    // Fora do Figma: a busca sem resultado.
+    empty: 'Nenhum banco com esse nome.',
+  },
+
+  // 42m a 42r: os comprovantes, só na Colômbia (cadastro reforçado).
+  proofs: {
+    addressTitle: 'Comprovante de endereço',
+    addressSubtitle: 'Em seu nome, emitido nos últimos 90 dias e com o endereço completo.',
+    addressTypes: {
+      UTILITY_BILL: 'Conta de luz, água, gás ou internet',
+      BANK_STATEMENT: 'Extrato bancário ou de cartão',
+      RENTAL_AGREEMENT: 'Contrato de aluguel vigente',
+      GOVERNMENT_CORRESPONDENCE: 'Carta ou cobrança do governo',
+    },
+    upload: 'Enviar foto ou PDF',
+    attached: 'Arquivo anexado',
+    replace: 'Trocar arquivo',
+    fundsTitle: 'De onde vem o dinheiro que você vai usar no PigFi?',
+    fundsSubtitle: 'Escolha a principal origem.',
+    fundsSources: {
+      salary: 'Salário',
+      business_income: 'Renda de negócio próprio',
+      savings: 'Poupança',
+      pension_retirement: 'Aposentadoria ou pensão',
+      sale_of_assets_real_estate: 'Venda de bens ou imóvel',
+      inheritance: 'Herança',
+      gifts: 'Presente ou doação',
+      government_benefits: 'Benefício do governo',
+    },
+    fundsProofTitle: 'Envie um comprovante da origem',
+    // O Figma desenha o salário; as outras origens, fora do Figma.
+    fundsProofHints: {
+      salary: 'Para salário: recibo de pagamento ou extrato bancário em seu nome.',
+      business_income:
+        'Para renda de negócio próprio: extrato bancário ou declaração de renda em seu nome.',
+      savings: 'Para poupança: extrato bancário em seu nome.',
+      pension_retirement:
+        'Para aposentadoria ou pensão: comprovante do pagamento ou extrato bancário em seu nome.',
+      sale_of_assets_real_estate: 'Para venda de bens ou imóvel: contrato ou escritura da venda.',
+      inheritance: 'Para herança: documento da partilha ou do inventário.',
+      gifts: 'Para presente ou doação: documento da doação ou extrato com o valor recebido.',
+      government_benefits:
+        'Para benefício do governo: comprovante do benefício ou extrato bancário em seu nome.',
+    },
+    purposeTitle: 'Para que você vai usar o PigFi?',
+    purposeSubtitle: 'Escolha o principal uso.',
+    purposes: {
+      protect_wealth: 'Guardar e proteger meu dinheiro',
+      personal_or_living_expenses: 'Despesas pessoais',
+      payments_to_friends_or_family_abroad: 'Enviar dinheiro para família ou amigos',
+      receive_salary: 'Receber salário',
+      receive_payment_for_freelancing: 'Receber por trabalhos autônomos',
+      purchase_good_and_services: 'Comprar produtos e serviços',
+      other: 'Outro',
+    },
+    // Fora do Figma: a explicação do "Outro", o envio do arquivo e os avisos.
+    purposeNote: 'Qual é o uso?',
+    purposeNotePlaceholder: 'Conte em poucas palavras',
+    sending: 'Enviando o arquivo',
+    tooLargeTitle: 'Arquivo muito grande',
+    tooLargeMessage: 'O arquivo precisa ter até 3 MB.',
+    unsupportedTitle: 'Arquivo não aceito',
+    unsupportedMessage: 'Envie uma foto ou um PDF.',
   },
 
   // 42b, 42c, 42f e 42g: revisar e enviar.
@@ -319,6 +405,11 @@ export const kyc = {
     documents_PASSPORT: 'Passaporte · página com a foto e selfie',
     documentsPdf_ID_CARD: 'RG digital (PDF) e selfie',
     documentsPdf_DRIVERS: 'CNH digital (PDF) e selfie',
+    // Só na Colômbia.
+    documents_FOREIGN_ID: 'Cédula de estrangeiro · frente, verso e selfie',
+    proofs: 'Comprovante de endereço e origem dos recursos',
+    // "Bancolombia · Poupança · 4321" (42b).
+    bankAccount: '{{bank}} · {{kind}} · {{last}}',
     pixKey: '{{type}} · {{key}}',
     terms: {
       title: 'Aceite os termos',

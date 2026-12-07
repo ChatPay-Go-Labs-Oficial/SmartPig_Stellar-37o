@@ -52,7 +52,11 @@ export default function KycCityScreen() {
       progress={{ stage: 'data', step: 3 }}
       onBack={() => router.back()}
       title={t('cityPicker.title')}
-      subtitle={t('cityPicker.subtitle', { state: state.name, context: state.article })}
+      // "Bogotá, D.C." já termina em ponto: o da frase não se repete.
+      subtitle={t('cityPicker.subtitle', {
+        state: state.name.replace(/\.$/, ''),
+        context: state.article,
+      })}
       searchPlaceholder={t('cityPicker.search')}
       autoFocusSearch
       options={options}

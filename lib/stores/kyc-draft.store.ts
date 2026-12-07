@@ -3,6 +3,14 @@ import { create } from 'zustand';
 import { isKycCountry, type KycCountry } from '@/lib/kyc/country';
 import { isKycDocType, type KycDocType } from '@/lib/kyc/documents';
 import { isPixKeyType, type PixKeyType } from '@/lib/kyc/pix-key';
+import {
+  isAddressProofType,
+  isFundsSource,
+  isPurpose,
+  type AddressProofType,
+  type FundsSource,
+  type Purpose,
+} from '@/lib/kyc/proofs';
 
 /**
  * Rascunho do cadastro Pix novo. Separado do rascunho do fluxo antigo
@@ -28,9 +36,17 @@ const SECURE_OPTIONS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };
 
-/** Etapas do cadastro, na ordem (Figma 40a). */
-export const KYC_STAGES = ['data', 'documents', 'pix'] as const;
+/**
+ * Etapas do cadastro, na ordem (Figma 40a). Os comprovantes (`proofs`) são só
+ * da Colômbia; `pix` é a conta dos saques em todos os países.
+ */
+export const KYC_STAGES = ['data', 'documents', 'proofs', 'pix'] as const;
 export type KycStage = (typeof KYC_STAGES)[number];
+
+/** Etapas do cadastro do país: 4 na Colômbia, 3 nos outros. */
+export function kycStagesFor(country: KycCountry): readonly KycStage[] {
+  return country === 'CO' ? KYC_STAGES : KYC_STAGES.filter((stage) => stage !== 'proofs');
+}
 
 /** Telas de "Seus dados", na ordem: são as rotas de app/kyc. */
 export const KYC_DATA_SCREENS = ['name', 'identity', 'cep', 'address'] as const;
@@ -91,10 +107,28 @@ export interface KycDraft {
    */
   pixKey: string;
   /**
-   * Conta dos saques no México (CLABE) e na Argentina (CBU, CVU ou alias), no
-   * lugar da chave Pix (42i).
+   * Conta dos saques no México (CLABE), na Argentina (CBU, CVU ou alias) e na
+   * Colômbia (o número da conta), no lugar da chave Pix (42i).
    */
   account: string;
+  /** Colômbia: código do banco na lista da BlindPay (42p). */
+  bankCode: string;
+  /** Colômbia: poupança ou corrente, nos valores da BlindPay. */
+  accountKind: 'saving' | 'checking' | '';
+  /** Colômbia (42m e 42r): tipo do comprovante de endereço. */
+  addressProofType: AddressProofType | '';
+  /** Link do comprovante de endereço devolvido pelo servidor no envio. */
+  addressProofUrl: string;
+  /** Nome do arquivo escolhido, só para mostrar (42r): não sai do aparelho. */
+  addressProofName: string;
+  /** Colômbia (42n): a principal origem do dinheiro. */
+  fundsSource: FundsSource | '';
+  /** Link do comprovante da origem (42o). */
+  fundsProofUrl: string;
+  fundsProofName: string;
+  /** Colômbia (42q): a finalidade do uso; "Outro" com a explicação. */
+  purpose: Purpose | '';
+  purposeNote: string;
   /**
    * Aceite dos termos da BlindPay (42f → 42b): o `tos_id` que a página dos
    * termos devolve. Vale para um envio só.
@@ -133,6 +167,16 @@ export const EMPTY_KYC_DRAFT: KycDraft = {
   pixKeyType: '',
   pixKey: '',
   account: '',
+  bankCode: '',
+  accountKind: '',
+  addressProofType: '',
+  addressProofUrl: '',
+  addressProofName: '',
+  fundsSource: '',
+  fundsProofUrl: '',
+  fundsProofName: '',
+  purpose: '',
+  purposeNote: '',
   tosId: '',
   submittedTosId: '',
   trustlineXdr: '',
@@ -211,6 +255,20 @@ function parseStored(raw: string | null, owner: string): StoredDraft | null {
     delete (draft as { cpf?: unknown }).cpf;
     if (!isKycCountry(draft.country)) draft.country = '';
     if (typeof draft.account !== 'string') draft.account = '';
+    for (const key of [
+      'bankCode',
+      'addressProofUrl',
+      'addressProofName',
+      'fundsProofUrl',
+      'fundsProofName',
+      'purposeNote',
+    ] as const) {
+      if (typeof draft[key] !== 'string') draft[key] = '';
+    }
+    if (draft.accountKind !== 'saving' && draft.accountKind !== 'checking') draft.accountKind = '';
+    if (!isAddressProofType(draft.addressProofType)) draft.addressProofType = '';
+    if (!isFundsSource(draft.fundsSource)) draft.fundsSource = '';
+    if (!isPurpose(draft.purpose)) draft.purpose = '';
     if (!isKycDocType(draft.docType)) draft.docType = '';
     if (draft.docSource !== 'camera' && draft.docSource !== 'pdf') draft.docSource = '';
     if (!isPixKeyType(draft.pixKeyType)) draft.pixKeyType = '';

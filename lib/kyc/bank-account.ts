@@ -1,18 +1,20 @@
 import type { CreateBankAccountRequest } from '@/lib/api/blindpay';
-import type { KycCountry } from '@/lib/kyc/country';
 import { onlyDigits } from '@/lib/kyc/validation';
 
 /**
- * Conta dos saques no México e na Argentina (42i e 42k), no lugar da chave Pix.
- * Funções puras: o rascunho guarda o que a pessoa digitou (`account`), e o
- * tipo sai dele.
+ * Conta dos saques no México, na Argentina e na Colômbia (42i, 42k e 42p), no
+ * lugar da chave Pix. Funções puras: o rascunho guarda o que a pessoa digitou
+ * (`account`), e o tipo sai dele.
  *
  * - México: CLABE de 18 dígitos (SPEI), com dígito verificador.
  * - Argentina: CBU ou CVU de 22 dígitos (o CVU, de carteira digital, começa
  *   com 000), ou o alias de 6 a 20 caracteres.
+ * - Colômbia: o banco numa lista, o tipo (poupança ou corrente) e o número da
+ *   conta (ACH COP).
  */
 
-export type BankAccountCountry = Exclude<KycCountry, 'BR'>;
+/** Países em que a conta é um número só, que diz o tipo e o banco. */
+export type BankAccountCountry = 'MX' | 'AR';
 export type BankAccountType = 'CLABE' | 'CBU' | 'CVU' | 'ALIAS';
 
 export const CLABE_LENGTH = 18;
@@ -185,4 +187,137 @@ export function sameStoredAccount(
   return country === 'MX'
     ? details.spei_clabe === account
     : details.transfers_account === account;
+}
+
+// ─── Colômbia ────────────────────────────────────────────────────────────────
+
+export interface CoBank {
+  /** Código na lista da BlindPay (`ach_cop_bank_code`), como ela escreve. */
+  code: string;
+  name: string;
+  /** Outros nomes que a busca encontra. */
+  alias?: string;
+}
+
+/**
+ * Bancos da ACH COP na BlindPay (GET /v1/available/bank-details?rail=
+ * ach_cop_bitso, conferido em 06/12/2026: 45, todos ativos). Os 8 do Figma
+ * (42p) vêm primeiro, na ordem dele; os outros, em ordem alfabética. O
+ * Scotiabank Colpatria virou DAVIbank em 12/2025, e a BlindPay já usa o nome
+ * novo: a lista mostra os dois.
+ */
+export const CO_BANKS: readonly CoBank[] = [
+  { code: '007', name: 'Bancolombia' },
+  { code: '051', name: 'Davivienda', alias: 'Banco Davivienda' },
+  { code: '001', name: 'Banco de Bogotá' },
+  { code: '013', name: 'BBVA Colombia' },
+  { code: '023', name: 'Banco de Occidente' },
+  { code: '2', name: 'Banco Popular' },
+  { code: '019', name: 'DAVIbank (Scotiabank Colpatria)', alias: 'Colpatria Scotiabank' },
+  { code: '507', name: 'Nequi' },
+  { code: '040', name: 'Banco Agrario' },
+  { code: '052', name: 'Banco AV Villas' },
+  { code: '032', name: 'Banco Caja Social', alias: 'BCSC' },
+  { code: '067', name: 'Banco Compartir' },
+  { code: '097', name: 'Banco Dale' },
+  { code: '062', name: 'Banco Falabella' },
+  { code: '063', name: 'Banco Finandina' },
+  { code: '064', name: 'Banco Multibank' },
+  { code: '047', name: 'Banco Mundo Mujer' },
+  { code: '060', name: 'Banco Pichincha' },
+  { code: '058', name: 'Banco ProCredit' },
+  { code: '069', name: 'Banco Serfinanza' },
+  { code: '012', name: 'Banco Sudameris', alias: 'GNB' },
+  { code: '053', name: 'Banco W' },
+  { code: '059', name: 'Bancamía' },
+  { code: '031', name: 'Bancóldex' },
+  { code: '061', name: 'Bancoomeva' },
+  { code: '9', name: 'Citibank' },
+  { code: '1812', name: 'Coink' },
+  { code: '370', name: 'Coltefinanciera' },
+  { code: '292', name: 'Confiar' },
+  { code: '66', name: 'Coopcentral' },
+  { code: '283', name: 'Cooperativa Financiera de Antioquia', alias: 'CFA' },
+  { code: '289', name: 'Cotrafa Cooperativa Financiera' },
+  { code: '118', name: 'Crezcamos' },
+  { code: '551', name: 'Daviplata' },
+  { code: '121', name: 'Financiera Juriscoop' },
+  { code: '1814', name: 'Global66' },
+  { code: '637', name: 'Iris' },
+  { code: '006', name: 'Itaú' },
+  { code: '1070', name: 'Lulo Bank' },
+  { code: '801', name: 'Movii' },
+  { code: '1809', name: 'Nubank', alias: 'Nu' },
+  { code: '1803', name: 'Powwi' },
+  { code: '1811', name: 'RappiPay' },
+  { code: '65', name: 'Santander Business Bank Colombia' },
+  { code: '1804', name: 'Ualá' },
+];
+
+/** Nome do banco pelo código; null fora da lista. */
+export function coBankName(code: string): string | null {
+  return CO_BANKS.find((bank) => bank.code === code)?.name ?? null;
+}
+
+/** O número da conta tem só dígitos; o tamanho muda de banco para banco. */
+export const CO_ACCOUNT_MIN_LENGTH = 6;
+export const CO_ACCOUNT_MAX_LENGTH = 20;
+
+export function normalizeCoAccount(value: string): string {
+  return onlyDigits(value).slice(0, CO_ACCOUNT_MAX_LENGTH);
+}
+
+export function isValidCoAccount(value: string): boolean {
+  return value.length >= CO_ACCOUNT_MIN_LENGTH && /^\d+$/.test(value);
+}
+
+/** Banco da lista, tipo e número escolhidos. */
+export function coAccountReady(bankCode: string, kind: string, account: string): boolean {
+  return coBankName(bankCode) !== null && (kind === 'saving' || kind === 'checking') &&
+    isValidCoAccount(account);
+}
+
+/**
+ * A conta como o backend recebe (`achCop`, PR #49). O titular é a pessoa do
+ * cadastro, com nome e sobrenome separados, e o documento é a cédula de Seus
+ * dados: de estrangeiro (`CE`) quando esse foi o documento enviado, de
+ * cidadania (`CC`) nos outros casos, passaporte incluído.
+ */
+export function coAccountDetails(input: {
+  firstName: string;
+  lastName: string;
+  cedula: string;
+  foreignId: boolean;
+  email: string;
+  bankCode: string;
+  account: string;
+  kind: 'saving' | 'checking';
+}): Pick<CreateBankAccountRequest, 'achCop'> {
+  return {
+    achCop: {
+      beneficiaryFirstName: input.firstName,
+      beneficiaryLastName: input.lastName,
+      documentType: input.foreignId ? 'CE' : 'CC',
+      documentId: input.cedula,
+      email: input.email,
+      bankCode: input.bankCode,
+      bankAccount: input.account,
+      accountType: input.kind,
+    },
+  };
+}
+
+/** A conta colombiana já registrada na BlindPay tem este banco e este número. */
+export function sameStoredCoAccount(
+  bankCode: string,
+  account: string,
+  details: Record<string, unknown> | null | undefined,
+): boolean {
+  if (!details) return false;
+  return details.ach_cop_bank_code === bankCode && details.ach_cop_bank_account === account;
+}
+
+/** Os 4 últimos dígitos da conta, para o resumo (42b): "Bancolombia · Poupança · 4321". */
+export function lastDigits(account: string): string {
+  return account.slice(-4);
 }
