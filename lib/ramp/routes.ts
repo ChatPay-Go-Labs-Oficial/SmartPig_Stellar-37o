@@ -68,9 +68,12 @@ export function routesFor(routes: readonly RampRouteCapability[], amountUsd: num
 }
 
 /**
- * A cotação que rende mais pelo mesmo valor: no depósito, mais dólares; no
- * saque, mais moeda local. No empate, a mais rápida; sem prazo na
- * configuração, ela perde para a que tem; e, por fim, a ordem das formas.
+ * A cotação que rende mais pelo mesmo valor: no depósito, mais dólares por
+ * unidade da moeda local; no saque, mais moeda local por dólar. Pela razão, e
+ * não pelo total: o depósito é pedido em dólar, e as duas formas entregam o
+ * mesmo total (o que muda é quanto se paga). No empate, a mais rápida; sem
+ * prazo na configuração, ela perde para a que tem; e, por fim, a ordem das
+ * formas.
  */
 export function bestQuote(
   quotes: readonly RampQuote[],
@@ -79,7 +82,12 @@ export function bestQuote(
   const order = (q: RampQuote) => routes.findIndex((r) => r.provider === q.provider);
   const arrival = (q: RampQuote) =>
     routes.find((r) => r.provider === q.provider)?.estimatedArrivalMinutes ?? Number.POSITIVE_INFINITY;
-  const gain = (q: RampQuote) => Number(q.direction === 'deposit' ? q.usdAmount : q.fiatAmount);
+  const ratio = (part: string | null, whole: string | null) => {
+    const den = Number(whole);
+    return den > 0 ? Number(part) / den : 0;
+  };
+  const gain = (q: RampQuote) =>
+    q.direction === 'deposit' ? ratio(q.usdAmount, q.fiatAmount) : ratio(q.fiatAmount, q.usdAmount);
   return (
     [...quotes].sort((a, b) => gain(b) - gain(a) || arrival(a) - arrival(b) || order(a) - order(b))[0] ?? null
   );

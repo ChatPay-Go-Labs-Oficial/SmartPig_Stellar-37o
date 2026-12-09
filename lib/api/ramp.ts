@@ -274,8 +274,19 @@ export const FINAL_RAMP_STATUSES: ReadonlySet<RampOrderStatus> = new Set([
   'expired',
 ]);
 
+/**
+ * Mais tempo que o padrão (15 s): a Etherfuse leva de 7 a 17 s para criar o
+ * pedido no sandbox. Com o padrão, o depósito era criado e o app mostrava
+ * falha, e a pessoa criava outro.
+ */
+const CREATE_DEPOSIT_TIMEOUT_MS = 45_000;
+
 export async function createDeposit(quoteId: string): Promise<RampOrder> {
-  const { data } = await apiClient.post<RampOrder>('/ramp/deposits', { quoteId });
+  const { data } = await apiClient.post<RampOrder>(
+    '/ramp/deposits',
+    { quoteId },
+    { timeout: CREATE_DEPOSIT_TIMEOUT_MS },
+  );
   return data;
 }
 

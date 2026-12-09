@@ -38,6 +38,9 @@ export const ramp = {
     aboveMax: 'O máximo é {{amount}}.',
     continue: 'Continuar',
     quoting: 'Consultando…',
+    // Fora do Figma: a carteira ainda não recebe o dólar digital do parceiro.
+    authPrompt: 'Confirme para receber o depósito',
+    authDescription: 'Autorize sua carteira a receber o dólar digital.',
     // Fora do Figma: a cotação falhou no passo do valor ou dos dados (o 50t
     // é o da confirmação).
     quoteFailed: 'Não deu para preparar o depósito agora. Tente de novo em instantes.',

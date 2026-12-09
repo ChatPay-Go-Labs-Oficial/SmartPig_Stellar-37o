@@ -33,6 +33,9 @@ import {
   type RampQuote,
   type RampRouteCapability,
 } from '@/lib/api/ramp';
+import { readApiError } from '@/lib/api/errors';
+import { submitSignedTrustline } from '@/lib/api/trustlines';
+import { signWithTimeout } from '@/lib/guardar/vault-operation';
 import { CO_BANKS, coBankName } from '@/lib/kyc/bank-account';
 import { filterOptions, foldForSearch } from '@/lib/kyc/option-search';
 import { portfolioKeys } from '@/lib/queries/portfolio.queries';
@@ -57,6 +60,7 @@ import {
   type RouteQuotes,
 } from '@/lib/ramp/routes';
 import { coPhoneDigits, coPhoneE164, CO_PHONE_DIGITS, formatCoPhone, psePayerBankCode } from '@/lib/ramp/pse';
+import { authenticateWithDeviceBiometrics } from '@/lib/security/biometrics';
 import { useAuthStore } from '@/lib/stores/auth.store';
 import type { RampResume } from '@/lib/stores/extra-step.store';
 import type { RampTrackPreview } from '@/lib/wallet/history';
@@ -445,14 +449,59 @@ export function DepositSheet({
     setConfirmError(false);
     setStep('preparing');
     try {
-      const created = await createMutation.mutateAsync(quote.id);
-      if (session.current !== mine) return;
+      const created = await createOrder(quote.id, mine);
+      if (!created || session.current !== mine) return;
       setOrderId(created.id);
       setStep('order');
     } catch (error) {
       if (session.current === mine) handleError(error, 'confirm');
     } finally {
       running.current = false;
+    }
+  }
+
+  /**
+   * Cria o depósito. Se a carteira ainda não recebe o dólar digital do
+   * parceiro, o backend devolve a autorização (409 TRUSTLINE_REQUIRED): a
+   * pessoa confirma com a digital, o app assina, envia e cria de novo, uma
+   * vez. Cancelar a digital volta à confirmação, sem erro (devolve null).
+   */
+  async function createOrder(quoteId: string, mine: number): Promise<RampOrder | null> {
+    try {
+      return await createMutation.mutateAsync(quoteId);
+    } catch (error) {
+      const api = readApiError(error);
+      const details = (api.details ?? {}) as {
+        walletAccountId?: string;
+        assetSymbol?: string;
+        unsignedXdr?: string;
+      };
+      if (
+        api.code !== 'TRUSTLINE_REQUIRED' ||
+        !details.walletAccountId ||
+        !details.assetSymbol ||
+        !details.unsignedXdr
+      ) {
+        throw error;
+      }
+      const auth = await authenticateWithDeviceBiometrics({
+        promptMessage: t('deposit.authPrompt'),
+        promptDescription: t('deposit.authDescription'),
+        requireDeviceLock: true,
+      });
+      if (session.current !== mine) return null;
+      if (!auth.success) {
+        setStep('confirm');
+        if (auth.reason !== 'cancelled') setConfirmError(true);
+        return null;
+      }
+      await submitSignedTrustline({
+        walletAccountId: details.walletAccountId,
+        assetSymbol: details.assetSymbol,
+        signedXdr: await signWithTimeout(details.unsignedXdr),
+      });
+      if (session.current !== mine) return null;
+      return createMutation.mutateAsync(quoteId);
     }
   }
 

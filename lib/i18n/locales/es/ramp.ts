@@ -29,6 +29,8 @@ export const ramp: Translation<typeof base> = {
     aboveMax: 'El máximo es {{amount}}.',
     continue: 'Continuar',
     quoting: 'Consultando…',
+    authPrompt: 'Confirma para recibir el depósito',
+    authDescription: 'Autoriza tu billetera para recibir el dólar digital.',
     quoteFailed: 'No se pudo preparar el depósito ahora. Inténtalo de nuevo en unos instantes.',
 
     payer: {
