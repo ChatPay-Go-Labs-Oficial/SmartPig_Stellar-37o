@@ -19,7 +19,7 @@ npm start
 
 On a physical device, `localhost` points to the device itself. Use the development machine's IP address or a reachable HTTPS endpoint.
 
-New native modules require a new app build, for development and production: an OTA update is not enough. That was the case for `expo-camera` and `expo-image-manipulator`, from the Pix sign-up.
+New native modules require a new app build, for development and production: an OTA update is not enough. That was the case for `expo-camera` and `expo-image-manipulator`, from the Pix sign-up, and for `react-native-svg` with `react-native-qrcode-svg`, for the Pix QR code in Depositar.
 
 ## Environment variables
 
@@ -56,6 +56,8 @@ lib/api/             HTTP contracts and calls
 lib/i18n/            app copy (i18next)
 lib/kyc/             sign-up: validation, addresses, files, submission and status
 lib/locale/          served countries
+lib/ramp/            deposit and withdraw: methods, amounts and payout account
+lib/extra-step/      Mexico's extra step
 lib/queries/         TanStack Query hooks
 lib/stellar/         Stellar integration and signing
 lib/stores/          Zustand state

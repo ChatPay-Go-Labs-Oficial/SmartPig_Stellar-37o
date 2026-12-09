@@ -59,10 +59,21 @@ In the sign-up (BlindPay, `app/kyc`) and in the answer to an information request
 - Uploads use fixed file names: the name of the chosen file never leaves the device.
 - The draft lives only in SecureStore, owned by the account, and is removed on approval, sign-out and account deletion.
 - Only the 8 CEP digits go to ViaCEP or, in the lookup by address, state, city and street: never the number, name, CPF or tokens.
-- The sign-up status comes from the server. The device keeps only the notices (`kyc-notice.store.ts`: approval notice, tried action and dates), per account, with no sign-up data; removed on account deletion.
+- The sign-up status comes from the server. The device keeps only the notices (`kyc-notice.store.ts`: approval notice, tried action and dates), per account and country, with no sign-up data; removed on account deletion.
 - The rejection reason comes from the code of BlindPay's warning; its message is never shown.
 - Support opens WhatsApp with only the PigFi number: no personal data goes in the link.
 - Country and language live in AsyncStorage (`locale.store.ts`), with no personal data: the country is keyed by user id.
+- The pre-analysis sends the photo to the server before the upload (`POST /ramp/upload/analyze`); the photo still leaves the device right after the upload.
+- The rejected photo ("Sua foto") comes through a server link valid for 1 hour and stays only in memory: it is never written to the device.
+- The device registration for notices carries the app language; no sign-up data goes with it.
+
+In Depositar, Sacar and Mexico's extra step (`app/extra-step`):
+
+- The app does not know which partner serves it: the backend sends only the country, the method and the amounts.
+- Withdrawals and the digital-dollar authorization ask for biometrics before signing; the backend only receives the signed transaction.
+- The extra-step draft (`extra-step.store.ts`) follows the sign-up draft rules: only in SecureStore, owned by the account; removed on approval, on a final rejection, on sign-out and on account deletion.
+- The selfie is taken on the partner's page, in an app window, through the link the backend generates (valid for 2 minutes). The camera works inside that window after the permission the app asks for; the image goes from the page to the partner, and the app does not receive it.
+- The old Etherfuse screens' storage (`smartpig-etherfuse`) is removed on app start, on sign-out and on account deletion.
 
 ## Documentation and release checklist
 

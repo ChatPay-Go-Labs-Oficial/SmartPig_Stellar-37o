@@ -69,12 +69,16 @@ New screens use `components/v2` (exported from `components/v2/index.ts`), with t
 | `components/profile/UsernameSheet`, `components/wallet/SendSheet` | @ creation and sending by @, on `V2Sheet`, reusing the Save sheet parts (amount field, notices and summary) |
 | `components/guardar` | Piggies: `PiggyCard` (including locked and pending steps), `PiggySections` ("Pra liberar") and the `PiggyUnlockScene` scene |
 | `components/kyc` | Sign-up: `KycScreen` (screen frame with step header, scrolling to the focused field and a footer that follows the keyboard through `hooks/use-keyboard-height.tsx`), `KycStages`, `KycPickerScreen` (searchable list), `CameraFrame`, `DocumentArt`, `KycChecklist`, `KycNotice`, `KycFileField` (photo or PDF, uploaded when picked) and `KycRadioList` (single choice); in Sua verificação, `KycSituationCard` (Wallet card and Home row), `KycTimeline` (progress), `KycRejectionParts` and `KycRfiParts` |
-| `components/country` | Country and language: `LocaleScreen` (screen frame), `ChoiceOption`, `CountryFlag` (Figma flags as SVG) and `LanguageChip` |
-| `components/wallet/PixRampSheet` | Depositar and Sacar: the Pix deposit and withdrawal, or the country's method locked with the sign-up status and the next step |
+| `components/country` | Country and language: `LocaleScreen` (screen frame), `ChoiceOption`, `CountryFlag` (Figma flags as SVG), `LanguageChip` and `BackNotice` ("De volta", at the top of the Wallet) |
+| `components/wallet/PixRampSheet` | Entry to Depositar and Sacar: with the sign-up approved, it opens the country's; without it, the country's method locked with the sign-up status and the next step |
+| `components/wallet/deposit` | Depositar: `DepositSheet` (amount, quote, each method's instructions and tracking), `DepositParts` (screen parts and the status badge following the color rule) and `BankPageModal` (the PSE bank page inside the app) |
+| `components/wallet/withdraw` | Sacar: `WithdrawSheet` and `WithdrawMethodSheet` (in Pro, the country's method or another wallet) |
+| `components/wallet/RouteCompare` | Mexico's two methods side by side |
+| `components/extra-step` | Mexico's extra step: `ExtraStepParts`, shaped like the sign-up parts (step header, badge, numbered rows and note) |
 
 Celebration scenes (`LevelUpScene`, `PiggyUnlockScene`) are mounted in the tabs layout and requested through an in-memory store; they use `Confetti` and take the full screen (`Dimensions.get('screen')`) so the Modal does not jump on Android.
 
-Copy that differs between Lite and Pro comes from `lib/copy/terms.ts`; Lite uses no crypto terms. New copy goes through i18next (`useTranslation`, `lib/i18n/locales`), with typed keys, in Brazilian Portuguese and Spanish. In the sign-up, what changes per country lives in `kyc-mx`, `kyc-ar` and `kyc-co`, read together with `kyc` by `useKycTranslation`. Text is never cut: whatever may not fit uses `FitText`.
+Copy that differs between Lite and Pro comes from `lib/copy/terms.ts`; Lite uses no crypto terms. New copy goes through i18next (`useTranslation`, `lib/i18n/locales`), with typed keys, in Brazilian Portuguese and Spanish. In the sign-up, what changes per country lives in `kyc-mx`, `kyc-ar` and `kyc-co`, read together with `kyc` by `useKycTranslation`. Depositar and Sacar live in `ramp`, and Mexico's extra step in `extra-step`. Text is never cut: whatever may not fit uses `FitText`.
 
 ## Interaction and feedback
 

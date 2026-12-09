@@ -69,12 +69,16 @@ As telas novas usam `components/v2` (exportado por `components/v2/index.ts`), co
 | `components/profile/UsernameSheet`, `components/wallet/SendSheet` | Criacao do @ e envio por @, sobre o `V2Sheet`, reaproveitando as pecas dos sheets de Guardar (campo de valor, avisos e resumo) |
 | `components/guardar` | Porquinhos: `PiggyCard` (inclusive bloqueado e com passos pendentes), `PiggySections` ("Pra liberar") e a cena `PiggyUnlockScene` |
 | `components/kyc` | Cadastro: `KycScreen` (moldura das telas, com cabecalho de etapa, rolagem ate o campo em foco e rodape que acompanha o teclado pelo `hooks/use-keyboard-height.tsx`), `KycStages`, `KycPickerScreen` (lista com busca), `CameraFrame`, `DocumentArt`, `KycChecklist`, `KycNotice`, `KycFileField` (foto ou PDF, enviado ao escolher) e `KycRadioList` (escolha de uma opcao); na Sua verificacao, `KycSituationCard` (cartao da Carteira e linha da Home), `KycTimeline` (andamento), `KycRejectionParts` e `KycRfiParts` |
-| `components/country` | Pais e idioma: `LocaleScreen` (moldura das telas), `ChoiceOption`, `CountryFlag` (bandeiras do Figma em SVG) e `LanguageChip` |
-| `components/wallet/PixRampSheet` | Depositar e Sacar: o deposito e o saque pelo Pix, ou o metodo do pais travado com a situacao do cadastro e o proximo passo |
+| `components/country` | Pais e idioma: `LocaleScreen` (moldura das telas), `ChoiceOption`, `CountryFlag` (bandeiras do Figma em SVG), `LanguageChip` e `BackNotice` ("De volta", no topo da Carteira) |
+| `components/wallet/PixRampSheet` | Entrada do Depositar e do Sacar: com o cadastro aprovado, abre o do pais; sem ele, o metodo do pais travado com a situacao do cadastro e o proximo passo |
+| `components/wallet/deposit` | Depositar: `DepositSheet` (valor, cotacao, instrucoes de cada forma e acompanhamento), `DepositParts` (pecas das telas e o selo da situacao pela regra das cores) e `BankPageModal` (a pagina do banco do PSE dentro do app) |
+| `components/wallet/withdraw` | Sacar: `WithdrawSheet` e `WithdrawMethodSheet` (no Pro, a forma do pais ou outra carteira) |
+| `components/wallet/RouteCompare` | As duas formas do Mexico lado a lado |
+| `components/extra-step` | Passo extra do Mexico: `ExtraStepParts`, no molde das pecas do cadastro (cabecalho de etapa, selo, linhas numeradas e nota) |
 
 Cenas de celebracao (`LevelUpScene`, `PiggyUnlockScene`) ficam montadas no layout das abas e sao pedidas por uma store em memoria; usam `Confetti` e ocupam a tela inteira (`Dimensions.get('screen')`) para o Modal nao saltar no Android.
 
-Texto que muda entre Lite e Pro sai de `lib/copy/terms.ts`; o Lite nao usa termo cripto. Textos novos vao pelo i18next (`useTranslation`, `lib/i18n/locales`), com chaves tipadas, em portugues do Brasil e em espanhol. No cadastro, o que muda por pais fica em `kyc-mx`, `kyc-ar` e `kyc-co`, lidos junto do `kyc` por `useKycTranslation`. Texto nunca e cortado: o que pode nao caber usa o `FitText`.
+Texto que muda entre Lite e Pro sai de `lib/copy/terms.ts`; o Lite nao usa termo cripto. Textos novos vao pelo i18next (`useTranslation`, `lib/i18n/locales`), com chaves tipadas, em portugues do Brasil e em espanhol. No cadastro, o que muda por pais fica em `kyc-mx`, `kyc-ar` e `kyc-co`, lidos junto do `kyc` por `useKycTranslation`. Depositar e Sacar ficam em `ramp`, e o passo extra do Mexico em `extra-step`. Texto nunca e cortado: o que pode nao caber usa o `FitText`.
 
 ## Interacao e feedback
 

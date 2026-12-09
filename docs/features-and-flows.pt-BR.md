@@ -23,7 +23,9 @@ Em novembro de 2026 entraram as **notificacoes push**: a pre-tela de permissao, 
 
 Em dezembro de 2026 entrou o **cadastro Pix novo**, no visual V2, e sairam as telas antigas de preenchimento.
 
-No mesmo mes, o app passou a atender **Mexico, Argentina e Colombia**, alem do Brasil, com o **espanhol** como segundo idioma: a escolha do pais no primeiro acesso, o cadastro de cada pais e a tela **Sua verificacao**, com a situacao do cadastro, a recusa com reenvio e o pedido de informacao. O deposito e o saque fora do Brasil ainda nao estao no app.
+No mesmo mes, o app passou a atender **Mexico, Argentina e Colombia**, alem do Brasil, com o **espanhol** como segundo idioma: a escolha do pais no primeiro acesso, o cadastro de cada pais e a tela **Sua verificacao**, com a situacao do cadastro, a recusa com reenvio e o pedido de informacao.
+
+Ainda em dezembro, entraram o **Depositar e o Sacar nos 4 paises**, no lugar das janelas antigas do Pix: valor em dolar, cotacao com cambio e taxas e a forma de cada pais (Pix, SPEI, transferencia na Argentina e PSE na Colombia). No Mexico, duas formas, com a comparacao e o passo extra da segunda. O Historico passou a mostrar a forma de cada operacao, cada pais da conta passou a ter o proprio cadastro, e sairam as telas antigas da Etherfuse.
 
 ## Autenticacao e carteira
 
@@ -75,6 +77,8 @@ O modal de transferencia:
 
 A tela de historico apresenta operacoes Pix, depositos e saques de vaults e transferencias USDC. Estados transitorios e finais devem ser exibidos de forma consistente, sem tratar uma submissao como confirmacao.
 
+Depositos e saques do Depositar e do Sacar (`GET /ramp/transactions`) aparecem com a forma de cada um: via Pix, via SPEI, por transferencia ou via PSE. O segundo filtro e a forma do pais escolhido e mostra so as operacoes dele; "Tudo" mostra as de todos os paises. O que esta em andamento aparece na cor do app: "Esperando o pagamento", "Nao confirmado" (saque sem a assinatura) ou "Processando". Tocar na linha abre o acompanhamento da operacao, que termina so com "Fechar".
+
 ## PigFi Experience: nivel, trilha e porquinhos
 
 O backend e a fonte de verdade de XP, nivel, progresso das licoes e acesso aos porquinhos. O app nao guarda progresso educacional no aparelho.
@@ -112,7 +116,7 @@ Push pelo `expo-notifications` e pelo Expo Push Service. O backend decide o que 
 
 **Canais do Android**, criados na abertura do app, antes do pedido de permissao: `movimentacoes` (alta), `conta` (alta), `chama-trilha` (padrao) e `novidades` (baixa). Push sem canal cai em `movimentacoes` (`defaultChannel` no app.json).
 
-**Toque e botoes.** O toque e o botao da notificacao (categoria mandada pelo backend: "Ver carteira", "Ver no historico", "Resgatar"...) abrem a rota interna de `data.url`, so depois da sessao desbloqueada. Com o app aberto, o banner aparece e o push de transacao atualiza saldo e historico. O toque numa notificacao do cadastro abre a Sua verificacao; a de aprovado abre o Depositar ou o Sacar quando a pessoa tinha tentado um deles antes do cadastro (`lib/notifications/responses.ts`).
+**Toque e botoes.** O toque e o botao da notificacao (categoria mandada pelo backend: "Ver carteira", "Ver no historico", "Resgatar"...) abrem a rota interna de `data.url`, so depois da sessao desbloqueada. Com o app aberto, o banner aparece e o push de transacao atualiza saldo e historico. O toque numa notificacao do cadastro abre a Sua verificacao; a de aprovado abre o Depositar ou o Sacar quando a pessoa tinha tentado um deles antes do cadastro (`lib/notifications/responses.ts`). Os botoes do cadastro ("Depositar", "Ver detalhes", "Responder") seguem o idioma do app, e o aparelho e registrado com o idioma, de novo a cada troca: os avisos do cadastro chegam no idioma escolhido.
 
 **Saida da conta.** O aparelho sai do push da conta antes do logout do Privy.
 
@@ -124,31 +128,31 @@ Telas em `app/country`, por cima das abas, e textos no namespace `locale`. Refer
 
 **Idioma.** Portugues do Brasil e espanhol (`lib/i18n`). Ate a pessoa escolher, vale o do aparelho: espanhol para qualquer variante de espanhol, portugues para o resto. A troca vale na hora e e do aparelho, nao da conta. Texto que falte no espanhol aparece em portugues, nunca a chave.
 
-**Preferencias.** "Pais onde voce mora" e "Idioma". Com um cadastro aprovado ou em analise, ir para outro pais pede confirmacao: o pais novo pede o proprio cadastro, e o saldo e os porquinhos continuam iguais.
+**Preferencias.** "Pais onde voce mora" e "Idioma". Cada pais da conta tem o proprio cadastro, e a lista mostra a situacao de cada um: Aprovado, Em analise, Incompleto ou Acao necessaria. Ir para outro pais avisa o que fica no de antes: um deposito ou saque em andamento, que continua e se acompanha pelo Historico, ou um cadastro aprovado, em analise ou pela metade, que continua guardado. Chegar a um pais com o cadastro aprovado mostra, uma vez, "De volta" no topo da Carteira (`components/country/BackNotice.tsx`). O saldo e os porquinhos sao os mesmos em todos os paises.
 
 Guardado em `lib/stores/locale.store.ts` (AsyncStorage): o idioma escolhido e o pais de cada conta que entrou no aparelho, pelo id do usuario.
 
 ## Cadastro
 
-Cadastro na BlindPay de quem vai depositar e sacar. As telas ficam em `app/kyc`, por cima das abas, e os textos no namespace `kyc`, com o que cada pais troca em `kyc-mx`, `kyc-ar` e `kyc-co` (`useKycTranslation`, em `hooks/use-kyc-country.ts`). O cadastro e o do pais da conta (`lib/kyc/country.ts`); a Colombia usa o cadastro reforcado da BlindPay (`enhanced`), com a etapa Comprovantes. Referencia visual: Figma, secao "Carteira - Cadastro Pix (novo)".
+Cadastro na BlindPay de quem vai depositar e sacar. As telas ficam em `app/kyc`, por cima das abas, e os textos no namespace `kyc`, com o que cada pais troca em `kyc-mx`, `kyc-ar` e `kyc-co` (`useKycTranslation`, em `hooks/use-kyc-country.ts`). O cadastro e o do pais escolhido (`lib/kyc/country.ts`), um por pais; a Colombia usa o cadastro reforcado da BlindPay (`enhanced`), com a etapa Comprovantes. Referencia visual: Figma, secao "Carteira - Cadastro Pix (novo)".
 
-**Entrada.** Depositar e Sacar, na Carteira, abrem o sheet `components/wallet/PixRampSheet.tsx`. Com o cadastro liberado no Brasil, ele abre o deposito ou o saque pelo Pix. Sem isso, mostra o metodo do pais travado e, embaixo, a situacao do cadastro com o proximo passo: fazer ou continuar o cadastro, ver a Sua verificacao, reenviar o que foi recusado ou responder ao pedido de informacao. Fora do Brasil, a conta aprovada ve o metodo do pais como "Em breve", ate o deposito e o saque do pais chegarem. O seletor antigo da exclusao de conta segue a mesma regra (`hooks/use-pix-ramp-gate.ts`).
+**Entrada.** Depositar e Sacar, na Carteira, abrem o sheet `components/wallet/PixRampSheet.tsx`. Com o cadastro aprovado, ele abre o Depositar ou o Sacar do pais (secao Depositar e sacar). Sem isso, mostra o metodo do pais travado e, embaixo, a situacao do cadastro com o proximo passo: fazer ou continuar o cadastro, ver a Sua verificacao, reenviar o que foi recusado ou responder ao pedido de informacao. O seletor do "Sacar tudo" da exclusao de conta segue a mesma regra (`hooks/use-pix-ramp-gate.ts`).
 
 **Etapas.**
 
 1. **Seus dados:** nome (e o e-mail, quando o login nao traz), numero fiscal (CPF no Brasil, CURP no Mexico, CUIL na Argentina, numero da cedula na Colombia), data de nascimento (so maiores de 18) e endereco. No Brasil, o endereco vem do CEP pelo ViaCEP, com preenchimento a mao quando o CEP nao e achado ou a consulta falha, e quem nao sabe o CEP preenche o endereco sem ele. Fora do Brasil, o endereco e digitado, com o codigo postal obrigatorio: 5 digitos no Mexico, 4 digitos ou o CPA (C1043AAZ) na Argentina e 6 digitos na Colombia. Estado e cidade sao sempre escolhidos em listas com busca, nunca digitados, com as listas oficiais no app (`lib/kyc/places.ts`): IBGE no Brasil, INEGI no Mexico, Georef na Argentina e DIVIPOLA do DANE na Colombia.
-2. **Documento e selfie:** no Brasil, RG, CNH ou passaporte; no Mexico, INE, carteira de motorista ou passaporte; na Argentina, DNI, carteira de motorista ou passaporte; na Colombia, cedula de cidadania, cedula de estrangeiro ou passaporte (a BlindPay nao aceita a carteira de motorista de la). Do passaporte, so a pagina com a foto. Camera do proprio app (`expo-camera`, sem microfone e sem galeria), com moldura; a foto sai recortada na moldura e reduzida ate caber no limite do servidor. RG e CNH tambem podem ir pelo PDF da versao digital do gov.br, que vale como frente e verso (ate 3 MB). Cada foto e conferida antes de ir; confirmada, vai na hora ao servidor (`POST /ramp/upload`) e sai do aparelho.
+2. **Documento e selfie:** no Brasil, RG, CNH ou passaporte; no Mexico, INE, carteira de motorista ou passaporte; na Argentina, DNI, carteira de motorista ou passaporte; na Colombia, cedula de cidadania, cedula de estrangeiro ou passaporte (a BlindPay nao aceita a carteira de motorista de la). Do passaporte, so a pagina com a foto. Camera do proprio app (`expo-camera`, sem microfone e sem galeria), com moldura; a foto sai recortada na moldura e reduzida ate caber no limite do servidor. RG e CNH tambem podem ir pelo PDF da versao digital do gov.br, que vale como frente e verso (ate 3 MB). Cada foto e conferida pela pessoa e, ao confirmar, passa por uma pre-analise no servidor (`POST /ramp/upload/analyze`): boa, ou sem resposta em 20 segundos, segue; com um ponto de atencao ou um problema, a tela mostra o aviso, e a pessoa tira outra ou usa a mesma. Depois vai ao servidor (`POST /ramp/upload`) e sai do aparelho.
 3. **Comprovantes** (so na Colombia): o comprovante de endereco, com o tipo e a foto ou o PDF; de onde vem o dinheiro, com um comprovante; e a finalidade do uso ("Outro" pede a explicacao). O arquivo vai ao servidor assim que e escolhido; acima de 3 MB, sai do aparelho na hora e a pessoa recebe o aviso (`lib/kyc/proof-files.ts`).
 4. **Conta dos saques** (`lib/kyc/bank-account.ts`): a chave Pix no Brasil (o CPF do cadastro, e-mail, celular ou chave aleatoria); a CLABE de 18 digitos, com o digito verificador, no Mexico; o CBU ou o CVU de 22 digitos, ou o alias, na Argentina; e, na Colombia, o banco numa lista com busca, o tipo (poupanca ou corrente) e o numero. Fora do Brasil, o titular e o nome do cadastro, e a BlindPay confere a conta no envio.
 5. **Revisar e enviar:** resumo com "Editar" em cada bloco e os termos da BlindPay, na pagina dela aberta dentro do app; o aceite vale para um envio so.
 
 **Envio** (`lib/kyc/submit.ts`), em passos: o cadastro na BlindPay (criado ou, se recusado, refeito por `resubmit`), a conta dos saques e a carteira Stellar. Cada passo confere antes se ja foi feito: parar no meio (sem internet, app fechado, biometria cancelada) e tentar de novo continua do que faltou, sem duplicar. No Brasil, sem o CEP, o app procura o CEP pelo endereco no ViaCEP antes do envio; sem certeza, o envio para e pede para conferir a rua e o bairro ou informar o CEP. Quando a carteira ainda nao aceita a moeda da BlindPay, o app pede a biometria e assina a autorizacao no aparelho. A tela Enviado mostra o andamento e, com as notificacoes desligadas, o convite para ativa-las.
 
-**Rascunho** (`lib/stores/kyc-draft.store.ts`). O que foi preenchido fica no SecureStore, com a conta como dona: outra conta nunca o le. O rascunho e de um pais: ao abrir o cadastro em outro pais, o de antes sai. "Continuar de onde parei" retoma na tela que falta (`hooks/use-kyc-flow.ts`). Das fotos e dos arquivos, o rascunho guarda so os links devolvidos pelo servidor; do ultimo envio, um retrato, para a revisao do reenvio mostrar o que mudou. Ele sai quando a situacao chega aprovada, na saida da conta e na exclusao de conta.
+**Rascunho** (`lib/stores/kyc-draft.store.ts`). O que foi preenchido fica no SecureStore, com a conta como dona: outra conta nunca o le. Ha um rascunho por pais: comecar o cadastro de outro pais nao apaga o do primeiro. "Continuar de onde parei" retoma na tela que falta (`hooks/use-kyc-flow.ts`). Das fotos e dos arquivos, o rascunho guarda so os links devolvidos pelo servidor; do ultimo envio, um retrato, para a revisao do reenvio mostrar o que mudou. Ele sai quando o cadastro do pais e aprovado, na saida da conta e na exclusao de conta.
 
 ## Sua verificacao
 
-Situacao do cadastro (`lib/kyc/situation.ts`, lida por `hooks/use-kyc-situation.ts`): sem cadastro, pela metade, em analise, aprovado, recusado ou com pedido de informacao. Sai do cadastro na BlindPay, da situacao dele e do rascunho no aparelho, no pais do cadastro feito ou, sem cadastro, no da conta. Referencia visual: Figma, telas 43 a 47.
+Situacao do cadastro (`lib/kyc/situation.ts`, lida por `hooks/use-kyc-situation.ts`): sem cadastro, pela metade, em analise, aprovado, recusado ou com pedido de informacao. Sai do cadastro na BlindPay, da situacao dele e do rascunho no aparelho, no pais escolhido: toda leitura e todo envio levam o pais. Referencia visual: Figma, telas 43 a 47.
 
 **Onde aparece.**
 
@@ -164,24 +168,46 @@ No aprovado, o botao segue a acao que a pessoa tentou antes do cadastro, Deposit
 - recusa definitiva (fraude, adulteracao, sancoes, cadastro duplicado, menor de 18 anos e outras): sem reenvio, com o metodo indisponivel e o atendimento;
 - motivo desconhecido, ou sem codigo: o cadastro inteiro e revisto e reenviado.
 
+Na recusa de uma foto, "Sua foto" mostra a que foi enviada, por um link do servidor que vale 1 hora (`GET /ramp/receiver/files/:item`); sem o link, a ilustracao.
+
 **Reenvio** (`lib/kyc/resend.ts`). As telas de cada item abrem por cima da Sua verificacao; o X e o voltar voltam a ela. No fim, a revisao marca o que mudou desde o ultimo envio (`lib/kyc/sent.ts`) e pede o aceite dos termos de novo: o `resubmit` da BlindPay manda o cadastro inteiro. O aviso quase nunca diz o lado do documento com problema; sem isso, vao a frente e o verso.
 
 **Pedido de informacao** (`lib/kyc/rfi.ts`). O compliance da BlindPay pede de novo um ou mais itens, com prazo: com depositos e saques suspensos ate a resposta, ou com eles ativos. A Sua verificacao lista o que foi pedido, e "Responder" abre a resposta (`app/info-request.tsx`): o pedido e lido de novo ao abrir (`GET /ramp/receiver/rfi`), cada secao vem com os campos dela (lista, texto, foto ou PDF) e tudo vai de uma vez (`POST /ramp/receiver/rfi`). Os textos da BlindPay vem em ingles: o comprovante de endereco e a profissao tem o texto do app, e o resto aparece como veio. Texto fora do formato pedido e acusado no campo antes do envio, e a tela rola ate o primeiro campo com aviso. Respondido, o cadastro volta a em analise, com a data da resposta; respondido em outro aparelho, a BlindPay marca o pedido como respondido e o app mostra igual.
 
 **Atendimento.** A recusa e o metodo indisponivel trazem "Fale com o atendimento", que abre a conversa com o PigFi no WhatsApp (`lib/support.ts`).
 
-**Avisos no aparelho** (`lib/stores/kyc-notice.store.ts`, AsyncStorage, por conta): se o aviso de aprovado ainda vai aparecer, a acao tentada antes do cadastro e as datas do ultimo reenvio e da ultima resposta (o servidor guarda so a do primeiro envio). Nada do cadastro em si; sai na exclusao da conta.
+**Avisos no aparelho** (`lib/stores/kyc-notice.store.ts`, AsyncStorage, por conta e pais; a acao tentada, por conta): se o aviso de aprovado ainda vai aparecer, a acao tentada antes do cadastro e as datas do ultimo reenvio e da ultima resposta (o servidor guarda so a do primeiro envio). Nada do cadastro em si; sai na exclusao da conta.
 
-## Etherfuse e ramp
+## Depositar e sacar
 
-O app possui telas e contratos para:
+O app le do backend o que existe em cada pais para a conta (`GET /ramp/capabilities`): as formas, os limites, o prazo e o cadastro exigido. A configuracao muda sem versao nova do app. O app nao sabe qual parceiro atende: so o pais, a forma e os valores (`lib/api/ramp.ts`). As rotas antigas do Pix (`/ramp/onramp`, `/ramp/offramp`) ficam para o app que esta nas lojas; este nao as chama mais. Referencia visual: Figma, telas 50 a 53.
 
-- criacao e consulta de cliente;
-- formulario KYC e envio de documentos por URL pre-assinada;
-- aceite de termos e acordos;
-- sincronizacao de contas bancarias;
-- cotacao, criacao e acompanhamento de ordens de on/off ramp;
-- criacao de trustline e assinatura de XDR de off-ramp.
+**Depositar** (`components/wallet/deposit/DepositSheet.tsx`). Valor em dolar, com atalhos e a faixa da configuracao. A cotacao mostra quanto se paga na moeda do pais, o cambio e as taxas, com a subtela "Cambio e taxas"; vencida, pede outra. Na Colombia, antes da cotacao, o banco de onde sai o dinheiro (lista com busca) e o celular de quem paga (`lib/ramp/pse.ts`). Criado o deposito, as instrucoes de cada forma:
+
+- Pix: o QR, desenhado no aparelho a partir do copia e cola, e o copia e cola;
+- SPEI (Mexico): a CLABE e o valor exato;
+- Argentina: a conta de destino e o valor exato;
+- PSE (Colombia): a pagina do banco dentro do app, com "Abrir no navegador".
+
+O acompanhamento segue com a janela fechada e e consultado de novo a cada 4 segundos: esperando o pagamento, processando, retido, concluido, falhou (com o motivo) ou estornado. Quando a carteira ainda nao aceita o dolar digital do parceiro, o backend responde, antes de criar o pedido, com a autorizacao ja patrocinada (`TRUSTLINE_REQUIRED`); o app pede a biometria, assina, envia e cria o deposito de novo. A criacao espera ate 45 segundos, porque o parceiro pode demorar.
+
+**Sacar** (`components/wallet/withdraw/WithdrawSheet.tsx`). Valor em dolar, com o saldo e o minimo, e "Recebe em" com a conta do cadastro do pais (`lib/ramp/payout-account.ts`). Depois da cotacao, a biometria: o backend prepara o XDR, o app assina e o backend envia (`POST /ramp/withdrawals/:id/signature`). Estados: processando, com a previsao de chegada; concluido; falhou (o banco recusou, com "Conferir conta de saque", ou outro motivo); estornado; retido; e expirado, quando o saque fica 24 horas sem assinatura. No Pro, Sacar abre antes a escolha entre a forma do pais e "Transferir para outra carteira" (`components/wallet/withdraw/WithdrawMethodSheet.tsx`); no Lite, abre direto a forma do pais. O "Sacar tudo" da exclusao de conta usa a forma do pais.
+
+**Duas formas no Mexico** (`lib/ramp/routes.ts`, `hooks/use-route-choice.ts`). Com as duas prontas, o app pede as duas cotacoes e abre na que rende mais pela taxa: no deposito, mais dolares por peso; no saque, mais pesos por dolar. No empate, a mais rapida. A confirmacao traz a linha "Outra forma disponivel" com "Comparar", com as duas lado a lado (`components/wallet/RouteCompare.tsx`): valor, cambio, taxa, limites, prazo e cadastro. "Usar a outra forma" troca. A segunda forma pede antes o passo extra.
+
+## Passo extra do Mexico
+
+A segunda forma do Mexico pede um cadastro a mais no parceiro dela, feito dentro do app, em `app/extra-step`, por cima das abas (`lib/extra-step/flow.ts`, `hooks/use-extra-step.ts`). Os documentos do cadastro vao junto, por tras. Etapas:
+
+1. **Dados fiscais:** o RFC, que ja vem com os 10 primeiros caracteres do CURP, e a profissao, numa lista com busca. O parceiro manda 167 profissoes em ingles; a traducao fica no app, pelo codigo (`lib/kyc/occupations.ts`), e um codigo novo aparece em ingles.
+2. **Comprovante de endereco:** foto ou PDF, emitido nos ultimos 90 dias.
+3. **Selfie:** na pagina do parceiro, aberta numa janela do app pelo link que o backend gera. O link vale 2 minutos e e renovado sozinho.
+
+O que falta vem do servidor: quem saiu no meio volta a primeira etapa que falta. No fim, a situacao (`GET /ramp/kyc/MX?provider=etherfuse`): em analise; aprovado, que volta a confirmacao ja com a forma nova; recusado com correcao, que pede so o item recusado (o documento leva ao atendimento); ou recusado sem volta, e a forma sai da comparacao.
+
+**Rascunho** (`lib/stores/extra-step.store.ts`): no SecureStore, com a conta como dona. Sai na aprovacao, na recusa sem volta, na saida da conta e na exclusao.
+
+Sairam as telas antigas da Etherfuse (`app/(etherfuse-onboarding)`), que usavam a API que o parceiro removeu. A memoria delas no aparelho e apagada na abertura do app, na saida da conta e na exclusao.
 
 Na testnet atual, o ciclo completo com vaults de terceiros no DeFindex nao esta disponivel. Essa restricao deve permanecer explicita em demonstracoes e documentacao.
 

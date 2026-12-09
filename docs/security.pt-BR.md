@@ -59,10 +59,21 @@ No cadastro (BlindPay, `app/kyc`) e na resposta ao pedido de informacao (`app/in
 - O envio usa nomes fixos de arquivo: o nome do arquivo escolhido nao sai do aparelho.
 - O rascunho fica so no SecureStore, com a conta como dona, e sai na aprovacao, na saida da conta e na exclusao.
 - Para o ViaCEP saem so os 8 digitos do CEP ou, na busca pelo endereco, estado, cidade e rua: nada de numero, nome, CPF ou token.
-- A situacao do cadastro vem do servidor. No aparelho ficam so os avisos (`kyc-notice.store.ts`: aviso de aprovado, acao tentada e datas), por conta, sem dado do cadastro; saem na exclusao da conta.
+- A situacao do cadastro vem do servidor. No aparelho ficam so os avisos (`kyc-notice.store.ts`: aviso de aprovado, acao tentada e datas), por conta e pais, sem dado do cadastro; saem na exclusao da conta.
 - O motivo da recusa sai do codigo do aviso da BlindPay; a mensagem dela nao aparece.
 - O atendimento abre o WhatsApp so com o numero do PigFi: nenhum dado da pessoa vai no link.
 - Pais e idioma ficam no AsyncStorage (`locale.store.ts`), sem dado pessoal: o pais fica pelo id do usuario.
+- A pre-analise manda a foto ao servidor antes do envio (`POST /ramp/upload/analyze`); a foto continua saindo do aparelho logo depois do envio.
+- A foto recusada ("Sua foto") chega por um link do servidor que vale 1 hora e fica so na memoria: nunca e gravada no aparelho.
+- O registro do aparelho para os avisos leva o idioma do app; nenhum dado do cadastro vai nele.
+
+No Depositar, no Sacar e no passo extra do Mexico (`app/extra-step`):
+
+- O app nao sabe qual parceiro atende: recebe do backend so o pais, a forma e os valores.
+- O saque e a autorizacao do dolar digital pedem a biometria antes da assinatura; o backend so recebe a transacao assinada.
+- O rascunho do passo extra (`extra-step.store.ts`) segue as regras do rascunho do cadastro: so no SecureStore, com a conta como dona; sai na aprovacao, na recusa sem volta, na saida da conta e na exclusao.
+- A selfie e feita na pagina do parceiro, numa janela do app, pelo link que o backend gera (vale 2 minutos). A camera vale dentro dessa janela depois da permissao pedida pelo app; a imagem vai da pagina ao parceiro, e o app nao a recebe.
+- A memoria das telas antigas da Etherfuse (`smartpig-etherfuse`) e apagada na abertura do app, na saida da conta e na exclusao.
 
 ## Checklist de documentacao e release
 
