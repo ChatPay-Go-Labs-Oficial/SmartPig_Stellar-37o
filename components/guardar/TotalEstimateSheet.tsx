@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useTerms } from '@/hooks/use-terms';
 import { AssetIcon, Button3D, ListCard, V2Icon, V2Sheet } from '@/components/v2';
@@ -21,10 +22,11 @@ interface TotalEstimateSheetProps {
 /** Detalhamento do total estimado, por porquinho (Figma 10e). */
 export function TotalEstimateSheet({ visible, onClose, piggies, total, quoteTime }: TotalEstimateSheetProps) {
   const { t, p, mode } = useTerms();
+  const { t: tg } = useTranslation('guardar');
 
   // "cotação do euro" / "da criptomoeda" / "do euro e da criptomoeda"
   const quoted = (total?.assets ?? []).filter((asset) => asset !== 'USDC');
-  const quoteOf = quoted.map((asset) => t(`guardar.quoteOf.${asset}` as TermKey)).join(' e ');
+  const quoteOf = quoted.map((asset) => t(`guardar.quoteOf.${asset}` as TermKey)).join(` ${tg('and')} `);
 
   return (
     <V2Sheet
@@ -61,7 +63,7 @@ export function TotalEstimateSheet({ visible, onClose, piggies, total, quoteTime
                 key={vault.id}
                 style={styles.row}
                 accessible
-                accessibilityLabel={`${name}, ${caption}, ${value === '—' ? 'sem valor' : value}`}
+                accessibilityLabel={`${name}, ${caption}, ${value === '—' ? tg('totalSheet.noValue') : value}`}
               >
                 {asset && <AssetIcon asset={asset} size={22} round />}
                 <View style={styles.texts}>
@@ -101,7 +103,7 @@ export function TotalEstimateSheet({ visible, onClose, piggies, total, quoteTime
           </View>
         ) : null}
 
-        <Button3D label="Fechar" variant="glass" onPress={onClose} />
+        <Button3D label={tg('totalSheet.close')} variant="glass" onPress={onClose} />
       </View>
     </V2Sheet>
   );

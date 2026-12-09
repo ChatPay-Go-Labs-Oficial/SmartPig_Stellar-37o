@@ -1,9 +1,11 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Layout, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useTerms } from '@/hooks/use-terms';
 import { V2Icon } from '@/components/v2';
+import { FitText } from '@/components/v2/FitText';
 import { formatUsdV2 } from '@/lib/utils/format';
 import type { GuardarTotal } from '@/lib/utils/piggy';
 import { PiggyAmount, amountFontSize } from './PiggyAmount';
@@ -30,6 +32,7 @@ interface GuardarHeaderProps {
 function GuardarHeaderView({ topGap, total, apy, quote, onPressBreakdown }: GuardarHeaderProps) {
   const accent = useAccent();
   const { t, p } = useTerms();
+  const { t: tg } = useTranslation('guardar');
   const estimated = total?.kind === 'estimated';
 
   return (
@@ -48,7 +51,7 @@ function GuardarHeaderView({ topGap, total, apy, quote, onPressBreakdown }: Guar
           {estimated && (
             <View style={styles.estimateChip}>
               <V2Icon name="info" size={11} color={V2Colors.text} />
-              <Text style={styles.estimateText}>estimativa</Text>
+              <Text style={styles.estimateText}>{tg('estimate')}</Text>
             </View>
           )}
         </View>
@@ -71,9 +74,9 @@ function GuardarHeaderView({ topGap, total, apy, quote, onPressBreakdown }: Guar
             hitSlop={8}
           >
             {quote && (
-              <Text style={styles.quote} numberOfLines={1}>
+              <FitText style={styles.quote} containerStyle={styles.quoteBox}>
                 {quote}
-              </Text>
+              </FitText>
             )}
             <Text style={[styles.breakdown, { color: accent.base }]} numberOfLines={1}>
               {t('guardar.total.byPiggy')}
@@ -197,8 +200,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: V2Colors.success,
   },
-  quote: {
+  // A cotação diminui ou quebra a linha, sem reticências: o link fica inteiro.
+  quoteBox: {
     flexShrink: 1,
+    minWidth: 0,
+  },
+  quote: {
     fontFamily: V2Font.medium,
     fontSize: 12.5,
     color: V2Colors.textSecondary,

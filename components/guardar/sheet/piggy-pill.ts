@@ -1,4 +1,5 @@
 import type { useTerms } from '@/hooks/use-terms';
+import i18next from '@/lib/i18n';
 import type { TermKey } from '@/lib/copy/terms';
 import { formatVaultNameForMode, formatPositiveApy } from '@/lib/utils/format';
 import type { Piggy } from '@/lib/utils/piggy';
@@ -18,9 +19,7 @@ export function piggyPill(piggy: Piggy, terms: Terms, dotColor: string) {
   const rate = apy
     ? p('guardar.rate', { apy })
     : piggy.asset === 'XLM'
-      ? isPro
-        ? 'APY muito baixo'
-        : 'taxa muito baixa hoje'
+      ? i18next.t(isPro ? 'sheet.pillLowPro' : 'sheet.pillLowLite', { ns: 'guardar' })
       : null;
   return { label: rate ? `${name} · ${rate}` : name, dotColor };
 }

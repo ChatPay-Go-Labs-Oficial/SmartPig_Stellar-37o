@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -15,7 +16,8 @@ import Animated, {
 import { V2Colors, V2Font, V2Radius, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { Button3D, V2Icon, V2Spinner } from '@/components/v2';
-import { PENDING_CHECKING } from './operation-copy';
+import { currentFormatLocale, decimalSeparator } from '@/lib/i18n/format';
+import { pendingChecking } from './operation-copy';
 
 // Peças comuns dos sheets de Guardar e Tirar (Figma "Guardar · Guardar",
 // "Tirar USDC" e "Tirar euro/cripto").
@@ -40,7 +42,7 @@ interface AmountFieldProps {
   /** Casas aceitas na digitação (7 na Stellar). */
   decimals?: number;
   editable?: boolean;
-  /** "0,00" nos porquinhos; "0.00" no dólar do Depositar (Figma 50b). */
+  /** "0,00" nos porquinhos ("0.00" no México); "0.00" no dólar do Depositar (Figma 50b). */
   placeholder?: string;
   accessibilityLabel: string;
 }
@@ -58,7 +60,7 @@ export function AmountField({
   prefix,
   decimals = 7,
   editable = true,
-  placeholder = '0,00',
+  placeholder = `0${decimalSeparator(currentFormatLocale())}00`,
   accessibilityLabel,
 }: AmountFieldProps) {
   const accent = useAccent();
@@ -185,11 +187,12 @@ export function SheetFieldWarning({ message }: { message: string }) {
 
 /** "Cerca de $0.71 por ano": o valor em verde no meio da frase. */
 export function YieldHint({ value }: { value: string }) {
+  const { t } = useTranslation('guardar');
   return (
     <View style={styles.yieldRow}>
-      <Text style={styles.yieldText}>Cerca de</Text>
+      <Text style={styles.yieldText}>{t('sheet.yieldStart')}</Text>
       <Text style={styles.yieldValue}>{value}</Text>
-      <Text style={styles.yieldText}>por ano</Text>
+      <Text style={styles.yieldText}>{t('sheet.yieldEnd')}</Text>
     </View>
   );
 }
@@ -348,7 +351,7 @@ export function SheetPending({
       {checking ? (
         <View style={styles.checkingRow}>
           <V2Spinner size={16} />
-          <Text style={styles.checkingText}>{PENDING_CHECKING}</Text>
+          <Text style={styles.checkingText}>{pendingChecking()}</Text>
         </View>
       ) : note ? (
         <Text style={styles.pendingNote}>{note}</Text>
@@ -390,6 +393,7 @@ export function StepProgress({
   caption?: string;
 }) {
   const accent = useAccent();
+  const { t } = useTranslation('guardar');
   return (
     <View style={styles.steps}>
       <View style={styles.stepsTrack}>
@@ -400,7 +404,7 @@ export function StepProgress({
           />
         ))}
       </View>
-      <Text style={styles.stepsLabel}>{caption ?? `Passo ${step} de ${total} · ${label}`}</Text>
+      <Text style={styles.stepsLabel}>{caption ?? t('sheet.step', { step, total, label })}</Text>
     </View>
   );
 }

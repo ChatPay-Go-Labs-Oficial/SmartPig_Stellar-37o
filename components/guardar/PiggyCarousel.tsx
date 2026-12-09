@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import Animated, {
   interpolate,
   interpolateColor,
@@ -48,6 +49,7 @@ export function PiggyCarousel({
   onSave,
   onWithdraw,
 }: PiggyCarouselProps) {
+  const { t } = useTranslation('guardar');
   const cardWidth = Math.min(MAX_CARD, width - SIDE * 2);
   const step = cardWidth + GAP;
   const sidePadding = (width - cardWidth) / 2;
@@ -162,8 +164,8 @@ export function PiggyCarousel({
           style={styles.dots}
           accessible
           accessibilityRole="adjustable"
-          accessibilityLabel="Porquinhos"
-          accessibilityValue={{ text: `${index + 1} de ${piggies.length}` }}
+          accessibilityLabel={t('carousel.a11y')}
+          accessibilityValue={{ text: t('carousel.position', { index: index + 1, total: piggies.length }) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(event) => {
             if (event.nativeEvent.actionName === 'increment') goTo(Math.min(last, index + 1));

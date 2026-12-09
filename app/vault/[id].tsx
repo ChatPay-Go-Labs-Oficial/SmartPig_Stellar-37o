@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -50,6 +51,8 @@ export default function PiggyDetailsScreen() {
   const insets = useSafeAreaInsets();
   const accent = useAccent();
   const { t, mode, isPro } = useTerms();
+  const { t: tg } = useTranslation('guardar');
+  const { t: tc } = useTranslation('common');
   const walletAddress = useAuthStore((s) => s.walletAddress);
 
   const vaultsQuery = useVaults();
@@ -81,7 +84,7 @@ export default function PiggyDetailsScreen() {
             onPress={() => router.back()}
             style={styles.back}
             accessibilityRole="button"
-            accessibilityLabel="Voltar"
+            accessibilityLabel={tc('actions.back')}
             hitSlop={8}
           >
             <V2Icon name="chevron-left" size={22} color={V2Colors.text} />
@@ -131,7 +134,7 @@ export default function PiggyDetailsScreen() {
                   accessibilityRole="button"
                   hitSlop={8}
                 >
-                  <Text style={[styles.stateAction, { color: accent.base }]}>Tentar novamente</Text>
+                  <Text style={[styles.stateAction, { color: accent.base }]}>{tg('retry')}</Text>
                 </Pressable>
               </>
             ) : (
@@ -318,6 +321,7 @@ interface TechnicalDataProps {
  */
 function TechnicalData({ piggy, detail }: TechnicalDataProps) {
   const accent = useAccent();
+  const { t } = useTranslation('guardar');
   const strategy =
     detail?.liveInfo?.assets?.[0]?.strategies?.[0]?.address ??
     detail?.configRecord?.strategies?.[0]?.contractId ??
@@ -334,14 +338,14 @@ function TechnicalData({ piggy, detail }: TechnicalDataProps) {
       null);
 
   const rows: { label: string; value: string; copy?: string }[] = [
-    { label: 'Rede', value: isMainnetNetwork() ? 'Stellar' : 'Stellar Testnet' },
-    { label: 'Ativo', value: piggy.vault.assetSymbol },
+    { label: t('details.network'), value: isMainnetNetwork() ? 'Stellar' : 'Stellar Testnet' },
+    { label: t('details.asset'), value: piggy.vault.assetSymbol },
   ];
-  if (strategyName) rows.push({ label: 'Estratégia', value: strategyName });
-  if (strategy) rows.push({ label: 'Contrato da estratégia', value: contractShort(strategy), copy: strategy });
-  if (pool) rows.push({ label: 'Pool Blend', value: contractShort(pool), copy: pool });
+  if (strategyName) rows.push({ label: t('details.strategy'), value: strategyName });
+  if (strategy) rows.push({ label: t('details.strategyContract'), value: contractShort(strategy), copy: strategy });
+  if (pool) rows.push({ label: t('details.pool'), value: contractShort(pool), copy: pool });
   rows.push({
-    label: 'Contrato do vault',
+    label: t('details.vaultContract'),
     value: contractShort(piggy.vault.defindexVaultId),
     copy: piggy.vault.defindexVaultId,
   });
@@ -353,7 +357,7 @@ function TechnicalData({ piggy, detail }: TechnicalDataProps) {
           <V2Icon name="info" size={18} color={accent.light} />
         </View>
         <Text style={styles.cardTitle} accessibilityRole="header">
-          Dados técnicos
+          {t('details.title')}
         </Text>
       </View>
       {rows.map((row, i) => (
@@ -370,6 +374,7 @@ function contractShort(address: string): string {
 
 function TechRow({ label, value, copy, first }: { label: string; value: string; copy?: string; first: boolean }) {
   const accent = useAccent();
+  const { t } = useTranslation('guardar');
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -392,7 +397,7 @@ function TechRow({ label, value, copy, first }: { label: string; value: string; 
       </Text>
       <View style={styles.techValue}>
         <Text style={[styles.techText, copied && { color: accent.base }]} numberOfLines={1}>
-          {copied ? 'Copiado' : value}
+          {copied ? t('details.copied') : value}
         </Text>
         {copy && <V2Icon name={copied ? 'check' : 'copy'} size={14} color={accent.base} />}
       </View>
@@ -404,7 +409,7 @@ function TechRow({ label, value, copy, first }: { label: string; value: string; 
       onPress={handleCopy}
       style={[styles.techRow, !first && styles.techRowGap]}
       accessibilityRole="button"
-      accessibilityLabel={`${label}: copiar`}
+      accessibilityLabel={t('details.copyA11y', { label })}
       hitSlop={4}
     >
       {content}

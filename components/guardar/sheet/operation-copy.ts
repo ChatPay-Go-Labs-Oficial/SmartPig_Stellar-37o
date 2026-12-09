@@ -1,9 +1,13 @@
 import { Platform } from 'react-native';
+import type { ParseKeys } from 'i18next';
+import i18next from '@/lib/i18n';
 import type { OperationErrorKind } from '@/lib/guardar/operation-errors';
 import type { PiggyAsset } from '@/lib/utils/piggy';
 
 // Textos dos sheets de Guardar e Tirar, por moeda e modo. Ficam juntos aqui
-// porque variam nas duas dimensões ao mesmo tempo.
+// porque variam nas duas dimensões ao mesmo tempo. As frases estão em
+// lib/i18n/locales/<idioma>/guardar.ts (`op`), lidas no idioma do app a cada
+// chamada.
 //
 // Regras (auditoria de 15/10/2026, com o Matheus):
 // - Cada texto descreve o que de fato acontece. A assinatura da carteira é
@@ -18,10 +22,18 @@ import type { PiggyAsset } from '@/lib/utils/piggy';
 
 type Kind = 'save' | 'withdraw';
 
+/**
+ * Texto do Guardar no idioma do app, lido na hora. A chave é conferida pelo
+ * tipo; as variáveis, pelo teste dos textos (as mesmas nos dois idiomas).
+ */
+function g(key: ParseKeys<'guardar'>, vars?: Record<string, string>): string {
+  return (i18next.t as (key: string, options: object) => string)(key, { ns: 'guardar', ...vars });
+}
+
 /** "Valor em dólar" / "Valor em USDC". */
 export function amountLabel(asset: PiggyAsset | null, symbol: string, isPro: boolean): string {
-  if (isPro || !asset) return `Valor em ${symbol}`;
-  return { USDC: 'Valor em dólar', EURC: 'Valor em euro', XLM: 'Valor em criptomoeda' }[asset];
+  if (isPro || !asset) return g('op.amountIn', { symbol });
+  return g(`op.amountCoin.${asset}`);
 }
 
 // ─── Confirmação de identidade (antes de preparar) ──────────────────────────
@@ -29,18 +41,18 @@ export function amountLabel(asset: PiggyAsset | null, symbol: string, isPro: boo
 // O bloqueio de tela tem nome diferente em cada sistema: "PIN" no Android
 // (que também aceita padrão e senha), "código" no iPhone.
 const IOS = Platform.OS === 'ios';
-const LOCK = IOS ? 'o código' : 'o PIN';
 
 /** Etapa na tela enquanto o aparelho pede biometria ou bloqueio de tela. */
 export function authProgress(kind: Kind, amount: string, isPro: boolean): { title: string; caption: string } {
   if (isPro) {
     return kind === 'save'
-      ? { title: 'Confirme o depósito...', caption: `Biometria ou bloqueio de tela para depositar ${amount}` }
-      : { title: 'Confirme o resgate...', caption: `Biometria ou bloqueio de tela para resgatar ${amount}` };
+      ? { title: g('op.auth.proSaveTitle'), caption: g('op.auth.proSaveCaption', { amount }) }
+      : { title: g('op.auth.proWithdrawTitle'), caption: g('op.auth.proWithdrawCaption', { amount }) };
   }
+  const lock = g(IOS ? 'op.lockIos' : 'op.lockAndroid');
   return {
-    title: 'Confirme que é você...',
-    caption: `Use a biometria ou ${LOCK} do aparelho para ${kind === 'save' ? 'guardar' : 'tirar'} ${amount}`,
+    title: g('op.auth.liteTitle'),
+    caption: g(kind === 'save' ? 'op.auth.liteSaveCaption' : 'op.auth.liteWithdrawCaption', { lock, amount }),
   };
 }
 
@@ -54,42 +66,18 @@ export function authPrompt(
   symbol: string,
   isPro: boolean,
 ): { promptMessage: string; promptSubtitle: string; promptDescription: string } {
-  if (isPro) {
-    return kind === 'save'
-      ? {
-          promptMessage: `Confirme o depósito de ${amount}`,
-          promptSubtitle: `Depósito no vault ${symbol}`,
-          promptDescription: 'O valor sai da sua carteira para o vault.',
-        }
-      : {
-          promptMessage: `Confirme o resgate de ${amount}`,
-          promptSubtitle: `Resgate do vault ${symbol}`,
-          promptDescription: 'O valor volta para a sua carteira.',
-        };
-  }
-  return kind === 'save'
-    ? {
-        promptMessage: `Confirme para guardar ${amount}`,
-        promptSubtitle: 'Guardar no porquinho',
-        promptDescription: 'O valor sai da sua carteira para o porquinho.',
-      }
-    : {
-        promptMessage: `Confirme para tirar ${amount}`,
-        promptSubtitle: 'Tirar do porquinho',
-        promptDescription: 'O valor volta para a sua carteira.',
-      };
+  const which = isPro ? (kind === 'save' ? 'proSave' : 'proWithdraw') : kind === 'save' ? 'liteSave' : 'liteWithdraw';
+  return {
+    promptMessage: g(`op.prompt.${which}.message`, { amount }),
+    promptSubtitle: g(`op.prompt.${which}.subtitle`, { symbol }),
+    promptDescription: g(`op.prompt.${which}.description`),
+  };
 }
 
 /** Aparelho sem nenhum bloqueio de tela: a operação não segue. */
 export function deviceLockMessage(isPro: boolean): string {
-  if (IOS) {
-    return isPro
-      ? 'Ative o código do iPhone em Ajustes para autorizar a operação.'
-      : 'Para continuar, ative o código do iPhone em Ajustes.';
-  }
-  return isPro
-    ? 'Ative um bloqueio de tela no aparelho (PIN, padrão ou senha) para autorizar a operação.'
-    : 'Para continuar, ative um bloqueio de tela no celular (PIN, padrão ou senha).';
+  if (IOS) return g(isPro ? 'op.deviceLock.iosPro' : 'op.deviceLock.iosLite');
+  return g(isPro ? 'op.deviceLock.androidPro' : 'op.deviceLock.androidLite');
 }
 
 // ─── Etapas ──────────────────────────────────────────────────────────────────
@@ -98,115 +86,91 @@ export function deviceLockMessage(isPro: boolean): string {
 export function preparingProgress(kind: Kind, isPro: boolean): { title: string; caption: string } {
   if (isPro) {
     return {
-      title: 'Gerando transação...',
-      caption: kind === 'save' ? 'Preparando depósito no vault' : 'Preparando resgate do vault',
+      title: g('op.preparing.proTitle'),
+      caption: g(kind === 'save' ? 'op.preparing.proSave' : 'op.preparing.proWithdraw'),
     };
   }
   return {
-    title: 'Preparando...',
-    caption: kind === 'save' ? 'Preparando para guardar no porquinho' : 'Preparando para tirar do porquinho',
+    title: g('op.preparing.liteTitle'),
+    caption: g(kind === 'save' ? 'op.preparing.liteSave' : 'op.preparing.liteWithdraw'),
   };
 }
 
 /** Enviado: esperando a rede. */
 export function confirmingCaption(kind: Kind, isPro: boolean): string {
-  if (isPro) return 'Aguardando inclusão no ledger';
-  return kind === 'save' ? 'Levando o valor para o porquinho' : 'Enviando para a sua carteira';
+  if (isPro) return g('op.confirming.pro');
+  return g(kind === 'save' ? 'op.confirming.liteSave' : 'op.confirming.liteWithdraw');
 }
 
 /** Legenda do passo de confirmação quando passa do tempo normal. */
-export const SLOW_CAPTION = 'Está levando mais tempo que o normal. Seu dinheiro está seguro.';
+export function slowCaption(): string {
+  return g('op.slow');
+}
 
 /** Tirar com o porquinho pausado: a pausa só barra guardar (Figma 16n). */
 export function withdrawPausedNotice(isPro: boolean): string {
-  return isPro
-    ? 'Depósitos pausados neste vault. Resgates seguem disponíveis.'
-    : 'Guardar mais neste porquinho está pausado por enquanto. Tirar continua disponível.';
+  return g(isPro ? 'op.paused.pro' : 'op.paused.lite');
 }
 
 /** Tirar com o saldo deste porquinho fora da leitura. */
 export function unknownBalanceMessage(isPro: boolean): string {
-  return isPro
-    ? 'Não foi possível ler o saldo deste vault agora. Tente novamente.'
-    : 'Não conseguimos ler o saldo deste porquinho agora. Isso costuma voltar em instantes.';
+  return g(isPro ? 'op.unknownBalance.pro' : 'op.unknownBalance.lite');
 }
 
 // ─── Valor acima do saldo ────────────────────────────────────────────────────
 
 // "Disponível": no XLM, parte do saldo fica presa na reserva da conta.
 export function overBalanceMessage(kind: Kind, isPro: boolean): string {
-  if (kind === 'save') return isPro ? 'Valor acima do saldo disponível.' : 'Esse valor é maior que o seu saldo disponível.';
-  return isPro ? 'Valor acima do saldo no vault.' : 'Esse valor é maior que o guardado neste porquinho.';
+  if (kind === 'save') return g(isPro ? 'op.overBalance.savePro' : 'op.overBalance.saveLite');
+  return g(isPro ? 'op.overBalance.withdrawPro' : 'op.overBalance.withdrawLite');
 }
 
 // ─── Sucesso ─────────────────────────────────────────────────────────────────
 
 export function successCopy(kind: Kind, amount: string, isPro: boolean): { title: string; caption: string } {
-  if (kind === 'save') {
-    return isPro
-      ? { title: 'Depósito confirmado', caption: `Você depositou ${amount} no vault.` }
-      : { title: 'Valor guardado', caption: `Você guardou ${amount} no seu porquinho.` };
-  }
-  return isPro
-    ? { title: 'Resgate confirmado', caption: `Você resgatou cerca de ${amount}. O valor está na sua carteira.` }
-    : { title: 'Valor de volta na carteira', caption: `Você tirou cerca de ${amount} do porquinho.` };
+  const which = kind === 'save' ? (isPro ? 'savePro' : 'saveLite') : isPro ? 'withdrawPro' : 'withdrawLite';
+  return { title: g(`op.success.${which}.title`), caption: g(`op.success.${which}.caption`, { amount }) };
 }
 
 // ─── Erros ───────────────────────────────────────────────────────────────────
 
 // A assinatura acontece antes do envio: se ela falha, nada saiu do lugar.
 function signingMessage(kind: Kind, isPro: boolean): string {
-  if (isPro) return 'A assinatura da carteira falhou ou não respondeu a tempo. Nada foi enviado à rede. Tente novamente.';
-  return kind === 'save'
-    ? 'Não conseguimos concluir agora. Nada saiu da sua carteira. Verifique sua internet e tente de novo.'
-    : 'Não conseguimos concluir agora. Nada saiu do porquinho. Verifique sua internet e tente de novo.';
+  if (isPro) return g('op.signing.pro');
+  return g(kind === 'save' ? 'op.signing.liteSave' : 'op.signing.liteWithdraw');
 }
-
-const NETWORK_MESSAGE = 'Erro de conexão. Verifique sua internet e tente novamente.';
-const SESSION_MESSAGE = 'Sessão expirada. Saia e entre novamente no app.';
-const AUTH_MESSAGE = 'Não foi possível confirmar sua identidade. Tente novamente.';
 
 export function saveErrorMessage(kind: OperationErrorKind, asset: PiggyAsset | null, isPro: boolean): string {
   switch (kind) {
     case 'insufficient':
-      if (asset === 'EURC') return isPro ? 'Saldo de EURC insuficiente na carteira.' : 'Saldo insuficiente de euro na carteira.';
-      if (asset === 'XLM') return isPro ? 'Saldo de XLM insuficiente na carteira.' : 'Saldo insuficiente de criptomoeda na carteira.';
-      return isPro
-        ? 'Saldo de USDC insuficiente na carteira. Use "Depositar" para adicionar fundos.'
-        : 'Saldo insuficiente na carteira. Deposite pelo botão "Depositar" antes de guardar.';
+      if (asset === 'EURC') return g(isPro ? 'op.saveErrors.insufficientEurcPro' : 'op.saveErrors.insufficientEurcLite');
+      if (asset === 'XLM') return g(isPro ? 'op.saveErrors.insufficientXlmPro' : 'op.saveErrors.insufficientXlmLite');
+      return g(isPro ? 'op.saveErrors.insufficientPro' : 'op.saveErrors.insufficientLite');
     case 'network':
-      return NETWORK_MESSAGE;
+      return g('op.network');
     case 'session':
-      return SESSION_MESSAGE;
+      return g('op.session');
     case 'biometrics':
-      return AUTH_MESSAGE;
+      return g('op.authFailed');
     case 'deviceLock':
       return deviceLockMessage(isPro);
     case 'paused':
-      return isPro
-        ? 'Novos depósitos neste vault estão pausados.'
-        : 'Guardar mais neste porquinho está pausado por enquanto. Tirar continua disponível.';
+      return g(isPro ? 'op.saveErrors.pausedPro' : 'op.paused.lite');
     case 'signing':
       return signingMessage('save', isPro);
     case 'risks':
-      return isPro
-        ? 'Antes do primeiro depósito, leia e aceite os riscos deste vault.'
-        : 'Antes de guardar pela primeira vez, leia e aceite os riscos deste porquinho.';
+      return g(isPro ? 'op.saveErrors.risksPro' : 'op.saveErrors.risksLite');
     case 'risksMissing':
-      return isPro
-        ? 'Depósitos indisponíveis: este vault ainda não tem divulgação de riscos publicada.'
-        : 'Guardar neste porquinho não está disponível agora. Tente mais tarde.';
+      return g(isPro ? 'op.saveErrors.risksMissingPro' : 'op.saveErrors.risksMissingLite');
     default:
-      return isPro
-        ? 'Não foi possível processar o depósito. Tente novamente em instantes.'
-        : 'Não foi possível guardar agora. Tente novamente em instantes.';
+      return g(isPro ? 'op.saveErrors.genericPro' : 'op.saveErrors.genericLite');
   }
 }
 
 export function withdrawErrorMessage(kind: OperationErrorKind, isPro: boolean): string {
   switch (kind) {
     case 'biometrics':
-      return AUTH_MESSAGE;
+      return g('op.authFailed');
     case 'deviceLock':
       return deviceLockMessage(isPro);
     case 'signing':
@@ -214,42 +178,33 @@ export function withdrawErrorMessage(kind: OperationErrorKind, isPro: boolean): 
     // "Saldo insuficiente" no resgate costuma ser o vault sem dinheiro livre,
     // não a pessoa: o saldo dela é o teto do campo. O texto vale para as duas.
     case 'insufficient':
-      return isPro
-        ? 'O vault não conseguiu executar este resgate agora (saldo ou liquidez). Tente um valor menor ou mais tarde. Nada saiu do vault.'
-        : 'O porquinho não conseguiu liberar esse valor agora. Tente um valor menor ou volte mais tarde. Nada foi tirado.';
+      return g(isPro ? 'op.withdrawErrors.insufficientPro' : 'op.withdrawErrors.insufficientLite');
     case 'liquidity':
       return liquidityMessage(isPro);
     case 'network':
-      return NETWORK_MESSAGE;
+      return g('op.network');
     case 'session':
-      return SESSION_MESSAGE;
+      return g('op.session');
     default:
-      return isPro
-        ? 'Não foi possível processar o resgate. Tente novamente em instantes.'
-        : 'Não foi possível tirar agora. Tente novamente em instantes.';
+      return g(isPro ? 'op.withdrawErrors.genericPro' : 'op.withdrawErrors.genericLite');
   }
 }
 
 /** Sem a moeda na carteira (Figma 08m). No Lite a troca ainda não existe. */
 export function noFundsMessage(asset: PiggyAsset | null, symbol: string, isPro: boolean): string {
-  if (isPro) return `Sem saldo de ${symbol} disponível na carteira. Use o swap para obter ${symbol}.`;
+  if (isPro) return g('op.noFunds.pro', { symbol });
   // No XLM o saldo pode existir e estar todo preso na reserva da conta.
-  const coin = asset === 'XLM' ? 'criptomoeda disponível' : 'euro';
-  return `Você não tem ${coin} na carteira. A troca de moedas chega em breve.`;
+  return g(asset === 'XLM' ? 'op.noFunds.liteCrypto' : 'op.noFunds.liteCoin');
 }
 
 /** Sem dinheiro livre no porquinho: a operação falha na hora e nada sai. */
 export function liquidityMessage(isPro: boolean): string {
-  return isPro
-    ? 'Liquidez insuficiente no vault para este resgate agora. Tente um valor menor ou mais tarde. Nada saiu do vault.'
-    : 'O porquinho não tem dinheiro livre suficiente para esse valor agora. Tente um valor menor ou volte mais tarde. Nada foi tirado.';
+  return g(isPro ? 'op.liquidity.pro' : 'op.liquidity.lite');
 }
 
 /** Na revisão do Tirar (euro e cripto): o que acontece se faltar liquidez. */
 export function liquidityNote(isPro: boolean): string {
-  return isPro
-    ? 'Sem liquidez suficiente no vault, o resgate não é executado e nada sai do vault.'
-    : 'Se o porquinho não tiver dinheiro livre suficiente agora, a operação não acontece e nada é tirado.';
+  return g(isPro ? 'op.liquidityNote.pro' : 'op.liquidityNote.lite');
 }
 
 // ─── Depois do envio ─────────────────────────────────────────────────────────
@@ -257,17 +212,13 @@ export function liquidityNote(isPro: boolean): string {
 // saiu" é seguro de afirmar; sem confirmação, não é.
 
 export function failedMessage(kind: Kind, isPro: boolean): string {
-  if (kind === 'save') {
-    return isPro
-      ? 'A transação não foi concluída e nada saiu da sua carteira. Tente novamente.'
-      : 'Não deu certo e nada saiu da sua carteira. Tente novamente.';
-  }
-  return isPro
-    ? 'O resgate não foi concluído e nada saiu do vault. Tente novamente.'
-    : 'Não deu certo e nada saiu do porquinho. Tente novamente.';
+  if (kind === 'save') return g(isPro ? 'op.failed.savePro' : 'op.failed.saveLite');
+  return g(isPro ? 'op.failed.withdrawPro' : 'op.failed.withdrawLite');
 }
 
-export const PENDING_TITLE = 'Ainda confirmando';
+export function pendingTitle(): string {
+  return g('op.pendingTitle');
+}
 
 /**
  * Enviado e sem confirmação no prazo. A transação é atômica: ou o valor muda
@@ -277,22 +228,16 @@ export const PENDING_TITLE = 'Ainda confirmando';
  * o app não sabe se a transação saiu do aparelho.
  */
 export function pendingCaption(kind: Kind, isPro: boolean): string {
-  if (isPro) {
-    return kind === 'save'
-      ? 'Sem confirmação da rede ainda. A transação é atômica: ou o depósito entra no vault, ou nada sai da carteira. Pode fechar; confira o saldo antes de reenviar.'
-      : 'Sem confirmação da rede ainda. A transação é atômica: ou o resgate chega na carteira, ou nada sai do vault. Pode fechar; confira o saldo antes de reenviar.';
-  }
-  return kind === 'save'
-    ? 'Ainda não recebemos a confirmação da rede. Seu dinheiro não se perde: ou ele entra no porquinho, ou continua na sua carteira. Pode fechar; confira o saldo antes de tentar de novo.'
-    : 'Ainda não recebemos a confirmação da rede. Seu dinheiro não se perde: ou ele chega na sua carteira, ou continua no porquinho. Pode fechar; confira o saldo antes de tentar de novo.';
+  if (isPro) return g(kind === 'save' ? 'op.pending.savePro' : 'op.pending.withdrawPro');
+  return g(kind === 'save' ? 'op.pending.saveLite' : 'op.pending.withdrawLite');
 }
 
 /** Linha de estado enquanto o app segue verificando, depois do prazo normal. */
-export const PENDING_CHECKING = 'Verificando a confirmação...';
+export function pendingChecking(): string {
+  return g('op.checking');
+}
 
 /** O acompanhamento acabou sem resposta (a legenda acima já diz o que fazer). */
 export function pendingGaveUp(isPro: boolean): string {
-  return isPro
-    ? 'Sem resposta da rede até agora. Confira o saldo do vault e da carteira em alguns minutos.'
-    : 'Não recebemos resposta até agora. Confira o saldo daqui a alguns minutos.';
+  return g(isPro ? 'op.gaveUp.pro' : 'op.gaveUp.lite');
 }
