@@ -764,10 +764,6 @@ export const kyc: Translation<typeof pt> = {
       resume: 'Continuar el registro',
       details: 'Ver detalles',
       answer: 'Enviar información',
-      soon: 'Próximamente',
-      soonMessage:
-        'Tu registro está aprobado. El depósito y el retiro en tu país llegan pronto.',
-      understood: 'Entendido',
     },
   },
 };

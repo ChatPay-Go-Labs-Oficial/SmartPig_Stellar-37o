@@ -1,15 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { retryUnlessClientError } from '@/lib/api/errors';
 import * as rampApi from '@/lib/api/ramp';
-import { FINAL_RAMP_STATUSES, type DepositQuoteRequest, type RampOrder } from '@/lib/api/ramp';
+import {
+  FINAL_RAMP_STATUSES,
+  type DepositQuoteRequest,
+  type RampOrder,
+  type WithdrawalQuoteRequest,
+} from '@/lib/api/ramp';
 
 export const rampKeys = {
   capabilities: ['ramp', 'capabilities'] as const,
   deposit: (id: string) => ['ramp', 'deposit', id] as const,
+  withdrawal: (id: string) => ['ramp', 'withdrawal', id] as const,
 };
 
 /** De quanto em quanto tempo a operação em andamento é consultada. */
 const ORDER_POLL_MS = 4000;
+
+/** Consulta de novo enquanto a operação não chega a um estado final. */
+function pollUntilFinal(data: RampOrder | undefined): number | false {
+  return data?.status && FINAL_RAMP_STATUSES.has(data.status) ? false : ORDER_POLL_MS;
+}
 
 /**
  * O que existe em cada país para a conta. A configuração muda sem versão nova
@@ -52,9 +63,26 @@ export function useDepositOrder(id: string | null) {
     queryFn: () => rampApi.getDeposit(id!),
     enabled: !!id,
     retry: retryUnlessClientError,
-    refetchInterval: (query) => {
-      const status = (query.state.data as RampOrder | undefined)?.status;
-      return status && FINAL_RAMP_STATUSES.has(status) ? false : ORDER_POLL_MS;
-    },
+    refetchInterval: (query) => pollUntilFinal(query.state.data),
+  });
+}
+
+export function useWithdrawalQuote() {
+  return useMutation({
+    mutationFn: (dto: WithdrawalQuoteRequest) => rampApi.quoteWithdrawal(dto),
+  });
+}
+
+/**
+ * O saque em acompanhamento, como o depósito: só com a janela aberta. O
+ * backend confere com o parceiro a cada consulta.
+ */
+export function useWithdrawalOrder(id: string | null) {
+  return useQuery({
+    queryKey: rampKeys.withdrawal(id ?? ''),
+    queryFn: () => rampApi.getWithdrawal(id!),
+    enabled: !!id,
+    retry: retryUnlessClientError,
+    refetchInterval: (query) => pollUntilFinal(query.state.data),
   });
 }

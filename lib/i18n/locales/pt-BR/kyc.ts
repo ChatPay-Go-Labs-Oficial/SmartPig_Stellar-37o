@@ -889,11 +889,6 @@ export const kyc = {
       // 44c (botão) e 45n (link): do Figma, fora das variáveis; em espanhol e
       // nos outros países, Fora do Figma.
       answer: 'Enviar informações',
-      // Fora do Figma: conta aprovada fora do Brasil, até o depósito e o saque
-      // do país chegarem (Etapas 2 e 3 da Tranche 2).
-      soon: 'Em breve',
-      soonMessage: 'Seu cadastro está aprovado. O depósito e o saque no seu país chegam em breve.',
-      understood: 'Entendi',
     },
   },
 } as const;

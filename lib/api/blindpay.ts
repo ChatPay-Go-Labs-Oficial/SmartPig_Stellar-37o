@@ -219,8 +219,17 @@ export async function createReceiver(
   return data;
 }
 
-export async function getReceiver(userId: string): Promise<BlindPayReceiverRecord> {
-  const { data } = await apiClient.get('/ramp/receiver');
+/**
+ * O cadastro da conta. Sem país, o backend escolhe (o do Brasil, quando há
+ * mais de um); com país, o cadastro daquele país.
+ */
+export async function getReceiver(
+  userId: string,
+  country?: string,
+): Promise<BlindPayReceiverRecord> {
+  const { data } = await apiClient.get('/ramp/receiver', {
+    params: country ? { country } : undefined,
+  });
   return data;
 }
 

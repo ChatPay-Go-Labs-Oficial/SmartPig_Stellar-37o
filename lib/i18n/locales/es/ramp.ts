@@ -1,7 +1,7 @@
 import type { Translation } from '../../types';
 import type { ramp as base } from '../pt-BR/ramp';
 
-/** Depositar en los 4 países, en español (textos del Figma, grupo `depositar/`). */
+/** Depositar y Retirar en los 4 países, en español (textos del Figma, grupos `depositar/` y `sacar/`). */
 export const ramp: Translation<typeof base> = {
   steps: {
     label: 'Paso {{step}} de {{total}} · {{name}}',
@@ -9,6 +9,7 @@ export const ramp: Translation<typeof base> = {
     payer: 'Datos',
     confirm: 'Confirmar',
     pay: 'Pagar',
+    authorize: 'Autorizar',
   },
 
   deposit: {
@@ -177,6 +178,131 @@ export const ramp: Translation<typeof base> = {
       },
       support: 'Hablar con soporte',
       close: 'Cerrar',
+    },
+  },
+
+  withdraw: {
+    title: 'Retirar con Pix',
+    title_spei: 'Retirar con SPEI',
+    title_transfers: 'Retirar por transferencia',
+    title_ach_cop: 'Retirar por transferencia',
+
+    available: 'Saldo disponible: {{balance}} · mínimo {{min}}',
+    receivesIn: 'Recibe en',
+    aboveBalance: 'El monto es mayor que tu saldo.',
+    quoteFailed: 'No fue posible preparar el retiro ahora. Inténtalo de nuevo en unos instantes.',
+    account: {
+      pix: '{{type}} · {{key}}',
+      pixTypes: {
+        cpf: 'CPF',
+        email: 'Correo electrónico',
+        phone: 'Celular',
+        evp: 'Clave aleatoria',
+      },
+      clabe: 'CLABE · {{clabe}}',
+      transfers: '{{type}} · {{account}}',
+      transfersTypes: {
+        CBU: 'CBU',
+        CVU: 'CVU',
+        ALIAS: 'Alias',
+      },
+      achCop: '{{bank}} · {{kind}} · {{last}}',
+      kinds: {
+        saving: 'Ahorros',
+        checking: 'Corriente',
+      },
+      unknown: 'Clave Pix del registro',
+      unknown_spei: 'CLABE del registro',
+      unknown_transfers: 'Cuenta del registro',
+      unknown_ach_cop: 'Cuenta del registro',
+    },
+
+    confirm: {
+      intro: 'Revisa antes de retirar.',
+      youSend: 'Envías',
+      youGet: 'Recibes',
+      cta: 'Confirmar retiro',
+      failed: 'No fue posible preparar el retiro ahora. Inténtalo de nuevo en unos instantes.',
+    },
+    limit: 'Límite por retiro',
+
+    preparing: 'Preparando tu retiro…',
+    authorizing: 'Confirma con tu biometría…',
+    authorizingCaption: 'Usa la biometría o el bloqueo de pantalla para autorizar.',
+    authPrompt: 'Confirma el retiro',
+    authDescription: 'Autoriza el retiro de {{amount}}.',
+
+    status: {
+      processing: {
+        title: 'Enviando tu retiro',
+        soon: 'Llega a tu cuenta en pocos minutos.',
+        minutes_one: 'Llega a tu cuenta en hasta {{count}} minuto.',
+        minutes_other: 'Llega a tu cuenta en hasta {{count}} minutos.',
+        hours_one: 'Llega a tu cuenta en hasta {{count}} hora.',
+        hours_other: 'Llega a tu cuenta en hasta {{count}} horas.',
+        days_one: 'Llega a tu cuenta en hasta {{count}} día hábil.',
+        days_other: 'Llega a tu cuenta en hasta {{count}} días hábiles.',
+      },
+      completed: {
+        title: 'Retiro completado',
+        caption: '{{amount}} se enviaron a tu cuenta.',
+      },
+      onHold: {
+        title: 'Retiro en revisión',
+        caption: 'Nuestro socio de pagos lo está revisando. No necesitas hacer nada: te avisamos cuando termine.',
+      },
+      bankRejected: {
+        title: 'El banco rechazó el retiro',
+        caption: 'Revisa los datos de tu cuenta para retiros e inténtalo de nuevo.',
+        cta: 'Revisar cuenta para retiros',
+      },
+      failed: {
+        title: 'No fue posible completar el retiro',
+        caption: 'Habla con soporte para resolverlo.',
+      },
+      refunded: {
+        title: 'El monto volvió a tu billetera',
+        caption: 'El retiro no se completó. Los {{amount}} están de vuelta en tu billetera.',
+      },
+      expired: {
+        title: 'Retiro cancelado',
+        caption: 'El retiro no se confirmó en 24 horas. No salió nada de tu billetera.',
+        cta: 'Hacer otro retiro',
+      },
+      noAccount: {
+        title: 'Falta la cuenta para recibir',
+        caption: 'Para retirar, registra la clave Pix que recibirá el dinero.',
+        caption_spei: 'Para retirar, registra la CLABE que recibirá el dinero.',
+        caption_transfers: 'Para retirar, registra el CBU, CVU o alias que recibirá el dinero.',
+        caption_ach_cop: 'Para retirar, registra la cuenta bancaria que recibirá el dinero.',
+        cta: 'Registrar cuenta',
+      },
+      unavailable: {
+        title: 'Retiro no disponible ahora',
+        caption: 'El retiro con Pix no está disponible por ahora. Inténtalo más tarde.',
+        caption_spei: 'El retiro con SPEI no está disponible por ahora. Inténtalo más tarde.',
+        caption_transfers: 'El retiro por transferencia no está disponible por ahora. Inténtalo más tarde.',
+        caption_ach_cop: 'El retiro por transferencia no está disponible por ahora. Inténtalo más tarde.',
+      },
+      rejected: {
+        title: 'El retiro no fue aceptado',
+        caption: 'Habla con soporte para entender el motivo.',
+      },
+    },
+
+    method: {
+      title: 'Retirar',
+      label: 'Pix (BRL)',
+      label_spei: 'SPEI (MXN)',
+      label_transfers: 'Transferencia (ARS)',
+      label_ach_cop: 'Transferencia (COP)',
+      description: 'Recibe en tu cuenta por Pix',
+      description_spei: 'Recibe en tu cuenta por SPEI',
+      description_transfers: 'Recibe en tu cuenta por transferencia',
+      description_ach_cop: 'Recibe en tu cuenta por transferencia',
+      approved: 'Aprobado',
+      transfer: 'Transferir a otra billetera',
+      transferDescription: 'Envía USDC a otra dirección de la red',
     },
   },
 };

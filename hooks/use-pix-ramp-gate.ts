@@ -5,12 +5,12 @@ import { useAuthStore } from '@/lib/stores/auth.store';
 import { useBlindPayReceiver, useKycStatus } from '@/lib/queries/blindpay.queries';
 
 /**
- * Porta de entrada do Pix (depósito e saque via BlindPay).
+ * Porta de entrada do saque para a conta do cadastro, na forma do país.
  *
  * Quem ainda não tem conta bancária + carteira cadastradas, ou não está com o
  * KYC liberado, vai para o cadastro ou para a Sua verificação em vez de abrir
- * o modal de ramp. Usado pelo seletor V1 da exclusão de conta; a Carteira tem
- * o próprio sheet (PixRampSheet).
+ * o saque. Usado pelo seletor V1 da exclusão de conta; a Carteira tem o
+ * próprio sheet (PixRampSheet).
  *
  * `enabled` controla quando as consultas rodam (ex.: só com o seletor aberto).
  */
@@ -54,10 +54,7 @@ export function usePixRampGate(enabled: boolean) {
     // registros de pé, e mandar esse usuário para o modal de ramp só produz um
     // erro cru vindo da BlindPay lá na frente. A Sua verificação mostra a
     // situação, ou leva ao cadastro quando ele parou no meio.
-    // O Pix em reais é só do Brasil: aprovado em outro país também vai à Sua
-    // verificação, de onde Depositar e Sacar mostram o "Em breve" até o
-    // depósito e o saque do país existirem.
-    if (!hasRampAccounts || !isKycCleared || country !== 'BR') {
+    if (!hasRampAccounts || !isKycCleared) {
       router.push('/verification');
       return true;
     }
@@ -65,5 +62,5 @@ export function usePixRampGate(enabled: boolean) {
     return true;
   }
 
-  return { isLoading, kycStatus: kyc?.kycStatus, proceed };
+  return { isLoading, kycStatus: kyc?.kycStatus, country, proceed };
 }

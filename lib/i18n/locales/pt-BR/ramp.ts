@@ -1,11 +1,12 @@
 /**
- * Depositar (e, nas próximas partes, Sacar) nos 4 países. Os textos são os do
- * Figma, grupo `depositar/` da coleção "Cadastro · país e idioma"; os que ele
+ * Depositar e Sacar nos 4 países. Os textos são os do Figma, grupos
+ * `depositar/` e `sacar/` da coleção "Cadastro · país e idioma"; os que ele
  * não desenha estão marcados com "Fora do Figma".
  *
  * O que muda de país para país vai no contexto do i18next, pela forma de
- * pagamento: a chave sem sufixo é a do Pix (Brasil); `_spei` é o México,
- * `_transfers` a Argentina e `_pse` a Colômbia.
+ * pagamento: a chave sem sufixo é a do Pix (Brasil); `_spei` é o México e
+ * `_transfers` a Argentina; a Colômbia é `_pse` no depósito e `_ach_cop` no
+ * saque.
  */
 export const ramp = {
   steps: {
@@ -14,6 +15,7 @@ export const ramp = {
     payer: 'Dados',
     confirm: 'Confirmar',
     pay: 'Pagar',
+    authorize: 'Autorizar',
   },
 
   deposit: {
@@ -200,6 +202,144 @@ export const ramp = {
       },
       support: 'Falar com o atendimento',
       close: 'Fechar',
+    },
+  },
+
+  withdraw: {
+    title: 'Sacar com Pix',
+    title_spei: 'Sacar com SPEI',
+    title_transfers: 'Sacar por transferência',
+    title_ach_cop: 'Sacar por transferência',
+
+    // 51a e 51b.
+    available: 'Saldo disponível: {{balance}} · mínimo {{min}}',
+    receivesIn: 'Recebe em',
+    aboveBalance: 'O valor é maior que o seu saldo.',
+    // Fora do Figma: a cotação falhou no passo do valor.
+    quoteFailed: 'Não deu para preparar o saque agora. Tente de novo em instantes.',
+    // A conta do cadastro, como no Figma ("CPF · 123.456.789-09").
+    account: {
+      pix: '{{type}} · {{key}}',
+      pixTypes: {
+        cpf: 'CPF',
+        email: 'E-mail',
+        phone: 'Celular',
+        evp: 'Chave aleatória',
+      },
+      clabe: 'CLABE · {{clabe}}',
+      transfers: '{{type}} · {{account}}',
+      transfersTypes: {
+        CBU: 'CBU',
+        CVU: 'CVU',
+        ALIAS: 'Alias',
+      },
+      achCop: '{{bank}} · {{kind}} · {{last}}',
+      kinds: {
+        saving: 'Poupança',
+        checking: 'Corrente',
+      },
+      // Fora do Figma: cadastro antigo, sem os dados da conta guardados.
+      unknown: 'Chave Pix do cadastro',
+      unknown_spei: 'CLABE do cadastro',
+      unknown_transfers: 'Conta do cadastro',
+      unknown_ach_cop: 'Conta do cadastro',
+    },
+
+    // 51c, 51d e 51m.
+    confirm: {
+      intro: 'Confira antes de sacar.',
+      youSend: 'Você envia',
+      youGet: 'Você recebe',
+      cta: 'Confirmar saque',
+      // Fora do Figma: o aviso da 50t, no saque.
+      failed: 'Não deu para preparar o saque agora. Tente de novo em instantes.',
+    },
+    limit: 'Limite por saque',
+
+    // 51e e 51f.
+    preparing: 'Preparando seu saque…',
+    authorizing: 'Confirme com sua biometria…',
+    authorizingCaption: 'Use a biometria ou o bloqueio de tela para autorizar.',
+    // Fora do Figma: o pedido do sistema.
+    authPrompt: 'Confirme o saque',
+    authDescription: 'Autorize o saque de {{amount}}.',
+
+    // 51g a 51n.
+    status: {
+      processing: {
+        title: 'Enviando seu saque',
+        soon: 'Chega na sua conta em poucos minutos.',
+        // Fora do Figma, além de minutos e 1 dia útil: o prazo que a
+        // configuração pode trazer.
+        minutes_one: 'Chega na sua conta em até {{count}} minuto.',
+        minutes_other: 'Chega na sua conta em até {{count}} minutos.',
+        hours_one: 'Chega na sua conta em até {{count}} hora.',
+        hours_other: 'Chega na sua conta em até {{count}} horas.',
+        days_one: 'Chega na sua conta em até {{count}} dia útil.',
+        days_other: 'Chega na sua conta em até {{count}} dias úteis.',
+      },
+      completed: {
+        title: 'Saque concluído',
+        caption: '{{amount}} foram enviados para a sua conta.',
+      },
+      onHold: {
+        title: 'Saque em análise',
+        caption: 'O parceiro de pagamentos está conferindo. Não precisa fazer nada: avisamos quando terminar.',
+      },
+      bankRejected: {
+        title: 'O banco recusou o saque',
+        caption: 'Confira os dados da sua conta de saque e tente de novo.',
+        cta: 'Conferir conta de saque',
+      },
+      failed: {
+        title: 'Não deu para concluir o saque',
+        caption: 'Fale com o atendimento para resolver.',
+      },
+      refunded: {
+        title: 'O valor voltou para a sua carteira',
+        caption: 'O saque não foi concluído. Os {{amount}} estão de volta na sua carteira.',
+      },
+      expired: {
+        title: 'Saque cancelado',
+        caption: 'O saque não foi confirmado em 24 horas. Nada saiu da sua carteira.',
+        cta: 'Fazer outro saque',
+      },
+      noAccount: {
+        title: 'Falta a conta para receber',
+        caption: 'Para sacar, cadastre a chave Pix que vai receber o dinheiro.',
+        caption_spei: 'Para sacar, cadastre a CLABE que vai receber o dinheiro.',
+        caption_transfers: 'Para sacar, cadastre o CBU, CVU ou alias que vai receber o dinheiro.',
+        caption_ach_cop: 'Para sacar, cadastre a conta bancária que vai receber o dinheiro.',
+        cta: 'Cadastrar conta',
+      },
+      // Fora do Figma: os avisos 50t2 e 50t3 do Depositar, no saque.
+      unavailable: {
+        title: 'Saque indisponível agora',
+        caption: 'O saque com Pix está fora do ar por enquanto. Tente mais tarde.',
+        caption_spei: 'O saque com SPEI está fora do ar por enquanto. Tente mais tarde.',
+        caption_transfers: 'O saque por transferência está fora do ar por enquanto. Tente mais tarde.',
+        caption_ach_cop: 'O saque por transferência está fora do ar por enquanto. Tente mais tarde.',
+      },
+      rejected: {
+        title: 'O saque não foi aceito',
+        caption: 'Fale com o atendimento para entender o motivo.',
+      },
+    },
+
+    // 51o: como sacar, só no Pro.
+    method: {
+      title: 'Sacar',
+      label: 'Pix (BRL)',
+      label_spei: 'SPEI (MXN)',
+      label_transfers: 'Transferência (ARS)',
+      label_ach_cop: 'Transferência (COP)',
+      description: 'Receba na sua conta pelo Pix',
+      description_spei: 'Receba na sua conta pelo SPEI',
+      description_transfers: 'Receba na sua conta por transferência',
+      description_ach_cop: 'Receba na sua conta por transferência',
+      approved: 'Aprovado',
+      transfer: 'Transferir para outra carteira',
+      transferDescription: 'Envie USDC para outro endereço da rede',
     },
   },
 };

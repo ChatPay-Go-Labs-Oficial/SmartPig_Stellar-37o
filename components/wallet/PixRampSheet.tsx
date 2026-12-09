@@ -26,7 +26,7 @@ interface PixRampSheetProps {
   situation: KycSituation;
   country: KycCountry;
   onClose: () => void;
-  /** Liberado: o Depositar do país, ou o saque do Pix no Brasil. */
+  /** Liberado: o Depositar ou o Sacar do país. */
   onOpenRamp: () => void;
   /** Leva ao cadastro (sem cadastro, pela metade ou recusado). */
   onOpenForm: () => void;
@@ -49,9 +49,7 @@ interface PixRampSheetProps {
  * - Pedido de informação: "Enviar informações" abre a resposta; com depósitos
  *   e saques suspensos, em botão e com o "Ver detalhes" (44c), e com eles
  *   ativos, só o link (45n). Sem o pedido em mãos, só o "Ver detalhes".
- * - Fora do Figma: conta aprovada fora do Brasil mostra o Sacar do país como
- *   "Em breve", até o saque do país chegar; e a falha ao carregar a
- *   situação, com "Tentar novamente".
+ * - Fora do Figma: a falha ao carregar a situação, com "Tentar novamente".
  */
 export function PixRampSheet({
   visible,
@@ -72,9 +70,6 @@ export function PixRampSheet({
 
   const cleared =
     situation.kind === 'approved' || (situation.kind === 'info' && !situation.paused);
-  // O Depositar existe nos 4 países; o Sacar, por ora, só no Brasil.
-  const soon = cleared && country !== 'BR' && !deposit;
-  const unlocked = cleared && (country === 'BR' || deposit);
 
   const locked =
     situation.kind === 'none' || situation.kind === 'incomplete'
@@ -211,10 +206,6 @@ export function PixRampSheet({
       break;
     }
     case 'approved':
-      if (soon) {
-        card = <Text style={styles.soonText}>{t('status.ramp.soonMessage')}</Text>;
-        footer = <Button3D label={t('status.ramp.understood')} onPress={onClose} />;
-      }
       break;
     case 'error':
       card = (
@@ -246,8 +237,7 @@ export function PixRampSheet({
                   : t('status.ramp.withdrawDescription')
                 : locked
             }
-            state={unlocked ? 'open' : soon ? 'soon' : 'locked'}
-            soonLabel={t('status.ramp.soon')}
+            state={cleared ? 'open' : 'locked'}
             onPress={onOpenRamp}
           />
         )}
@@ -264,14 +254,12 @@ function RampOption({
   label,
   description,
   state,
-  soonLabel,
   onPress,
 }: {
   country: KycCountry;
   label: string;
   description: string;
-  state: 'open' | 'locked' | 'soon';
-  soonLabel: string;
+  state: 'open' | 'locked';
   onPress: () => void;
 }) {
   const accent = useAccent();
@@ -303,17 +291,7 @@ function RampOption({
           <Text style={styles.optionLabel}>{label}</Text>
           <Text style={styles.optionDescription}>{description}</Text>
         </View>
-        {state === 'soon' ? (
-          <View style={styles.soonChip}>
-            <Text style={styles.soonChipText}>{soonLabel}</Text>
-          </View>
-        ) : (
-          <V2Icon
-            name={open ? 'chevron-right' : 'lock'}
-            size={16}
-            color={V2Colors.textSecondary}
-          />
-        )}
+        <V2Icon name={open ? 'chevron-right' : 'lock'} size={16} color={V2Colors.textSecondary} />
       </Pressable>
     </View>
   );
@@ -433,25 +411,6 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 17,
     color: V2Colors.textTertiary,
-  },
-  soonChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: V2Colors.chipBorder,
-    backgroundColor: V2Colors.chip,
-  },
-  soonChipText: {
-    fontFamily: V2Font.extraBold,
-    fontSize: 12,
-    color: V2Colors.textSecondary,
-  },
-  soonText: {
-    fontFamily: V2Font.medium,
-    fontSize: 14,
-    lineHeight: 21,
-    color: V2Colors.textSecondary,
   },
   card: {
     gap: 10,

@@ -151,6 +151,51 @@ export async function getDeposit(id: string): Promise<RampOrder> {
   return data;
 }
 
+// ─── Saque ───────────────────────────────────────────────────────────────────
+
+export interface WithdrawalQuoteRequest {
+  country: RampCountry;
+  /** Quanto sai da carteira, em dólar ("10.00"). */
+  amountUsd: string;
+  provider?: RampProvider;
+}
+
+export async function quoteWithdrawal(dto: WithdrawalQuoteRequest): Promise<RampQuote> {
+  const { data } = await apiClient.post<RampQuote>('/ramp/withdrawals/quote', dto);
+  return data;
+}
+
+/**
+ * Cria o saque a partir da cotação confirmada. A mesma cotação devolve o mesmo
+ * saque: repetir a chamada não cria outro.
+ */
+export async function createWithdrawal(quoteId: string): Promise<RampOrder> {
+  const { data } = await apiClient.post<RampOrder>('/ramp/withdrawals', { quoteId });
+  return data;
+}
+
+/** A autorização do saque, assinada no aparelho; o backend paga a taxa e envia. */
+export async function signWithdrawal(id: string, signedXdr: string): Promise<RampOrder> {
+  const { data } = await apiClient.post<RampOrder>(`/ramp/withdrawals/${id}/signature`, {
+    signedXdr,
+  });
+  return data;
+}
+
+/**
+ * Uma autorização nova para um saque que ainda espera a assinatura: a anterior
+ * pode ter vencido (o parceiro pede para autorizar de novo e assinar a nova).
+ */
+export async function refreshWithdrawal(id: string): Promise<RampOrder> {
+  const { data } = await apiClient.post<RampOrder>(`/ramp/withdrawals/${id}/refresh`);
+  return data;
+}
+
+export async function getWithdrawal(id: string): Promise<RampOrder> {
+  const { data } = await apiClient.get<RampOrder>(`/ramp/withdrawals/${id}`);
+  return data;
+}
+
 // ─── Erros ───────────────────────────────────────────────────────────────────
 
 /** Códigos das rotas neutras que as telas tratam pelo nome. */

@@ -79,13 +79,18 @@ export function useKycRfi(userId: string | null) {
   });
 }
 
-/** Trata 404 (ainda sem cadastro na BlindPay) como `null`, não como erro. */
-export function useBlindPayReceiver(userId: string | null) {
+/**
+ * Trata 404 (ainda sem cadastro na BlindPay) como `null`, não como erro. Com
+ * `country`, o cadastro daquele país (a conta pode ter mais de um).
+ */
+export function useBlindPayReceiver(userId: string | null, country?: string) {
   return useQuery({
-    queryKey: blindpayKeys.receiver(userId ?? ''),
+    queryKey: country
+      ? [...blindpayKeys.receiver(userId ?? ''), country]
+      : blindpayKeys.receiver(userId ?? ''),
     queryFn: async () => {
       try {
-        return await getReceiver(userId!);
+        return await getReceiver(userId!, country);
       } catch (err: any) {
         if (err?.response?.status === 404) {
           return null;

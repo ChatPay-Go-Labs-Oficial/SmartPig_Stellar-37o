@@ -32,8 +32,11 @@ import { SwapSoonSheet } from '@/components/wallet/SwapSoonSheet';
 import { MyGiftsSheet } from '@/components/wallet/MyGiftsSheet';
 import { PixRampSheet } from '@/components/wallet/PixRampSheet';
 import { KycSituationCard, noticeSituation } from '@/components/kyc/KycSituationCard';
-import { BlindPayOfframpModal, TransferModal } from '@/components/ui';
+import { TransferModal } from '@/components/ui';
 import { DepositSheet } from '@/components/wallet/deposit/DepositSheet';
+import { WithdrawMethodSheet } from '@/components/wallet/withdraw/WithdrawMethodSheet';
+import { WithdrawSheet } from '@/components/wallet/withdraw/WithdrawSheet';
+import type { PayoutMethod } from '@/lib/api/ramp';
 import { useRampCapabilities } from '@/lib/queries/ramp.queries';
 import { SendSheet } from '@/components/wallet/SendSheet';
 import { UsernameSheet } from '@/components/profile/UsernameSheet';
@@ -43,8 +46,18 @@ import { useGiftEligibility } from '@/lib/queries/gifts.queries';
 import { attemptActivation } from '@/lib/api/wallets';
 import { lessonLockOf, type LessonLock } from '@/lib/utils/vault-access';
 import { startResend } from '@/lib/kyc/resend';
+import type { KycCountry } from '@/lib/kyc/country';
 
 type PixAction = 'deposit' | 'withdraw';
+
+/** A forma do saque de cada país, enquanto a configuração ainda não chegou. */
+const PAYOUT_METHOD_BY_COUNTRY: Record<KycCountry, PayoutMethod> = {
+  BR: 'pix',
+  MX: 'spei',
+  AR: 'transfers',
+  CO: 'ach_cop',
+};
+
 type WalletSegment = 'coins' | 'piggies';
 
 /**
@@ -99,7 +112,8 @@ export default function WalletScreen() {
   }, [vaults]);
 
   const [depositOpen, setDepositOpen] = useState(false);
-  const [offrampOpen, setOfframpOpen] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawMethodOpen, setWithdrawMethodOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [usernameOpen, setUsernameOpen] = useState(false);
@@ -146,23 +160,32 @@ export default function WalletScreen() {
   // Situação do cadastro: o cartão no topo (43k, 43l, 45a a 45e) e o crivo
   // do Depositar e do Sacar (44a a 45w).
   const kyc = useKycSituation(isFocused);
-  // O que cada país oferece para a conta: a janela do Depositar lê daqui.
-  const capabilitiesQuery = useRampCapabilities(isFocused || depositOpen);
+  // O que cada país oferece para a conta: as janelas do Depositar e do Sacar
+  // leem daqui.
+  const capabilitiesQuery = useRampCapabilities(isFocused || depositOpen || withdrawOpen);
+  const countryCapabilities = capabilitiesQuery.data
+    ? (capabilitiesQuery.data.find((c) => c.country === kyc.country) ?? null)
+    : capabilitiesQuery.isError
+      ? null
+      : undefined;
+  const payoutMethod = countryCapabilities?.withdraw.find((r) => r.available)?.method as
+    | PayoutMethod
+    | undefined;
   const showApproved = useApprovedNotice(kyc.situation, kyc.accountId);
   const kycNotice = noticeSituation(kyc.situation, showApproved);
 
-  // Com o cadastro aprovado, Depositar abre direto a forma do país, e Sacar
-  // abre direto o Pix no Brasil (o Sacar dos outros países é a parte 2 da
-  // PR); senão, o sheet com o método do país e a situação do cadastro. Um
-  // toque antes de a situação chegar fica guardado e é executado quando ela
-  // chega.
+  // Com o cadastro aprovado, Depositar e Sacar abrem direto a forma do país;
+  // no Pro, Sacar abre antes a escolha entre ela e outra carteira (51o).
+  // Senão, o sheet com o método do país e a situação do cadastro. Um toque
+  // antes de a situação chegar fica guardado e é executado quando ela chega.
   const [pendingPix, setPendingPix] = useState<PixAction | null>(null);
   const [rampSheetOpen, setRampSheetOpen] = useState(false);
   const [rampAction, setRampAction] = useState<PixAction>('deposit');
 
   function openRampModal(action: PixAction) {
     if (action === 'deposit') setDepositOpen(true);
-    else setOfframpOpen(true);
+    else if (isPro) setWithdrawMethodOpen(true);
+    else setWithdrawOpen(true);
   }
 
   function openPix(action: PixAction) {
@@ -172,13 +195,13 @@ export default function WalletScreen() {
       return;
     }
     const notice = useKycNoticeStore.getState();
-    if (situation.kind === 'approved' && (kyc.country === 'BR' || action === 'deposit')) {
+    if (situation.kind === 'approved') {
       if (kyc.accountId) notice.clearIntent(kyc.accountId);
       openRampModal(action);
       return;
     }
     // O botão do aprovado (43b e 47g) segue a ação tentada antes dele.
-    if (kyc.accountId && situation.kind !== 'approved') {
+    if (kyc.accountId) {
       notice.setIntent(kyc.accountId, action);
     }
     setRampAction(action);
@@ -408,23 +431,43 @@ export default function WalletScreen() {
         visible={depositOpen}
         onClose={() => setDepositOpen(false)}
         country={kyc.country}
-        capabilities={
-          capabilitiesQuery.data
-            ? (capabilitiesQuery.data.find((c) => c.country === kyc.country) ?? null)
-            : capabilitiesQuery.isError
-              ? null
-              : undefined
-        }
+        capabilities={countryCapabilities}
         onNeedsKyc={() => {
           setDepositOpen(false);
           router.push('/verification');
         }}
       />
-      {/* Saque: ainda a janela do V1 (parte 2 da PR). */}
-      <BlindPayOfframpModal
-        visible={offrampOpen}
-        maxAmount={usdcBalance}
-        onClose={() => setOfframpOpen(false)}
+      <WithdrawMethodSheet
+        visible={withdrawMethodOpen}
+        onClose={() => setWithdrawMethodOpen(false)}
+        method={payoutMethod ?? PAYOUT_METHOD_BY_COUNTRY[kyc.country]}
+        onSelectRamp={() => {
+          setWithdrawMethodOpen(false);
+          setWithdrawOpen(true);
+        }}
+        onSelectTransfer={() => {
+          setWithdrawMethodOpen(false);
+          setTransferOpen(true);
+        }}
+      />
+      <WithdrawSheet
+        visible={withdrawOpen}
+        onClose={() => setWithdrawOpen(false)}
+        country={kyc.country}
+        capabilities={countryCapabilities}
+        balance={usdcBalance}
+        onNeedsKyc={() => {
+          setWithdrawOpen(false);
+          router.push('/verification');
+        }}
+        onAddAccount={() => {
+          setWithdrawOpen(false);
+          router.push('/kyc');
+        }}
+        onCheckAccount={() => {
+          setWithdrawOpen(false);
+          router.push('/verification');
+        }}
       />
       <TransferModal visible={transferOpen} onClose={() => setTransferOpen(false)} />
       <SendSheet
