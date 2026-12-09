@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { randomUUID } from 'expo-crypto';
 import { usePrivy } from '@privy-io/expo';
 
@@ -24,38 +25,18 @@ import {
 type Step = 'check' | 'consent' | 'confirm' | 'running' | 'done';
 type AckKey = 'dataRetention' | 'onchainHistoryPublic' | 'irreversible';
 
-const CONFIRM_WORD = 'EXCLUIR';
-
-const STEPS: Record<'check' | 'consent' | 'confirm', { position: number; label: string }> = {
-  check: { position: 1, label: 'Verificação' },
-  consent: { position: 2, label: 'O que acontece' },
-  confirm: { position: 3, label: 'Confirmar' },
+/** O nome do passo fica em `profile.deletion.steps`. */
+const STEPS: Record<'check' | 'consent' | 'confirm', number> = {
+  check: 1,
+  consent: 2,
+  confirm: 3,
 };
 
 /**
  * O título afirma a consequência por extenso de propósito: mesmo com o detalhe
  * fechado, quem marca a caixa leu o que está confirmando.
  */
-const CONSENTS: { key: AckKey; title: string; detail: string }[] = [
-  {
-    key: 'dataRetention',
-    title: 'Seus registros de operações continuam guardados por cinco anos',
-    detail:
-      'Valores, datas e comprovantes ficam sem nenhum vínculo com você. A lei obriga a guardar por esse prazo, e nosso parceiro de pagamentos mantém os registros da verificação de identidade pelo mesmo motivo.',
-  },
-  {
-    key: 'onchainHistoryPublic',
-    title: 'Seu histórico na rede é público e permanente',
-    detail:
-      'Suas transações continuam visíveis na rede, que é pública e não depende do PigFi. A carteira é arquivada pelo provedor e desvinculada de você.',
-  },
-  {
-    key: 'irreversible',
-    title: 'A exclusão é imediata e não pode ser desfeita',
-    detail:
-      'Assim que você confirmar, a conta é encerrada na rede e seus dados são apagados. Não existe forma de voltar atrás nem de recuperar o que foi apagado.',
-  },
-];
+const CONSENTS: readonly AckKey[] = ['dataRetention', 'onchainHistoryPublic', 'irreversible'];
 
 const NO_ACKS: Record<AckKey, boolean> = {
   dataRetention: false,
@@ -75,6 +56,7 @@ interface DeleteAccountSheetProps {
  */
 export function DeleteAccountSheet({ visible, onClose }: DeleteAccountSheetProps) {
   const { mode } = useTerms();
+  const { t } = useTranslation('profile');
   const { logout } = usePrivy();
 
   const [step, setStep] = useState<Step>('check');
@@ -148,7 +130,7 @@ export function DeleteAccountSheet({ visible, onClose }: DeleteAccountSheetProps
       });
       setStep('confirm');
     } catch {
-      setError('Não foi possível iniciar a exclusão agora. Tente de novo em alguns instantes.');
+      setError(t('deletion.startError'));
     }
   }
 
@@ -156,11 +138,11 @@ export function DeleteAccountSheet({ visible, onClose }: DeleteAccountSheetProps
     setError(null);
 
     const biometrics = await authenticateWithDeviceBiometrics({
-      promptMessage: 'Confirmar exclusão da conta',
-      promptSubtitle: 'Esta ação não pode ser desfeita',
+      promptMessage: t('deletion.promptTitle'),
+      promptSubtitle: t('deletion.promptSubtitle'),
     });
     if (!biometrics.success) {
-      setError(biometrics.message ?? 'Confirmação cancelada.');
+      setError(biometrics.message ?? t('deletion.promptCancelled'));
       return;
     }
     setStep('running');
@@ -178,7 +160,7 @@ export function DeleteAccountSheet({ visible, onClose }: DeleteAccountSheetProps
     } catch {
       // Só aqui a mensagem é verdadeira: a exclusão não chegou a acontecer.
       setStep('confirm');
-      setError('Não foi possível concluir a exclusão. Nada foi apagado — tente de novo.');
+      setError(t('deletion.finishError'));
       return;
     }
 
@@ -200,7 +182,7 @@ export function DeleteAccountSheet({ visible, onClose }: DeleteAccountSheetProps
     <V2Sheet
       visible={visible}
       onClose={onClose}
-      title="Excluir minha conta"
+      title={t('deletion.title')}
       icon="alert"
       // A saga em andamento não tem cancelamento (Figma 29s/29t, sem X).
       closable={!isRunning}
@@ -222,22 +204,21 @@ export function DeleteAccountSheet({ visible, onClose }: DeleteAccountSheetProps
 
         {step === 'check' && (
           <>
-            {eligibility.isPending && <Status spinner title="Verificando sua conta..." />}
+            {eligibility.isPending && <Status spinner title={t('deletion.checking')} />}
 
             {eligibility.isError && (
               <Status
                 icon="alert"
                 color={V2Colors.error}
-                title="Não conseguimos verificar sua conta"
-                text="Tente de novo em alguns instantes."
+                title={t('deletion.checkError')}
+                text={t('deletion.checkErrorText')}
               />
             )}
 
             {!eligibility.isPending && !eligibility.isError && blockers.length > 0 && (
               <>
                 <Text style={styles.intro}>
-                  Resolva os pontos abaixo primeiro. Eles existem para o seu dinheiro não se
-                  perder.
+                  {t('deletion.blockersIntro')}
                 </Text>
                 {blockers.map((blocker, index) => (
                   <BlockerCard
@@ -254,19 +235,19 @@ export function DeleteAccountSheet({ visible, onClose }: DeleteAccountSheetProps
               <Status
                 icon="check"
                 color={V2Colors.success}
-                title="Sua conta pode ser excluída"
-                text="Não encontramos dinheiro parado nem operação em andamento."
+                title={t('deletion.ready')}
+                text={t('deletion.readyText')}
               />
             )}
 
             {!eligibility.isPending &&
               (eligible ? (
-                <Button3D label="Continuar" onPress={() => setStep('consent')} />
+                <Button3D label={t('deletion.continue')} onPress={() => setStep('consent')} />
               ) : (
                 // Sem "Continuar" desabilitado ao lado das ações dos bloqueios:
                 // duas formas iguais, uma delas morta, só disputam a leitura.
                 // Enquanto há bloqueio, verificar de novo é a ação.
-                <Button3D label="Verificar de novo" onPress={() => void eligibility.refetch()} />
+                <Button3D label={t('deletion.checkAgain')} onPress={() => void eligibility.refetch()} />
               ))}
           </>
         )}
@@ -283,9 +264,9 @@ export function DeleteAccountSheet({ visible, onClose }: DeleteAccountSheetProps
               {ackedCount} de {CONSENTS.length} confirmados
             </Text>
             <Button3D
-              label="Continuar"
+              label={t('deletion.continue')}
               loading={openRequest.isPending}
-              loadingLabel="Preparando..."
+              loadingLabel={t('deletion.preparing')}
               disabled={!allAcked}
               onPress={() => void handleOpenRequest()}
             />
@@ -302,14 +283,14 @@ export function DeleteAccountSheet({ visible, onClose }: DeleteAccountSheetProps
         )}
 
         {step === 'running' && (
-          <Status spinner title="Encerrando sua conta..." text="Removendo seus dados." />
+          <Status spinner title={t('deletion.running')} text={t('deletion.runningText')} />
         )}
         {step === 'done' && (
           <Status
             icon="check"
             color={V2Colors.success}
-            title="Conta excluída"
-            text="Até uma próxima."
+            title={t('deletion.done')}
+            text={t('deletion.doneText')}
           />
         )}
       </ScrollView>
@@ -320,7 +301,8 @@ export function DeleteAccountSheet({ visible, onClose }: DeleteAccountSheetProps
 /** Figma "passos": três trilhos e "Passo N de 3 · nome". */
 function Steps({ step }: { step: keyof typeof STEPS }) {
   const accent = useAccent();
-  const { position, label } = STEPS[step];
+  const { t } = useTranslation('profile');
+  const position = STEPS[step];
   return (
     <View style={styles.steps}>
       <View style={styles.track}>
@@ -332,7 +314,7 @@ function Steps({ step }: { step: keyof typeof STEPS }) {
         ))}
       </View>
       <Text style={styles.stepLabel}>
-        Passo {position} de 3 · {label}
+        {t('deletion.step', { n: position, label: t(`deletion.steps.${step}`) })}
       </Text>
     </View>
   );
@@ -426,15 +408,13 @@ function ConsentStep({
   acks: Record<AckKey, boolean>;
   onToggle: (key: AckKey) => void;
 }) {
+  const { t } = useTranslation('profile');
   const swept = Number(data.residuals.sweptToTreasuryUsd) > 0;
   const lost = Number(data.residuals.permanentlyLostUsd) > 0;
 
   return (
     <>
-      <Text style={styles.intro}>
-        Serão apagados seu nome, e-mail, CPF, documentos, chave Pix e os dados da sua
-        verificação de identidade.
-      </Text>
+      <Text style={styles.intro}>{t('deletion.erased')}</Text>
 
       {/* Aviso de dinheiro fica sempre aberto: esconder valor a perder atrás de
           um toque seria esconder o que mais importa. Só as linhas com valor. */}
@@ -442,23 +422,27 @@ function ConsentStep({
         <View style={styles.residuals}>
           <View style={styles.residualsHead}>
             <V2Icon name="alert" size={18} color={V2Colors.warning} />
-            <Text style={styles.residualsTitle}>Valores residuais</Text>
+            <Text style={styles.residualsTitle}>{t('deletion.residuals')}</Text>
           </View>
           {/* O limite vem do servidor: um número escrito aqui deixaria de bater
               com a regra assim que a configuração mudasse. */}
           <Text style={styles.detail}>
-            Valores abaixo de ${formatBlockingAmount(data.dustThresholdUsd, mode)} serão
-            perdidos ao excluir a conta.
+            {t('deletion.residualsLimit', {
+              amount: formatBlockingAmount(data.dustThresholdUsd, mode),
+            })}
           </Text>
           {swept && (
             <Text style={styles.residualLine}>
-              ${formatResidualAmount(data.residuals.sweptToTreasuryUsd)} na sua conta
+              {t('deletion.residualSwept', {
+                amount: formatResidualAmount(data.residuals.sweptToTreasuryUsd),
+              })}
             </Text>
           )}
           {lost && (
             <Text style={styles.residualLine}>
-              ${formatResidualAmount(data.residuals.permanentlyLostUsd)} guardados nos{' '}
-              {mode === 'pro' ? 'vaults' : 'porquinhos'}
+              {t(mode === 'pro' ? 'deletion.residualLostPro' : 'deletion.residualLostLite', {
+                amount: formatResidualAmount(data.residuals.permanentlyLostUsd),
+              })}
             </Text>
           )}
         </View>
@@ -466,13 +450,13 @@ function ConsentStep({
 
       <View style={styles.consents}>
         {CONSENTS.map((consent, index) => (
-          <View key={consent.key}>
+          <View key={consent}>
             {index > 0 && <View style={styles.divider} />}
             <ConsentItem
-              checked={acks[consent.key]}
-              onToggle={() => onToggle(consent.key)}
-              title={consent.title}
-              detail={consent.detail}
+              checked={acks[consent]}
+              onToggle={() => onToggle(consent)}
+              title={t(`deletion.consents.${consent}.title`)}
+              detail={t(`deletion.consents.${consent}.detail`)}
             />
           </View>
         ))}
@@ -494,6 +478,7 @@ function ConsentItem({
   detail: string;
 }) {
   const accent = useAccent();
+  const { t } = useTranslation('profile');
   const [open, setOpen] = useState(false);
 
   return (
@@ -520,7 +505,7 @@ function ConsentItem({
           onPress={() => setOpen((v) => !v)}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel={open ? 'Esconder detalhe' : 'Ver detalhe'}
+          accessibilityLabel={open ? t('deletion.hideDetail') : t('deletion.showDetail')}
         >
           <V2Icon
             name="chevron-down"
@@ -547,14 +532,15 @@ function ConfirmStep({
   onBack: () => void;
 }) {
   const accent = useAccent();
+  const { t } = useTranslation('profile');
   const [focused, setFocused] = useState(false);
-  const ready = typed.trim() === CONFIRM_WORD;
+  // A palavra segue o idioma (EXCLUIR, ELIMINAR).
+  const confirmWord = t('deletion.confirmWord');
+  const ready = typed.trim() === confirmWord;
 
   return (
     <>
-      <Text style={styles.intro}>
-        Digite {CONFIRM_WORD} para confirmar. Depois disso não há volta.
-      </Text>
+      <Text style={styles.intro}>{t('deletion.confirmInstruction', { word: confirmWord })}</Text>
       <TextInput
         value={typed}
         onChangeText={onChangeTyped}
@@ -562,7 +548,7 @@ function ConfirmStep({
         onBlur={() => setFocused(false)}
         autoCapitalize="characters"
         autoCorrect={false}
-        placeholder={CONFIRM_WORD}
+        placeholder={confirmWord}
         placeholderTextColor={V2Colors.textTertiary}
         selectionColor={accent.base}
         style={[
@@ -583,9 +569,9 @@ function ConfirmStep({
         accessibilityRole="button"
         accessibilityState={{ disabled: !ready }}
       >
-        <Text style={styles.dangerText}>Excluir minha conta</Text>
+        <Text style={styles.dangerText}>{t('deletion.confirmButton')}</Text>
       </Pressable>
-      <SheetLink label="Voltar" onPress={onBack} />
+      <SheetLink label={t('deletion.back')} onPress={onBack} />
     </>
   );
 }

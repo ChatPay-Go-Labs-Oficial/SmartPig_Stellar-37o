@@ -30,12 +30,16 @@ import {
   normalizeUsdcAmount,
   signAndSubmitTransfer,
   TransferError,
+  stellarErrorText,
   validateTransferFields,
   validateUsdcDestination,
 } from "@/lib/stellar/transfers";
 import { getNetworkLabel } from "@/lib/stellar/config";
 import { useSound } from "@/hooks/use-sound";
 import { useTerms } from "@/hooks/use-terms";
+import { useTranslation } from "react-i18next";
+import i18next from "@/lib/i18n";
+import { currentFormatLocale, decimalSeparator } from "@/lib/i18n/format";
 import { MonoText } from "./MonoText";
 
 interface TransferModalProps {
@@ -45,6 +49,10 @@ interface TransferModalProps {
 
 type Step = "input" | "validating" | "review" | "signing" | "success";
 
+function modalText(key: string): string {
+  return (i18next.t as (key: string, options: object) => string)(key, { ns: "modals" });
+}
+
 function friendlyError(raw: string): string {
   const s = raw.toLowerCase();
   if (
@@ -52,19 +60,19 @@ function friendlyError(raw: string): string {
     s.includes("balance") ||
     s.includes("saldo")
   )
-    return "Saldo insuficiente para realizar a transferencia.";
+    return modalText("transfer.errorBalance");
   if (s.includes("invalid") && s.includes("address"))
-    return "Endereco de destino invalido. Verifique e tente novamente.";
+    return modalText("transfer.errorAddress");
   // Estas mensagens vivem fora do componente, sem acesso ao hook de termos, e
   // por isso são redigidas para servir aos dois modos — sem jargão, mas ainda
   // precisas o bastante para o usuário Pro saber o que aconteceu.
   if (s.includes("no account") || s.includes("not found"))
-    return "Conta de destino nao encontrada. Confira o codigo.";
+    return modalText("transfer.errorNotFound");
   if (s.includes("memo") || s.includes("text too long"))
-    return "A mensagem deve ter no maximo 28 caracteres.";
+    return modalText("transfer.errorMemo");
   if (s.includes("network") || s.includes("timeout"))
-    return "Erro de conexao. Verifique sua internet e tente novamente.";
-  return "Nao foi possivel processar a transferencia. Tente novamente.";
+    return modalText("errors.network");
+  return modalText("transfer.errorGeneric");
 }
 
 function errorMessage(error: unknown): string {
@@ -75,6 +83,7 @@ function errorMessage(error: unknown): string {
 
 export function TransferModal({ visible, onClose }: TransferModalProps) {
   const { t, p, isPro } = useTerms();
+  const { t: tm } = useTranslation("modals");
   const queryClient = useQueryClient();
   const walletAddress = useAuthStore((s) => s.walletAddress);
   const { data: balances } = useWalletBalance(walletAddress);
@@ -109,7 +118,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
       if (Number(fields.amount) > Number(usdcBalance)) {
         throw new TransferError(
           "INSUFFICIENT_BALANCE",
-          "Saldo USDC insuficiente.",
+          stellarErrorText("usdcBalance"),
         );
       }
       await validateUsdcDestination(fields.toAddress, fields.amount);
@@ -241,7 +250,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                     color={Colors.mutedForeground}
                   />
                   <Text style={styles.balanceLabel}>
-                    Disponivel:{" "}
+                    {tm("transfer.available")}{" "}
                     <Text style={styles.balanceValue}>${usdcBalance} USDC</Text>
                   </Text>
                 </View>
@@ -251,7 +260,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                   <Text style={styles.amountDollar}>$</Text>
                   <TextInput
                     style={styles.amountInput}
-                    placeholder="0.00"
+                    placeholder={`0${decimalSeparator(currentFormatLocale())}00`}
                     placeholderTextColor="rgba(255,255,255,0.2)"
                     value={amount}
                     onChangeText={setAmount}
@@ -292,7 +301,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                         size={16}
                         color={Accent.secondary}
                       />
-                      <Text style={styles.pasteBtnText}>Colar</Text>
+                      <Text style={styles.pasteBtnText}>{tm("transfer.paste")}</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -301,7 +310,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                 <View style={styles.fieldBlock}>
                   <Text style={styles.fieldLabel}>
                     {t("transfer.memo.label")}{" "}
-                    <Text style={styles.fieldOptional}>(opcional)</Text>
+                    <Text style={styles.fieldOptional}>{tm("transfer.optional")}</Text>
                   </Text>
                   <TextInput
                     style={styles.memoInput}
@@ -342,7 +351,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                     />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={styles.errorTitle}>
-                        Transferencia nao realizada
+                        {tm("transfer.errorTitle")}
                       </Text>
                       <Text style={styles.errorMsg}>
                         {friendlyError(errorMsg)}
@@ -371,7 +380,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                   >
                     <MaterialIcons name="send" size={16} color="#fff" />
                     <Text style={styles.confirmBtnText}>
-                      Revisar transferencia
+                      {tm("transfer.review")}
                     </Text>
                   </LinearGradient>
                 </Pressable>
@@ -382,26 +391,26 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
           {step === "validating" && (
             <View style={styles.centerBody}>
               <ActivityIndicator color={Accent.secondary} size="large" />
-              <Text style={styles.statusTitle}>Validando destino...</Text>
+              <Text style={styles.statusTitle}>{tm("transfer.validating")}</Text>
               <Text style={styles.statusSub}>
                 {isPro
-                  ? "Verificando conta e trustline USDC na Stellar"
-                  : "Verificando a conta de destino"}
+                  ? tm("transfer.validatingTextPro")
+                  : tm("transfer.validatingText")}
               </Text>
             </View>
           )}
 
           {step === "review" && (
             <View style={styles.body}>
-              <Text style={styles.reviewTitle}>Revise antes de enviar</Text>
+              <Text style={styles.reviewTitle}>{tm("transfer.reviewTitle")}</Text>
               <View style={styles.reviewCard}>
                 <ReviewRow
-                  label="Valor"
+                  label={tm("transfer.amount")}
                   value={p("balance.pill", {
                     amount: Number(amount).toFixed(2),
                   })}
                 />
-                <ReviewRow label="Destino" value={shortDestination} mono />
+                <ReviewRow label={tm("transfer.destination")} value={shortDestination} mono />
                 <ReviewRow
                   label={t("transfer.memo.label")}
                   value={memo || t("transfer.memo.empty")}
@@ -410,7 +419,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                     "Stellar Testnet", que num build de produção dizia ao
                     usuário que o dinheiro real estava em rede de teste. */}
                 {isPro && (
-                  <ReviewRow label="Rede" value={getNetworkLabel()} />
+                  <ReviewRow label={tm("transfer.network")} value={getNetworkLabel()} />
                 )}
               </View>
               <View style={styles.warningRow}>
@@ -420,8 +429,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                   color={Accent.accent}
                 />
                 <Text style={styles.warningText}>
-                  Confira os dados com atenção. Transferências Stellar são
-                  irreversíveis.
+                  {tm("transfer.warning")}
                 </Text>
               </View>
               {errorMsg ? (
@@ -439,7 +447,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                   onPress={() => setStep("input")}
                   style={styles.backBtn}
                 >
-                  <Text style={styles.backBtnText}>Editar</Text>
+                  <Text style={styles.backBtnText}>{tm("transfer.edit")}</Text>
                 </Pressable>
                 <Pressable
                   onPress={handleConfirm}
@@ -452,7 +460,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                     style={styles.confirmBtn}
                   >
                     <MaterialIcons name="fingerprint" size={18} color="#fff" />
-                    <Text style={styles.confirmBtnText}>Assinar e enviar</Text>
+                    <Text style={styles.confirmBtnText}>{tm("transfer.sign")}</Text>
                   </LinearGradient>
                 </Pressable>
               </View>
@@ -464,10 +472,10 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
             <View style={styles.centerBody}>
               <ActivityIndicator color={Accent.secondary} size="large" />
               <Text style={styles.statusTitle}>
-                Assine com sua biometria...
+                {tm("signing")}
               </Text>
               <Text style={styles.statusSub}>
-                Use Face ID / Touch ID para autorizar a transferencia
+                {tm("transfer.signingText")}
               </Text>
             </View>
           )}
@@ -487,8 +495,9 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                 {t("transfer.success.title")}
               </Text>
               <Text style={styles.statusSub}>
-                {p("balance.pill", { amount })} enviados com sucesso{"\n"}
-                {isPro ? "para a carteira de destino." : "para a conta de destino."}
+                {isPro
+                  ? tm("transfer.sentPro", { amount: p("balance.pill", { amount }) })
+                  : tm("transfer.sent", { amount: p("balance.pill", { amount }) })}
               </Text>
               {isPro && txHash ? (
                 <MonoText style={styles.txHash} numberOfLines={1}>
@@ -502,7 +511,7 @@ export function TransferModal({ visible, onClose }: TransferModalProps) {
                   end={{ x: 1, y: 1 }}
                   style={styles.confirmBtn}
                 >
-                  <Text style={styles.confirmBtnText}>Fechar</Text>
+                  <Text style={styles.confirmBtnText}>{tm("close")}</Text>
                 </LinearGradient>
               </Pressable>
             </View>

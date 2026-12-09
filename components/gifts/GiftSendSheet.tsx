@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import i18next from '@/lib/i18n';
+import { currentFormatLocale, decimalSeparator } from '@/lib/i18n/format';
 import { Button3D, SheetLink, V2Icon, V2Sheet, V2Spinner } from '@/components/v2';
 import { V2Colors, V2Font, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
@@ -29,11 +32,14 @@ const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.pigfi.
 function buildShareMessage(code: string, amount: string): string {
   const referrer = encodeURIComponent(`utm_source=gift&gift_code=${code}`);
   const storeUrl = `${PLAY_STORE_URL}&referrer=${referrer}`;
-  return (
-    `Te dei um cofrinho com $${amount} em dólar no PigFi! 🐷💸\n\n` +
-    `Baixe o app para resgatar: ${storeUrl}\n\n` +
-    `Se o app pedir, use o código: ${code}`
-  );
+  return sendText('shareMessage', { amount, url: storeUrl, code });
+}
+
+function sendText(key: string, vars?: Record<string, string | number>): string {
+  return (i18next.t as (key: string, options: object) => string)(`send.${key}`, {
+    ns: 'gifts',
+    ...vars,
+  });
 }
 
 function errorMessage(error: unknown): string {
@@ -42,16 +48,16 @@ function errorMessage(error: unknown): string {
   const apiMessage = (error as { response?: { data?: { message?: string } } }).response?.data
     ?.message;
   if (status === 409 && apiMessage?.includes('pending')) {
-    return 'Você já tem presentes pendentes demais. Aguarde o resgate ou a expiração.';
+    return sendText('errorTooManyPending');
   }
   if (status === 503) {
-    return 'O serviço de presentes está indisponível no momento. Tente mais tarde.';
+    return sendText('errorUnavailable');
   }
   const raw = ((error as { message?: string }).message ?? '').toLowerCase();
   if (raw.includes('network') || raw.includes('timeout')) {
-    return 'Erro de conexão. Verifique sua internet e tente novamente.';
+    return sendText('errorNetwork');
   }
-  return 'Não foi possível criar o presente. Tente novamente.';
+  return sendText('errorGeneric');
 }
 
 /**
@@ -62,6 +68,7 @@ function errorMessage(error: unknown): string {
 export function GiftSendSheet({ visible, onClose }: GiftSendSheetProps) {
   const accent = useAccent();
   const { t, p } = useTerms();
+  const { t: tg } = useTranslation('gifts');
   const queryClient = useQueryClient();
   const walletAddress = useAuthStore((s) => s.walletAddress);
   const contractId = useAuthStore((s) => s.contractId);
@@ -86,11 +93,11 @@ export function GiftSendSheet({ visible, onClose }: GiftSendSheetProps) {
       if (value < GIFT_MIN_USD || value > GIFT_MAX_USD) {
         throw new TransferError(
           'INVALID_AMOUNT',
-          `O presente deve ser entre $${GIFT_MIN_USD} e $${GIFT_MAX_USD}.`,
+          tg('send.errorRange', { min: GIFT_MIN_USD, max: GIFT_MAX_USD }),
         );
       }
       if (value > Number(usdcBalance)) {
-        throw new TransferError('INSUFFICIENT_BALANCE', 'Saldo USDC insuficiente.');
+        throw new TransferError('INSUFFICIENT_BALANCE', tg('send.errorBalance'));
       }
     } catch (error) {
       setErrorMsg(errorMessage(error));
@@ -99,11 +106,11 @@ export function GiftSendSheet({ visible, onClose }: GiftSendSheetProps) {
     }
 
     const auth = await authenticateWithDeviceBiometrics({
-      promptMessage: 'Confirme para presentear',
-      promptDescription: `Enviar $${normalized} USDC como presente`,
+      promptMessage: tg('send.promptTitle'),
+      promptDescription: tg('send.promptText', { amount: normalized }),
     });
     if (!auth.success) {
-      setErrorMsg(auth.message ?? 'Não foi possível confirmar sua identidade.');
+      setErrorMsg(auth.message ?? tg('send.authFailed'));
       playQuestaoErrada();
       return;
     }
@@ -167,7 +174,7 @@ export function GiftSendSheet({ visible, onClose }: GiftSendSheetProps) {
     <V2Sheet
       visible={visible}
       onClose={handleClose}
-      title="Presentear alguém"
+      title={tg('send.title')}
       icon="gift"
       pill={{ label: t('network.badge'), dotColor: accent.base }}
       // Com o presente sendo criado ou embrulhado, nada fecha o sheet.
@@ -183,7 +190,7 @@ export function GiftSendSheet({ visible, onClose }: GiftSendSheetProps) {
           <View style={styles.balance}>
             <V2Icon name="wallet" size={15} color={V2Colors.text} />
             <Text style={styles.balanceLabel}>
-              Disponível: <Text style={styles.balanceValue}>${usdcBalance} USDC</Text>
+              {tg('send.available')} <Text style={styles.balanceValue}>${usdcBalance} USDC</Text>
             </Text>
           </View>
 
@@ -192,7 +199,7 @@ export function GiftSendSheet({ visible, onClose }: GiftSendSheetProps) {
             <TextInput
               value={amount}
               onChangeText={setAmount}
-              placeholder="0.00"
+              placeholder={`0${decimalSeparator(currentFormatLocale())}00`}
               placeholderTextColor="rgba(255,255,255,0.2)"
               keyboardType="decimal-pad"
               autoFocus
@@ -207,9 +214,11 @@ export function GiftSendSheet({ visible, onClose }: GiftSendSheetProps) {
           <View style={styles.info}>
             <V2Icon name="info" size={16} color={V2Colors.text} />
             <Text style={styles.infoText}>
-              O presente vale para <Text style={styles.infoBold}>quem ainda não tem o PigFi</Text>.
-              Quem receber tem <Text style={styles.infoBold}>7 dias</Text> para resgatar — depois
-              disso o valor volta para você. Valor entre ${GIFT_MIN_USD} e ${GIFT_MAX_USD}.
+              {tg('send.infoA')}
+              <Text style={styles.infoBold}>{tg('send.infoBold1')}</Text>
+              {tg('send.infoB')}
+              <Text style={styles.infoBold}>{tg('send.infoBold2')}</Text>
+              {tg('send.infoC', { min: GIFT_MIN_USD, max: GIFT_MAX_USD })}
             </Text>
           </View>
 
@@ -217,14 +226,14 @@ export function GiftSendSheet({ visible, onClose }: GiftSendSheetProps) {
             <View style={styles.error}>
               <V2Icon name="alert" size={18} color={V2Colors.error} />
               <View style={styles.errorTexts}>
-                <Text style={styles.errorTitle}>Presente não criado</Text>
+                <Text style={styles.errorTitle}>{tg('send.errorTitle')}</Text>
                 <Text style={styles.errorText}>{errorMsg}</Text>
               </View>
             </View>
           ) : null}
 
           <Button3D
-            label="Presentear"
+            label={tg('send.send')}
             disabled={!canSend}
             onPress={() => {
               playClick();
@@ -238,11 +247,11 @@ export function GiftSendSheet({ visible, onClose }: GiftSendSheetProps) {
         <View style={styles.status}>
           <V2Spinner size={32} />
           <Text style={styles.statusTitle}>
-            {step === 'creating' ? 'Preparando o presente...' : 'Embrulhando o presente...'}
+            {step === 'creating' ? tg('send.creating') : tg('send.wrapping')}
           </Text>
           <Text style={styles.statusText}>
             {step === 'creating'
-              ? 'Criando o cofrinho de presente no PigFi'
+              ? tg('send.creatingText')
               : p('gift.reserving', { amount: String(gift?.amount ?? amount) })}
           </Text>
         </View>
@@ -259,14 +268,13 @@ export function GiftSendSheet({ visible, onClose }: GiftSendSheetProps) {
             >
               <V2Icon name="gift" size={37} color={accent.light} />
             </View>
-            <Text style={styles.successTitle}>Presente pronto!</Text>
+            <Text style={styles.successTitle}>{tg('send.readyTitle')}</Text>
             <Text style={styles.successText}>
-              ${gift?.amount} USDC embrulhados com sucesso.{'\n'}
-              Agora é só enviar o link para a pessoa presenteada.
+              {tg('send.readyText', { amount: gift?.amount ?? '' })}
             </Text>
           </View>
-          <Button3D label="Compartilhar presente" onPress={() => void handleShare()} />
-          <SheetLink label="Fechar" onPress={handleClose} />
+          <Button3D label={tg('send.share')} onPress={() => void handleShare()} />
+          <SheetLink label={tg('send.close')} onPress={handleClose} />
         </View>
       )}
     </V2Sheet>

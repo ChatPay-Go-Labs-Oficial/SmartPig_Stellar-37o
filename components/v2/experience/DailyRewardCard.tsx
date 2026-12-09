@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import type { DailyRewardStatus } from '@/lib/api/experience';
@@ -18,32 +19,33 @@ interface DailyRewardCardProps {
  */
 function DailyRewardCardView({ reward, claiming, onClaim }: DailyRewardCardProps) {
   const accent = useAccent();
+  const { t } = useTranslation('levels');
   return (
     <View style={styles.card}>
       <View style={[styles.seal, { backgroundColor: accent.alpha(0.14), borderColor: accent.alpha(0.32) }]}>
         <V2Icon name="gift" size={20} color={accent.light} />
       </View>
       <View style={styles.texts}>
-        <Text style={styles.title}>Recompensa do dia</Text>
+        <Text style={styles.title}>{t('experience.daily.title')}</Text>
         <Text style={styles.support}>
           {reward.available
-            ? `+${reward.xp} XP, uma vez por dia`
-            : `+${reward.xp} XP hoje. Volte amanhã.`}
+            ? t('experience.daily.available', { xp: reward.xp })
+            : t('experience.daily.taken', { xp: reward.xp })}
         </Text>
       </View>
       {reward.available ? (
         <Button3D
-          label="Pegar"
+          label={t('experience.daily.take')}
           size="compact"
           onPress={onClaim}
           loading={claiming}
           style={styles.take}
-          accessibilityHint={`Ganha ${reward.xp} XP`}
+          accessibilityHint={t('experience.daily.takeHint', { xp: reward.xp })}
         />
       ) : (
         <View style={styles.received}>
           <V2Icon name="check" size={13} color={V2Colors.success} />
-          <Text style={styles.receivedText}>Recebida</Text>
+          <Text style={styles.receivedText}>{t('experience.daily.received')}</Text>
         </View>
       )}
     </View>

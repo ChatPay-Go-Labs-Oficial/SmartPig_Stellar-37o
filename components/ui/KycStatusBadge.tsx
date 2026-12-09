@@ -1,12 +1,14 @@
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { useTranslation } from 'react-i18next';
 import { Accent, Colors, Font, FontSize, Radius } from '@/constants/theme';
 import type { KycStatus } from '@/lib/api/blindpay';
 
 type IconName = React.ComponentProps<typeof MaterialIcons>['name'];
 
 interface BadgeAppearance {
-  label: string;
+  /** Chave em `modals.kycBadge`. */
+  label: 'approved' | 'verifying' | 'actionNeeded' | 'rejected';
   color: string;
   icon: IconName;
 }
@@ -17,16 +19,16 @@ interface BadgeAppearance {
  * não pode transacionar quando pode.
  */
 const APPEARANCE: Record<KycStatus, BadgeAppearance> = {
-  APPROVED: { label: 'Aprovado', color: Accent.success, icon: 'verified' },
-  APPROVED_RFI: { label: 'Aprovado', color: Accent.success, icon: 'verified' },
-  VERIFYING: { label: 'Em análise', color: Accent.accent, icon: 'schedule' },
+  APPROVED: { label: 'approved', color: Accent.success, icon: 'verified' },
+  APPROVED_RFI: { label: 'approved', color: Accent.success, icon: 'verified' },
+  VERIFYING: { label: 'verifying', color: Accent.accent, icon: 'schedule' },
   COMPLIANCE_REQUEST: {
-    label: 'Ação necessária',
+    label: 'actionNeeded',
     color: Accent.accent,
     icon: 'assignment-late',
   },
   REJECTED: {
-    label: 'Recusado',
+    label: 'rejected',
     color: Accent.destructive,
     icon: 'error-outline',
   },
@@ -40,12 +42,14 @@ interface KycStatusBadgeProps {
 
 /** Selo compacto de status do KYC. Renderiza nada quando não há o que informar. */
 export function KycStatusBadge({ status, isLoading }: KycStatusBadgeProps) {
+  const { t } = useTranslation('modals');
   if (isLoading && !status) {
     return <ActivityIndicator size="small" color={Colors.mutedForeground} />;
   }
   if (!status) return null;
 
-  const { label, color, icon } = APPEARANCE[status];
+  const { color, icon } = APPEARANCE[status];
+  const label = t(`kycBadge.${APPEARANCE[status].label}`);
 
   return (
     // O fundo é o surface neutro, não uma versão translúcida de `color`: os
@@ -53,7 +57,7 @@ export function KycStatusBadge({ status, isLoading }: KycStatusBadgeProps) {
     <View
       style={[styles.badge, { borderColor: color }]}
       accessibilityRole="text"
-      accessibilityLabel={`Verificação de identidade: ${label}`}
+      accessibilityLabel={t('kycBadge.label', { status: label })}
     >
       <MaterialIcons name={icon} size={12} color={color} />
       <Text style={[styles.label, { color }]}>{label}</Text>

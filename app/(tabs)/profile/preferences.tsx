@@ -40,6 +40,7 @@ export default function PreferencesScreen() {
   const [showProSheet, setShowProSheet] = useState(false);
   const pushPermission = useNotificationsStore((s) => s.permission);
   const { t } = useTranslation("locale");
+  const { t: tp } = useTranslation("profile");
   const country = useCountry();
   const language = useLanguage();
   usePrefetchNotificationPreferences();
@@ -51,7 +52,11 @@ export default function PreferencesScreen() {
   // "Desligadas" quando este aparelho não tem a permissão (negada ou nunca
   // pedida); nada enquanto o app ainda não leu.
   const notificationsValue =
-    pushPermission === "granted" ? "Ligadas" : pushPermission ? "Desligadas" : undefined;
+    pushPermission === "granted"
+      ? tp("preferences.notificationsOn")
+      : pushPermission
+        ? tp("preferences.notificationsOff")
+        : undefined;
 
   /**
    * A pergunta vem *antes* da troca, não como aviso depois: quem toca em "Pro"
@@ -74,15 +79,11 @@ export default function PreferencesScreen() {
   }
 
   return (
-    <ProfileSubScreen title="Preferências">
+    <ProfileSubScreen title={tp("preferences.title")}>
       <ProfileCard
         icon="settings"
-        title="Modo do app"
-        description={
-          mode === "pro"
-            ? "Você está no modo Pro: endereços, transações e termos técnicos ficam à vista."
-            : "Modo simples, do jeito que a maioria usa. Ative o Pro quando quiser ver os detalhes técnicos."
-        }
+        title={tp("preferences.mode")}
+        description={mode === "pro" ? tp("preferences.modePro") : tp("preferences.modeLite")}
       >
         <View style={styles.selector}>
           <SegmentedControl
@@ -119,7 +120,7 @@ export default function PreferencesScreen() {
         <ListCard>
           <ProfileRow
             icon="bell"
-            title="Notificações"
+            title={tp("preferences.notifications")}
             value={notificationsValue}
             onPress={() => router.push("/profile/notifications")}
           />

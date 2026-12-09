@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Button3D, ListCard, V2Spinner, V2Switch, type V2IconName } from '@/components/v2';
 import { ProfileCard } from '@/components/profile/ProfileCard';
 import { ProfileGroupTitle } from '@/components/profile/ProfileRows';
@@ -20,15 +21,14 @@ import { useNotificationsStore } from '@/lib/stores/notifications.store';
 
 type PreferenceKey = keyof NotificationPreferences;
 
+/** Os textos ficam em `profile.notifications.<key>` e `<key>Text`. */
 const ALERTS: readonly {
-  key: PreferenceKey;
+  key: 'transactions' | 'updates' | 'marketing';
   icon: V2IconName;
-  label: string;
-  description: string;
 }[] = [
-  { key: 'transactions', icon: 'coins', label: 'Movimentações', description: 'Pix, envios e presentes' },
-  { key: 'updates', icon: 'download', label: 'Atualizações do app', description: 'Versões novas do PigFi' },
-  { key: 'marketing', icon: 'sparkles', label: 'Novidades', description: 'Lançamentos e dicas' },
+  { key: 'transactions', icon: 'coins' },
+  { key: 'updates', icon: 'download' },
+  { key: 'marketing', icon: 'sparkles' },
 ];
 
 /**
@@ -39,6 +39,7 @@ const ALERTS: readonly {
  */
 export default function NotificationsScreen() {
   const accent = useAccent();
+  const { t } = useTranslation('profile');
   const permission = useNotificationsStore((s) => s.permission);
   const preferences = useNotificationPreferences();
   const update = useUpdateNotificationPreferences();
@@ -56,27 +57,27 @@ export default function NotificationsScreen() {
   const toggle = (key: PreferenceKey) => (value: boolean) => update.mutate({ [key]: value });
 
   return (
-    <ProfileSubScreen title="Notificações">
+    <ProfileSubScreen title={t('notifications.title')}>
       <View style={styles.body}>
         {permission === 'undetermined' ? (
           <ProfileCard
             icon="bell"
-            title="Ative neste aparelho"
-            description="Para os avisos chegarem a este aparelho."
+            title={t('notifications.enableTitle')}
+            description={t('notifications.enableText')}
           >
             <View style={styles.cardAction}>
-              <Button3D label="Ativar notificações" icon="bell" size="card" onPress={enableOnDevice} />
+              <Button3D label={t('notifications.enable')} icon="bell" size="card" onPress={enableOnDevice} />
             </View>
           </ProfileCard>
         ) : permission === 'denied' ? (
           <ProfileCard
             icon="bell"
-            title="Bloqueadas nos ajustes"
-            description="Libere o PigFi nos ajustes do aparelho para receber os avisos."
+            title={t('notifications.blockedTitle')}
+            description={t('notifications.blockedText')}
           >
             <View style={styles.cardAction}>
               <Button3D
-                label="Abrir ajustes"
+                label={t('notifications.openSettings')}
                 icon="settings"
                 variant="glass"
                 size="card"
@@ -91,14 +92,14 @@ export default function NotificationsScreen() {
         {preferences.data ? (
           <>
             <View>
-              <ProfileGroupTitle title="Avisos" />
+              <ProfileGroupTitle title={t('notifications.alerts')} />
               <ListCard>
                 {ALERTS.map((item) => (
                   <V2Switch
                     key={item.key}
                     icon={item.icon}
-                    label={item.label}
-                    description={item.description}
+                    label={t(`notifications.${item.key}`)}
+                    description={t(`notifications.${item.key}Text`)}
                     value={preferences.data[item.key]}
                     onChange={toggle(item.key)}
                   />
@@ -107,33 +108,32 @@ export default function NotificationsScreen() {
             </View>
 
             <View>
-              <ProfileGroupTitle title="Privacidade" />
+              <ProfileGroupTitle title={t('notifications.privacy')} />
               <ListCard>
                 <V2Switch
                   icon="lock"
-                  label="Mostrar valores"
-                  description="E quem enviou o dinheiro"
+                  label={t('notifications.showDetails')}
+                  description={t('notifications.showDetailsText')}
                   value={preferences.data.showDetails}
                   onChange={toggle('showDetails')}
                 />
               </ListCard>
-              <Text style={styles.note}>
-                Desligado, o aviso não mostra o valor nem quem enviou. Fica mais discreto na tela
-                bloqueada.
-              </Text>
+              <Text style={styles.note}>{t('notifications.privacyNote')}</Text>
             </View>
 
             {update.isError ? (
               <Text style={styles.error} accessibilityRole="alert">
-                Não foi possível salvar a mudança. Tente de novo.
+                {t('notifications.saveError')}
               </Text>
             ) : null}
           </>
         ) : preferences.isError ? (
           <View style={styles.state}>
-            <Text style={styles.stateText}>Não foi possível carregar suas notificações.</Text>
+            <Text style={styles.stateText}>{t('notifications.loadError')}</Text>
             <Pressable onPress={() => preferences.refetch()} accessibilityRole="button" hitSlop={8}>
-              <Text style={[styles.stateAction, { color: accent.base }]}>Tentar novamente</Text>
+              <Text style={[styles.stateAction, { color: accent.base }]}>
+                {t('notifications.retry')}
+              </Text>
             </Pressable>
           </View>
         ) : (

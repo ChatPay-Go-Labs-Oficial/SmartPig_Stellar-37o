@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
 import { useIsFocused } from "@react-navigation/native";
 import { Button3D, ListCard, SheetLink, V2Icon, V2Sheet } from "@/components/v2";
 import { ProfileHeader, type ProfileStat } from "@/components/profile/ProfileHeader";
@@ -74,6 +75,7 @@ export default function ProfileScreen() {
   const screenInsets = useScreenInsets();
   const firstName = useFirstName();
   const { isPro } = useTerms();
+  const { t } = useTranslation("profile");
   const { playClick } = useSound();
   const signOut = useSignOut();
 
@@ -100,10 +102,10 @@ export default function ProfileScreen() {
       value: invested.valuationUnavailable
         ? null
         : statValue(invested.totalUsd, invested.usesMarketPricing),
-      label: "Guardado",
+      label: t("screen.statSaved"),
       icon: "piggy",
     },
-    { value: statValue(wallet.totalUsd, wallet.estimated), label: "Na carteira", icon: "wallet" },
+    { value: statValue(wallet.totalUsd, wallet.estimated), label: t("screen.statWallet"), icon: "wallet" },
   ];
 
   const [showLogoutSheet, setShowLogoutSheet] = useState(false);
@@ -131,7 +133,7 @@ export default function ProfileScreen() {
       >
         <ProfileHeader
           paddingTop={screenInsets.top + screenInsets.topGap}
-          name={firstName ?? "Seu cofrinho"}
+          name={firstName ?? t("screen.fallbackName")}
           username={username}
           verified={verified}
           level={level}
@@ -144,14 +146,14 @@ export default function ProfileScreen() {
         />
 
         <View style={styles.content}>
-          <ProfileGroupTitle title="Conta" />
+          <ProfileGroupTitle title={t("screen.groupAccount")} />
           <ListCard style={styles.group}>
             {/* Figma 38i: com o @ criado, ele aparece na cor do app. */}
             <ProfileRow
               icon="at"
-              title="Nome de usuário"
+              title={t("screen.username")}
               status={username ? { label: `@${username}`, color: accent.light } : undefined}
-              value={username ? undefined : "Criar"}
+              value={username ? undefined : t("screen.usernameCreate")}
               onPress={() => setShowUsernameSheet(true)}
             />
             {/* Sempre à vista (46a a 46f): sem cadastro, ou com ele pela
@@ -172,17 +174,17 @@ export default function ProfileScreen() {
             />
           </ListCard>
 
-          <ProfileGroupTitle title="App" />
+          <ProfileGroupTitle title={t("screen.groupApp")} />
           <ListCard style={styles.group}>
             <ProfileRow
               icon="settings"
-              title="Preferências"
+              title={t("screen.preferences")}
               value={isPro ? "Pro" : "Lite"}
               onPress={() => router.push("/profile/preferences")}
             />
           </ListCard>
           <ListCard style={styles.group}>
-            <ProfileRow icon="user" title="Gerenciar conta" onPress={() => router.push("/profile/account")} />
+            <ProfileRow icon="user" title={t("screen.manageAccount")} onPress={() => router.push("/profile/account")} />
           </ListCard>
 
           <Pressable
@@ -194,7 +196,7 @@ export default function ProfileScreen() {
             accessibilityRole="button"
           >
             <V2Icon name="logout" size={18} color={V2Colors.textSecondary} />
-            <Text style={styles.logoutText}>Sair</Text>
+            <Text style={styles.logoutText}>{t("screen.signOut")}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -209,22 +211,20 @@ export default function ProfileScreen() {
       <V2Sheet
         visible={showLogoutSheet}
         onClose={() => setShowLogoutSheet(false)}
-        title="Sair da conta"
+        title={t("screen.signOutTitle")}
         icon="logout"
         closable={!signingOut}
       >
         <View style={styles.logoutBody}>
-          <Text style={styles.logoutDescription}>
-            Tem certeza que deseja sair? Você precisará reconectar sua carteira.
-          </Text>
+          <Text style={styles.logoutDescription}>{t("screen.signOutText")}</Text>
           <Button3D
-            label="Sair"
+            label={t("screen.signOut")}
             onPress={handleConfirmLogout}
             loading={signingOut}
-            loadingLabel="Saindo..."
+            loadingLabel={t("screen.signingOut")}
           />
           <SheetLink
-            label="Cancelar"
+            label={t("screen.cancel")}
             onPress={() => setShowLogoutSheet(false)}
             disabled={signingOut}
           />

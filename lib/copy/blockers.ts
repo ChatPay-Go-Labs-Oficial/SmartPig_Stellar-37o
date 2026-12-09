@@ -1,3 +1,5 @@
+import i18next from '@/lib/i18n';
+import { currentFormatLocale } from '@/lib/i18n/format';
 import type { AppMode } from '@/lib/stores/app-mode.store';
 import type { Blocker, BlockerCode } from '@/lib/api/account-deletion';
 import { phrase, term, type TermKey } from './terms';
@@ -19,16 +21,20 @@ export interface BlockerCopy {
   cta: string | null;
 }
 
-const CTA: Record<string, { lite: string; pro: string }> = {
-  WITHDRAW_VAULT: { lite: 'Resgatar deste porquinho', pro: 'Sacar do vault' },
-  WITHDRAW_WALLET: { lite: 'Tirar da conta', pro: 'Sacar da carteira' },
-  OPEN_GIFTS: { lite: 'Ver meus presentes', pro: 'Ver meus presentes' },
-  OPEN_RAMP: { lite: 'Abrir', pro: 'Abrir' },
+/** Chave do botão em `profile.deletion.cta`, por ação e modo. */
+type CtaKey = 'withdrawVaultLite' | 'withdrawVaultPro' | 'withdrawWalletLite' | 'withdrawWalletPro' | 'gifts' | 'ramp';
+
+const CTA: Record<string, { lite: CtaKey; pro: CtaKey }> = {
+  WITHDRAW_VAULT: { lite: 'withdrawVaultLite', pro: 'withdrawVaultPro' },
+  WITHDRAW_WALLET: { lite: 'withdrawWalletLite', pro: 'withdrawWalletPro' },
+  OPEN_GIFTS: { lite: 'gifts', pro: 'gifts' },
+  OPEN_RAMP: { lite: 'ramp', pro: 'ramp' },
 };
 
 function ctaFor(blocker: Blocker, mode: AppMode): string | null {
   if (!blocker.resolvable || !blocker.action) return null;
-  return CTA[blocker.action.type]?.[mode] ?? null;
+  const key = CTA[blocker.action.type]?.[mode];
+  return key ? i18next.t(`deletion.cta.${key}`, { ns: 'profile' }) : null;
 }
 
 function titleKey(code: BlockerCode): TermKey {
@@ -107,7 +113,9 @@ function formatDate(iso: string | undefined): string {
   if (!iso) return '';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  return date.toLocaleDateString(currentFormatLocale().language === 'es' ? 'es' : 'pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+  });
 }
 
 export function blockerCopy(blocker: Blocker, mode: AppMode): BlockerCopy {

@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Radius } from '@/constants/theme-v2';
 import { JOURNEY, type TierInfo } from '@/constants/experience-tiers';
 import { useAccent } from '@/hooks/use-accent';
@@ -24,11 +25,12 @@ interface TierJourneyProps {
  */
 function TierJourneyView({ statuses, onOpenTier }: TierJourneyProps) {
   const accent = useAccent();
+  const { t } = useTranslation('levels');
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Text style={styles.title}>Sua jornada</Text>
-        <Text style={styles.count}>4 etapas, 50 níveis</Text>
+        <Text style={styles.title}>{t('experience.journey.title')}</Text>
+        <Text style={styles.count}>{t('experience.journey.count')}</Text>
       </View>
       {JOURNEY.map((tier, index) => {
         const status = statuses[index] ?? 'locked';
@@ -39,9 +41,18 @@ function TierJourneyView({ statuses, onOpenTier }: TierJourneyProps) {
             onPress={() => onOpenTier(tier)}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
             accessibilityRole="button"
-            accessibilityLabel={`${tier.label}, níveis ${tier.firstLevel} a ${tier.lastLevel}. ${
-              status === 'done' ? 'Concluída' : status === 'current' ? 'Você está aqui' : 'Bloqueada'
-            }`}
+            accessibilityLabel={t('experience.journey.a11y', {
+              tier: tier.label,
+              first: tier.firstLevel,
+              last: tier.lastLevel,
+              status: t(
+                status === 'done'
+                  ? 'experience.journey.done'
+                  : status === 'current'
+                    ? 'experience.journey.current'
+                    : 'experience.journey.locked',
+              ),
+            })}
           >
             {index < JOURNEY.length - 1 ? (
               <View
@@ -59,16 +70,20 @@ function TierJourneyView({ statuses, onOpenTier }: TierJourneyProps) {
                 <Text style={[styles.name, locked && styles.nameLocked]}>{tier.label}</Text>
                 {status === 'current' ? (
                   <View style={[styles.tag, { backgroundColor: accent.alpha(0.14) }]}>
-                    <Text style={[styles.tagText, { color: accent.light }]}>Você está aqui</Text>
+                    <Text style={[styles.tagText, { color: accent.light }]}>
+                      {t('experience.journey.current')}
+                    </Text>
                   </View>
                 ) : status === 'done' ? (
                   <View style={[styles.tag, styles.doneTag]}>
-                    <Text style={[styles.tagText, styles.doneTagText]}>Concluída</Text>
+                    <Text style={[styles.tagText, styles.doneTagText]}>
+                      {t('experience.journey.done')}
+                    </Text>
                   </View>
                 ) : null}
               </View>
               <Text style={styles.range}>
-                Níveis {tier.firstLevel} a {tier.lastLevel}
+                {t('experience.journey.range', { first: tier.firstLevel, last: tier.lastLevel })}
               </Text>
               <Text style={[styles.reward, locked && styles.rewardLocked]}>
                 {status === 'done' ? tier.rewardDone : tier.rewardPending}

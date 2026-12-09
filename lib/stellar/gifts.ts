@@ -18,6 +18,7 @@ import {
   mapTransferError,
   normalizeUsdcAmount,
   submitTransactionEnvelope,
+  stellarErrorText,
 } from './transfers';
 
 export interface GiftFundingRequest {
@@ -58,18 +59,18 @@ export async function signAndSubmitGiftFunding(
   try {
     Keypair.fromPublicKey(claimAgentAddress);
   } catch {
-    throw new TransferError('INVALID_ADDRESS', 'Endereço do agente de resgate inválido.');
+    throw new TransferError('INVALID_ADDRESS', stellarErrorText('giftAgent'));
   }
   const amount = normalizeUsdcAmount(request.amount);
 
   const memo = request.memo.trim();
   if (!memo || Buffer.byteLength(memo, 'utf8') > 28) {
-    throw new TransferError('INVALID_MEMO', 'Identificador do presente inválido.');
+    throw new TransferError('INVALID_MEMO', stellarErrorText('giftId'));
   }
 
   const expiryUnix = Math.floor(new Date(request.expiresAt).getTime() / 1000);
   if (!Number.isFinite(expiryUnix) || expiryUnix * 1000 <= Date.now()) {
-    throw new TransferError('INVALID_AMOUNT', 'O prazo do presente é inválido ou já expirou.');
+    throw new TransferError('INVALID_AMOUNT', stellarErrorText('giftDeadline'));
   }
 
   try {
@@ -140,7 +141,7 @@ function assertUsdcSpendable(account: Horizon.AccountResponse, amount: string): 
       )
     : 0;
   if (!usdcBalance || spendable < Number(amount)) {
-    throw new TransferError('INSUFFICIENT_BALANCE', 'Saldo USDC insuficiente.');
+    throw new TransferError('INSUFFICIENT_BALANCE', stellarErrorText('usdcBalance'));
   }
 }
 
@@ -156,7 +157,7 @@ function assertXlmAvailableForGift(account: Horizon.AccountResponse): void {
   if (available < GIFT_RESERVE_XLM + FEE_MARGIN_XLM) {
     throw new TransferError(
       'INSUFFICIENT_XLM',
-      'Saldo XLM insuficiente para reservar o presente na rede (a reserva é devolvida no resgate).',
+      stellarErrorText('giftXlmReserve'),
     );
   }
 }
@@ -174,7 +175,7 @@ async function signWithPrivyAndSubmit(
   if (!Keypair.fromPublicKey(fromAddress).verify(txHash, decoratedSignature.signature())) {
     throw new TransferError(
       'BAD_AUTH',
-      'A assinatura retornada não corresponde à carteira de origem.',
+      stellarErrorText('badSignature'),
     );
   }
   tx.signatures.push(decoratedSignature);

@@ -1,4 +1,5 @@
 import type { CurveSigningChainType } from '@privy-io/api-types';
+import i18next from '@/lib/i18n';
 
 type SignRawHashFn = (input: {
   address: string;
@@ -17,7 +18,7 @@ export async function signHashViaPrivy(
   hashHex: `0x${string}`,
 ): Promise<`0x${string}`> {
   if (!_signRawHash) {
-    throw new Error('Privy signer não inicializado. Faça login novamente.');
+    throw new Error(i18next.t('stellar.signerNotReady', { ns: 'errors' }));
   }
   const { signature } = await _signRawHash({
     address,

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { ProfileSubScreen } from "@/components/profile/ProfileSubScreen";
 import { DeleteAccountSheet } from "@/components/profile/DeleteAccountSheet";
 import { V2Colors, V2Font, V2Radius, withAlpha } from "@/constants/theme-v2";
@@ -10,24 +11,19 @@ import { V2Colors, V2Font, V2Radius, withAlpha } from "@/constants/theme-v2";
  */
 export default function ManageAccountScreen() {
   const [showDeletion, setShowDeletion] = useState(false);
+  const { t } = useTranslation("profile");
   return (
-    <ProfileSubScreen title="Gerenciar conta">
+    <ProfileSubScreen title={t("account.title")}>
       <View style={styles.card}>
-        <Text style={styles.title}>Excluir conta</Text>
-        <Text style={styles.text}>
-          Antes de excluir, saque todo o saldo da carteira e dos porquinhos. Essa ação não pode
-          ser desfeita.
-        </Text>
-        <Text style={styles.hint}>
-          Sair da conta encerra a sessão neste aparelho e você entra de novo quando quiser.
-          Excluir apaga seus dados e não tem volta.
-        </Text>
+        <Text style={styles.title}>{t("account.deleteTitle")}</Text>
+        <Text style={styles.text}>{t("account.deleteText")}</Text>
+        <Text style={styles.hint}>{t("account.deleteHint")}</Text>
         <Pressable
           onPress={() => setShowDeletion(true)}
           style={({ pressed }) => [styles.delete, pressed && styles.deletePressed]}
           accessibilityRole="button"
         >
-          <Text style={styles.deleteText}>Excluir conta</Text>
+          <Text style={styles.deleteText}>{t("account.deleteButton")}</Text>
         </Pressable>
       </View>
 

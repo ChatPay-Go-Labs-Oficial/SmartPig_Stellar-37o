@@ -1,9 +1,9 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { QueryClient } from '@tanstack/react-query';
+import i18next from '@/lib/i18n';
 import {
   ANDROID_CHANNELS,
-  KYC_NOTIFICATION_CATEGORIES,
   NOTIFICATION_CATEGORIES,
   PUSH_OPEN_ACTION,
   isPushSupported,
@@ -82,12 +82,23 @@ export function configureNotifications(queryClient: QueryClient): void {
     invalidateForPush(queryClient, readPushData(notification.request.content.data));
   });
 
+  registerNotificationTexts();
+}
+
+/**
+ * Canais do Android e botões das notificações no idioma do app. Roda na
+ * abertura e a cada troca de idioma (NotificationsGate): registrar de novo
+ * troca o nome do canal nos ajustes e o texto do botão. O botão precisa
+ * existir no aparelho antes do push que o usa; recriar é inofensivo.
+ */
+export function registerNotificationTexts(): void {
+  if (!isPushSupported) return;
   if (Platform.OS === 'android') {
     channelsReady = Promise.all(
       ANDROID_CHANNELS.map((channel) =>
         Notifications.setNotificationChannelAsync(channel.id, {
-          name: channel.name,
-          description: channel.description,
+          name: i18next.t(`channels.${channel.id}.name`, { ns: 'profile' }),
+          description: i18next.t(`channels.${channel.id}.description`, { ns: 'profile' }),
           importance: Notifications.AndroidImportance[channel.importance],
         }),
       ),
@@ -97,11 +108,8 @@ export function configureNotifications(queryClient: QueryClient): void {
         console.error('[notifications] canais do Android', error?.message);
       });
   }
-
-  // Botões das notificações: a categoria precisa existir no aparelho antes do
-  // push que a usa. Recriar a cada abertura é inofensivo.
   for (const category of NOTIFICATION_CATEGORIES) {
-    setCategory(category.id, category.buttonTitle);
+    setCategory(category.id, i18next.t(`pushActions.${category.buttonTitle}`, { ns: 'common' }));
   }
 }
 
@@ -117,15 +125,3 @@ function setCategory(id: string, buttonTitle: string): void {
   });
 }
 
-/**
- * Botões dos avisos do cadastro no idioma do app. Roda na abertura e a cada
- * troca de idioma: a categoria registrada de novo troca o texto do botão.
- */
-export function registerKycCategories(
-  title: (key: (typeof KYC_NOTIFICATION_CATEGORIES)[number]['buttonTitle']) => string,
-): void {
-  if (!isPushSupported) return;
-  for (const category of KYC_NOTIFICATION_CATEGORIES) {
-    setCategory(category.id, title(category.buttonTitle));
-  }
-}

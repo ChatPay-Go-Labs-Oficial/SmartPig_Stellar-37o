@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Layout, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { V2Icon, type V2IconName } from './V2Icon';
@@ -61,10 +62,11 @@ export function V2Sheet({
   icon,
   closable = true,
   onBack,
-  backLabel = 'Voltar',
+  backLabel,
   children,
 }: V2SheetProps) {
   const accent = useAccent();
+  const { t } = useTranslation('common');
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const close = closable ? onClose : () => {};
@@ -99,7 +101,7 @@ export function V2Sheet({
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={close}
-          accessibilityLabel="Fechar"
+          accessibilityLabel={t('actions.close')}
           accessible={closable}
         />
         <View style={[styles.sheetShadow, { maxHeight: height - insets.top - 12 }]}>
@@ -118,7 +120,7 @@ export function V2Sheet({
                     onPress={onBack}
                     style={styles.close}
                     accessibilityRole="button"
-                    accessibilityLabel={backLabel}
+                    accessibilityLabel={backLabel ?? t('actions.back')}
                     hitSlop={8}
                   >
                     <V2Icon name="chevron-left" size={18} color={V2Colors.text} />
@@ -153,7 +155,7 @@ export function V2Sheet({
                     onPress={onClose}
                     style={styles.close}
                     accessibilityRole="button"
-                    accessibilityLabel="Fechar"
+                    accessibilityLabel={t('actions.close')}
                     hitSlop={8}
                   >
                     <V2Icon name="x" size={18} color={V2Colors.text} />

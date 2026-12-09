@@ -4,6 +4,7 @@ import {
   type FormatLocale,
 } from "@/lib/i18n/format";
 import type { AppMode } from "@/lib/stores/app-mode.store";
+import i18next from "@/lib/i18n";
 
 // Trunca, nunca arredonda — evita exibir um saldo maior do que o real
 // (ex.: 34.7092266 nunca deve virar "34.71", só "34.70").
@@ -147,7 +148,7 @@ export function formatVaultNameForMode(name: string, mode: AppMode): string {
   if (isRawContractId) {
     return mode === "pro"
       ? `${name.slice(0, 6)}…${name.slice(-4)}`
-      : "Porquinho do PigFi";
+      : i18next.t("pigFallbackName", { ns: "common" });
   }
   return name;
 }

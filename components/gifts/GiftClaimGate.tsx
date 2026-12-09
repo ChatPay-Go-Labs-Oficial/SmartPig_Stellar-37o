@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import i18next from '@/lib/i18n';
 import { Button3D, SheetLink, V2Icon, V2Sheet, V2Spinner, type V2IconName } from '@/components/v2';
 import { Confetti } from '@/components/ui/Confetti';
 import { DepositModal } from '@/components/ui/DepositModal';
@@ -17,42 +19,37 @@ import { walletKeys } from '@/lib/queries/wallets.queries';
 import { useVaults } from '@/lib/queries/vaults.queries';
 import type { GiftStatus } from '@/lib/api/gifts';
 
-const TERMINAL_MESSAGES: Partial<Record<GiftStatus, string>> = {
-  CLAIMED: 'Este presente já foi resgatado.',
-  EXPIRED: 'Este presente expirou e o valor voltou para quem enviou.',
-  REFUNDED: 'Este presente foi devolvido para quem enviou.',
+/** Chave em `gifts.claim` do presente que já não se resgata. */
+const TERMINAL_MESSAGES: Partial<Record<GiftStatus, 'terminalClaimed' | 'terminalExpired' | 'terminalRefunded'>> = {
+  CLAIMED: 'terminalClaimed',
+  EXPIRED: 'terminalExpired',
+  REFUNDED: 'terminalRefunded',
 };
+
+function claimText(key: string): string {
+  return (i18next.t as (key: string, options: object) => string)(`claim.${key}`, { ns: 'gifts' });
+}
 
 function claimErrorMessage(error: unknown): { message: string; terminal: boolean } {
   const status = (error as { response?: { status?: number } }).response?.status;
   const apiMessage =
     (error as { response?: { data?: { message?: string } } }).response?.data?.message ?? '';
   if (status === 403 && apiMessage.toLowerCase().includes('own gift')) {
-    return { message: 'Você não pode resgatar o próprio presente.', terminal: true };
+    return { message: claimText('errorOwnGift'), terminal: true };
   }
   if (status === 403) {
-    return {
-      message:
-        'Este presente é válido apenas para quem criou a conta no PigFi depois de recebê-lo.',
-      terminal: true,
-    };
+    return { message: claimText('errorNewAccountsOnly'), terminal: true };
   }
   if (status === 410) {
-    return { message: 'Este presente expirou.', terminal: true };
+    return { message: claimText('errorExpired'), terminal: true };
   }
   if (status === 404) {
-    return { message: 'Presente não encontrado. Confira o código.', terminal: true };
+    return { message: claimText('errorNotFound'), terminal: true };
   }
   if (status === 409) {
-    return {
-      message: 'O presente ainda está sendo confirmado na rede. Tente novamente em instantes.',
-      terminal: false,
-    };
+    return { message: claimText('errorConfirming'), terminal: false };
   }
-  return {
-    message: 'Não foi possível resgatar o presente agora. Tente novamente.',
-    terminal: false,
-  };
+  return { message: claimText('errorGeneric'), terminal: false };
 }
 
 /**
@@ -122,6 +119,7 @@ interface GiftClaimSheetProps {
 /** Resgate de presente (Figma 14–14i): sem cabeçalho, tudo centrado. */
 function GiftClaimSheet({ code, canInvest, onInvest, onKeep, onDismiss }: GiftClaimSheetProps) {
   const { t } = useTerms();
+  const { t: tg } = useTranslation('gifts');
   const queryClient = useQueryClient();
   const walletAddress = useAuthStore((s) => s.walletAddress);
   const preview = useGiftPreview(code);
@@ -152,7 +150,8 @@ function GiftClaimSheet({ code, canInvest, onInvest, onKeep, onDismiss }: GiftCl
 
   const previewNotFound =
     (preview.error as { response?: { status?: number } } | null)?.response?.status === 404;
-  const terminalPreview = preview.data ? TERMINAL_MESSAGES[preview.data.status] : undefined;
+  const terminalKey = preview.data ? TERMINAL_MESSAGES[preview.data.status] : undefined;
+  const terminalPreview = terminalKey ? tg(`claim.${terminalKey}`) : undefined;
   const isFunded = preview.data?.status === 'FUNDED';
   const isConfirming = preview.data?.status === 'CREATED' || preview.data?.status === 'CLAIMING';
   const amount = preview.data?.amount;
@@ -170,21 +169,19 @@ function GiftClaimSheet({ code, canInvest, onInvest, onKeep, onDismiss }: GiftCl
       {claimed ? (
         <View style={styles.body}>
           <Seal icon="celebration" />
-          <Text style={styles.title}>Presente resgatado!</Text>
-          <Text style={styles.text}>
-            Agora vamos guardar seus ${amount} no cofrinho{'\n'}para começar a crescer todo dia.
-          </Text>
+          <Text style={styles.title}>{tg('claim.claimedTitle')}</Text>
+          <Text style={styles.text}>{tg('claim.claimedText', { amount: amount ?? '' })}</Text>
           {canInvest ? (
             <View style={styles.actions}>
               <Button3D
-                label="Guardar no cofrinho"
+                label={tg('claim.save')}
                 onPress={() => {
                   playClick();
                   onInvest(amount ?? '');
                 }}
               />
               <SheetLink
-                label="Deixar na carteira por enquanto"
+                label={tg('claim.keep')}
                 onPress={() => {
                   playClick();
                   onKeep();
@@ -194,7 +191,7 @@ function GiftClaimSheet({ code, canInvest, onInvest, onKeep, onDismiss }: GiftCl
           ) : (
             <View style={styles.actions}>
               <Button3D
-                label="Aproveitar"
+                label={tg('claim.enjoy')}
                 onPress={() => {
                   playClick();
                   onKeep();
@@ -206,21 +203,19 @@ function GiftClaimSheet({ code, canInvest, onInvest, onKeep, onDismiss }: GiftCl
       ) : preview.isLoading ? (
         <View style={styles.body}>
           <V2Spinner size={32} />
-          <Text style={[styles.title, styles.searching]}>Encontramos um presente para você...</Text>
+          <Text style={[styles.title, styles.searching]}>{tg('claim.searching')}</Text>
         </View>
       ) : previewNotFound || terminalPreview ? (
         <View style={styles.body}>
           <Seal icon="gift" muted />
           <Text style={styles.title}>
-            {previewNotFound ? 'Presente não encontrado' : 'Presente indisponível'}
+            {previewNotFound ? tg('claim.notFoundTitle') : tg('claim.unavailableTitle')}
           </Text>
           <Text style={styles.text}>
-            {previewNotFound
-              ? 'O código não corresponde a nenhum presente. Confira com quem enviou.'
-              : terminalPreview}
+            {previewNotFound ? tg('claim.notFoundText') : terminalPreview}
           </Text>
           <View style={styles.actions}>
-            <Button3D label="Entendi" variant="glass" onPress={understood} />
+            <Button3D label={tg('claim.understood')} variant="glass" onPress={understood} />
           </View>
         </View>
       ) : (
@@ -228,12 +223,12 @@ function GiftClaimSheet({ code, canInvest, onInvest, onKeep, onDismiss }: GiftCl
           <Seal icon="gift" />
           <Text style={styles.title}>
             {preview.data?.senderName
-              ? `${preview.data.senderName} te mandou um presente!`
-              : 'Você recebeu um presente!'}
+              ? tg('claim.fromSender', { name: preview.data.senderName })
+              : tg('claim.received')}
           </Text>
           <View style={styles.value}>
             <Text style={styles.amount}>${amount}</Text>
-            <Text style={styles.valueText}>em dólar, direto para o seu cofrinho</Text>
+            <Text style={styles.valueText}>{tg('claim.valueText')}</Text>
           </View>
 
           {isConfirming && (
@@ -252,13 +247,13 @@ function GiftClaimSheet({ code, canInvest, onInvest, onKeep, onDismiss }: GiftCl
 
           <View style={styles.actions}>
             {errorTerminal ? (
-              <Button3D label="Entendi" variant="glass" onPress={understood} />
+              <Button3D label={tg('claim.understood')} variant="glass" onPress={understood} />
             ) : (
               <>
                 <Button3D
-                  label="Resgatar presente"
+                  label={tg('claim.claim')}
                   loading={claim.isPending}
-                  loadingLabel="Resgatando..."
+                  loadingLabel={tg('claim.claiming')}
                   disabled={!isFunded}
                   onPress={() => {
                     playClick();
@@ -268,7 +263,7 @@ function GiftClaimSheet({ code, canInvest, onInvest, onKeep, onDismiss }: GiftCl
                 {/* Fora do Figma: sem ele, quem não quer resgatar agora não
                     teria como sair (o sheet não fecha por toque fora). */}
                 <SheetLink
-                  label="Ver depois"
+                  label={tg('claim.later')}
                   disabled={claim.isPending}
                   onPress={() => {
                     playClick();

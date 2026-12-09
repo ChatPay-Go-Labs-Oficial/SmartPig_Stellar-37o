@@ -12,7 +12,7 @@ import {
   syncPushRegistration,
 } from '@/lib/notifications/push-token';
 import { consumeLaunchResponse, handleNotificationResponse } from '@/lib/notifications/responses';
-import { registerKycCategories } from '@/lib/notifications/setup';
+import { registerNotificationTexts } from '@/lib/notifications/setup';
 import { useAppLockStore } from '@/lib/stores/app-lock.store';
 import { useAuthStore } from '@/lib/stores/auth.store';
 import { useNotificationsStore } from '@/lib/stores/notifications.store';
@@ -59,7 +59,7 @@ function NativeNotificationsGate() {
   const locked = useAppLockStore((s) => s.locked);
   const forceUpdateRequired = useVersionGateStore((s) => s.forceUpdateRequired);
   const permission = useNotificationsStore((s) => s.permission);
-  const { t, i18n } = useTranslation('common');
+  const { i18n } = useTranslation('common');
   const language = isAppLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : DEFAULT_LANGUAGE;
   const pendingUrl = useNotificationsStore((s) => s.pendingUrl);
   const promptAnswered = useNotificationsStore((s) => s.promptAnswered);
@@ -141,10 +141,10 @@ function NativeNotificationsGate() {
     return () => subscription.remove();
   }, [language, permission, sessionReady, userId]);
 
-  // Botões dos avisos do cadastro (43y) no idioma do app.
+  // Canais do Android e botões dos avisos no idioma do app.
   useEffect(() => {
-    registerKycCategories((key) => t(`pushActions.${key}`));
-  }, [language, t]);
+    registerNotificationTexts();
+  }, [language]);
 
   // Rota pendente de um toque. Só com a sessão pronta e o app à frente;
   // confere o cadeado de novo na hora, porque voltando do segundo plano ele

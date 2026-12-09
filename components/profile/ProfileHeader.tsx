@@ -1,6 +1,8 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { LinearGradient } from 'expo-linear-gradient';
 import { blendOver, V2Colors, V2Font, V2Radius, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
@@ -87,10 +89,14 @@ function aroundAvatar(size: number, paddingTop: number) {
 }
 
 /** Linha do XP embaixo do subtítulo (Figma 38i): etapa e quanto falta. */
-function xpLine(experience: ExperienceProfile): string {
+function xpLine(experience: ExperienceProfile, t: TFunction<'profile'>): string {
   const tier = journeyTier(experience.tier).label;
-  if (experience.xpToNextLevel === null) return `${tier} · Nível máximo atingido`;
-  return `${tier} · ${experience.xpToNextLevel} XP para o Nível ${experience.level + 1}`;
+  if (experience.xpToNextLevel === null) return t('header.xpMax', { tier });
+  return t('header.xpNext', {
+    tier,
+    xp: experience.xpToNextLevel,
+    level: experience.level + 1,
+  });
 }
 
 /**
@@ -116,6 +122,7 @@ function ProfileHeaderView({
   stats,
 }: ProfileHeaderProps) {
   const accent = useAccent();
+  const { t } = useTranslation('profile');
   const pig = level.current;
   const art = mascotBox(pig, MASCOT_HEIGHT);
 
@@ -161,7 +168,9 @@ function ProfileHeaderView({
             style={({ pressed }) => [styles.avatar, pressed && styles.avatarPressed]}
             accessibilityRole="button"
             accessibilityLabel={
-              experience ? `Nível ${experience.level}. Ver seu nível` : 'Ver seu nível'
+              experience
+                ? t('header.levelA11y', { level: experience.level })
+                : t('header.openLevelA11y')
             }
           >
             <View style={styles.ringBox}>
@@ -207,7 +216,9 @@ function ProfileHeaderView({
             </View>
             <View style={[styles.levelPill, { backgroundColor: accent.base }]}>
               <Text style={styles.levelPillText}>
-                {experience ? `Nível ${experience.level}` : 'Nível —'}
+                {experience
+                  ? t('header.levelPill', { level: experience.level })
+                  : t('header.levelPillEmpty')}
               </Text>
             </View>
           </Pressable>
@@ -220,7 +231,7 @@ function ProfileHeaderView({
               {verified ? (
                 <View
                   style={[styles.verified, { backgroundColor: accent.base }]}
-                  accessibilityLabel="Identidade verificada"
+                  accessibilityLabel={t('header.verifiedA11y')}
                 >
                   <V2Icon name="check" size={12} color={V2Colors.onPrimary} />
                 </View>
@@ -232,11 +243,11 @@ function ProfileHeaderView({
               </Text>
             ) : null}
             <Text style={styles.subtitle}>
-              {since ? `${pig.label} · desde ${since}` : pig.label}
+              {since ? t('header.since', { pig: pig.label, since }) : pig.label}
             </Text>
             {experience ? (
               <Pressable onPress={onOpenLevel} hitSlop={6} accessibilityRole="button">
-                <Text style={styles.goal}>{xpLine(experience)}</Text>
+                <Text style={styles.goal}>{xpLine(experience, t)}</Text>
               </Pressable>
             ) : null}
           </View>

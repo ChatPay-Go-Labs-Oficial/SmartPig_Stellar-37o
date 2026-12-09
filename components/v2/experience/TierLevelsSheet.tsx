@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import type { TierInfo } from '@/constants/experience-tiers';
 import { useAccent } from '@/hooks/use-accent';
@@ -27,6 +28,7 @@ interface TierLevelsSheetProps {
  */
 function TierLevelsSheetView({ tier, profile, onClose, onGoToTrail }: TierLevelsSheetProps) {
   const accent = useAccent();
+  const { t } = useTranslation('levels');
   const [width, setWidth] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
 
@@ -55,11 +57,11 @@ function TierLevelsSheetView({ tier, profile, onClose, onGoToTrail }: TierLevels
   const selectedXp = selected !== null ? thresholdOf(selected) : null;
 
   const intro = isCurrentTier
-    ? `Você está no Nível ${current} de ${last} e tem ${profile.totalXp} XP no total.`
-    : `Você está no Nível ${current} e tem ${profile.totalXp} XP no total.`;
+    ? t('experience.tierSheet.introCurrent', { level: current, last, xp: profile.totalXp })
+    : t('experience.tierSheet.intro', { level: current, xp: profile.totalXp });
 
   return (
-    <V2Sheet visible onClose={onClose} title={`Níveis do ${tier.label}`} icon={tier.icon}>
+    <V2Sheet visible onClose={onClose} title={t('experience.tierSheet.title', { tier: tier.label })} icon={tier.icon}>
       <View style={styles.body}>
         <Text style={styles.intro}>{intro}</Text>
 
@@ -133,17 +135,16 @@ function TierLevelsSheetView({ tier, profile, onClose, onGoToTrail }: TierLevels
             <V2Icon name="trophy" size={17} color={accent.light} />
           </View>
           <View style={styles.rewardTexts}>
-            <Text style={styles.rewardTitle}>Ao completar o Nível {last}</Text>
+            <Text style={styles.rewardTitle}>
+              {t('experience.tierSheet.rewardTitle', { level: last })}
+            </Text>
             <Text style={styles.rewardText}>{tier.reward}</Text>
           </View>
         </View>
 
-        <Text style={styles.note}>
-          Cada nível acende um ponto de luz na sua moldura. Toque em um nível para ver o XP que ele
-          pede.
-        </Text>
+        <Text style={styles.note}>{t('experience.tierSheet.note')}</Text>
 
-        <Button3D label="Ir pra Trilha" onPress={onGoToTrail} />
+        <Button3D label={t('experience.tierSheet.goToTrail')} onPress={onGoToTrail} />
       </View>
     </V2Sheet>
   );
@@ -165,13 +166,14 @@ function LevelNode({
   onPress: () => void;
 }) {
   const accent = useAccent();
+  const { t } = useTranslation('levels');
   return (
     <Pressable
       onPress={onPress}
       hitSlop={6}
       style={[styles.node, { left }]}
       accessibilityRole="button"
-      accessibilityLabel={`Nível ${level}`}
+      accessibilityLabel={t('experience.tierSheet.levelA11y', { level })}
     >
       <View style={styles.nodeShape}>
         {state === 'done' ? (

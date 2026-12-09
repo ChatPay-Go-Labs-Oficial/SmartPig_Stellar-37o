@@ -6,6 +6,7 @@ import {
   listDeposits,
 } from '@/lib/api/deposits';
 import { useAuthStore } from '@/lib/stores/auth.store';
+import i18next from '@/lib/i18n';
 import { randomUUID } from 'expo-crypto';
 
 export const depositKeys = {
@@ -48,7 +49,7 @@ export const useCreateDeposit = () => {
     mutationFn: async ({ vaultId, amount, assetSymbol }: { vaultId: string; amount: number | string; assetSymbol: string }) => {
       const { contractId, walletAccountId } = useAuthStore.getState();
       if (!contractId || !walletAccountId) {
-        throw new Error('Usuário não autenticado. Faça login novamente.');
+        throw new Error(i18next.t('notAuthenticated', { ns: 'errors' }));
       }
       return createDeposit({
         idempotencyKey: randomUUID(),
