@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { usePrivy } from '@privy-io/expo';
 import { useAppModeStore } from '@/lib/stores/app-mode.store';
 import { useAuthStore } from '@/lib/stores/auth.store';
+import { useExtraStepDraftStore } from '@/lib/stores/extra-step.store';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 import { sweepKycTempFiles } from '@/lib/kyc/files';
 import { usePixStore } from '@/lib/stores/pix.store';
@@ -10,6 +11,7 @@ import { useLevelUpStore } from '@/lib/stores/level-up.store';
 import { usePiggyUnlockStore } from '@/lib/stores/piggy-unlock.store';
 import {
   LEGACY_BLINDPAY_STORAGE_KEY,
+  LEGACY_ETHERFUSE_STORAGE_KEY,
   LEGACY_LEARNING_STORAGE_KEY,
 } from '@/lib/security/wipe-local-state';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -59,6 +61,8 @@ export function useSignOut(): () => Promise<void> {
     // foto ou PDF do documento que tenha ficado no aparelho.
     await useKycDraftStore.getState().clear();
     sweepKycTempFiles();
+    // Rascunho do passo extra do México (RFC, profissão, comprovante).
+    useExtraStepDraftStore.getState().clear();
     usePixStore.getState().clearPixKey();
     // O modo Lite/Pro é da conta e volta do backend no próximo login.
     useAppModeStore.getState().reset();
@@ -73,5 +77,7 @@ export function useSignOut(): () => Promise<void> {
     AsyncStorage.removeItem(LEGACY_LEARNING_STORAGE_KEY).catch(() => {});
     // Rascunho do cadastro antigo, se ainda estiver no aparelho.
     AsyncStorage.removeItem(LEGACY_BLINDPAY_STORAGE_KEY).catch(() => {});
+    // Memória das telas antigas da Etherfuse, se ainda estiver no aparelho.
+    AsyncStorage.removeItem(LEGACY_ETHERFUSE_STORAGE_KEY).catch(() => {});
   }, [logout]);
 }

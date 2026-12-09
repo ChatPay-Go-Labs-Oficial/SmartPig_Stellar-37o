@@ -3,14 +3,16 @@ import { retryUnlessClientError } from '@/lib/api/errors';
 import * as rampApi from '@/lib/api/ramp';
 import {
   FINAL_RAMP_STATUSES,
-  type DepositQuoteRequest,
+  type RampCountry,
   type RampOrder,
-  type WithdrawalQuoteRequest,
+  type RampProvider,
 } from '@/lib/api/ramp';
 
 export const rampKeys = {
   capabilities: ['ramp', 'capabilities'] as const,
   kycSituations: (accountId: string) => ['ramp', 'kyc', accountId] as const,
+  kycSituation: (accountId: string, country: string, provider: string) =>
+    ['ramp', 'kyc', accountId, country, provider] as const,
   deposit: (id: string) => ['ramp', 'deposit', id] as const,
   withdrawal: (id: string) => ['ramp', 'withdrawal', id] as const,
 };
@@ -52,9 +54,45 @@ export function useKycSituations(accountId: string | null) {
   });
 }
 
-export function useDepositQuote() {
-  return useMutation({
-    mutationFn: (dto: DepositQuoteRequest) => rampApi.quoteDeposit(dto),
+/**
+ * O cadastro de um parceiro num país, consultado no parceiro: no México, o da
+ * Etherfuse, que a segunda forma pede (o passo extra). Lido a cada abertura do
+ * Depositar e do Sacar.
+ */
+export function useProviderKycSituation(
+  accountId: string | null,
+  country: RampCountry | null,
+  provider: RampProvider | null,
+  /** Consulta de novo enquanto está em análise (a tela do passo extra, 52l). */
+  poll = false,
+) {
+  return useQuery({
+    queryKey: rampKeys.kycSituation(accountId ?? '', country ?? '', provider ?? ''),
+    queryFn: () => rampApi.getKycSituation(country!, provider!),
+    enabled: !!accountId && !!country && !!provider,
+    staleTime: 0,
+    retry: retryUnlessClientError,
+    refetchInterval: (query) =>
+      poll && query.state.data?.status === 'in_review' ? KYC_POLL_MS : false,
+    meta: { skipErrorToast: true },
+  });
+}
+
+/** De quanto em quanto tempo o passo extra em análise é consultado. */
+const KYC_POLL_MS = 10_000;
+
+/**
+ * As profissões do parceiro do passo extra (52e): o código e o nome em
+ * inglês. A lista quase não muda.
+ */
+export function useExtraStepOccupations(enabled: boolean) {
+  return useQuery({
+    queryKey: ['ramp', 'extra-step', 'occupations'] as const,
+    queryFn: rampApi.listExtraStepOccupations,
+    enabled,
+    staleTime: 24 * 60 * 60_000,
+    retry: retryUnlessClientError,
+    meta: { skipErrorToast: true },
   });
 }
 
@@ -80,12 +118,6 @@ export function useDepositOrder(id: string | null) {
     enabled: !!id,
     retry: retryUnlessClientError,
     refetchInterval: (query) => pollUntilFinal(query.state.data),
-  });
-}
-
-export function useWithdrawalQuote() {
-  return useMutation({
-    mutationFn: (dto: WithdrawalQuoteRequest) => rampApi.quoteWithdrawal(dto),
   });
 }
 

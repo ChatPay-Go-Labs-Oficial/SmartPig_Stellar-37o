@@ -219,6 +219,16 @@ export function SheetWarning({ message, icon = 'alert' }: { message: string; ico
   );
 }
 
+/** Aviso verde do sheet: o passo extra aprovado, na confirmação com a forma nova (52m). */
+export function SheetPositive({ message }: { message: string }) {
+  return (
+    <View style={[styles.notice, styles.noticePositive]} accessibilityRole="alert">
+      <V2Icon name="check" size={18} color={V2Colors.success} />
+      <Text style={styles.noticeText}>{message}</Text>
+    </View>
+  );
+}
+
 // ─── Status ──────────────────────────────────────────────────────────────────
 
 /** Etapa em andamento (Figma 08c–08e): spinner, título e explicação. */
@@ -557,6 +567,10 @@ const styles = StyleSheet.create({
   noticeWarning: {
     backgroundColor: withAlpha(V2Colors.warning, 0.1),
     borderColor: withAlpha(V2Colors.warning, 0.3),
+  },
+  noticePositive: {
+    backgroundColor: withAlpha(V2Colors.success, 0.1),
+    borderColor: withAlpha(V2Colors.success, 0.3),
   },
   noticeText: {
     flex: 1,

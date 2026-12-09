@@ -310,7 +310,6 @@ export default function RootLayout() {
                     contentStyle: { backgroundColor: "transparent" },
                   }}
                 />
-                <Stack.Screen name="(etherfuse-onboarding)" />
                 {/* Cadastro Pix novo: por cima das abas, com a apresentação
                     de Detalhes do porquinho (mesmo motivo no Android). */}
                 <Stack.Screen
@@ -334,6 +333,17 @@ export default function RootLayout() {
                     verificação ou da Carteira. Uma cópia só na pilha. */}
                 <Stack.Screen
                   name="info-request"
+                  dangerouslySingular
+                  options={{
+                    presentation: Platform.OS === "android" ? "transparentModal" : "card",
+                    animation: "slide_from_right",
+                  }}
+                />
+                {/* Passo extra da segunda forma do México (52c a 52p),
+                    aberto pelo Depositar ou pelo Sacar, com a apresentação do
+                    cadastro. Uma cópia só na pilha. */}
+                <Stack.Screen
+                  name="extra-step"
                   dangerouslySingular
                   options={{
                     presentation: Platform.OS === "android" ? "transparentModal" : "card",

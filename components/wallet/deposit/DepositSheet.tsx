@@ -12,6 +12,7 @@ import {
   SheetHint,
   SheetLink,
   SheetNote,
+  SheetPositive,
   SheetProgress,
   SheetWarning,
   StepProgress,
@@ -19,18 +20,23 @@ import {
   type QuickOption,
 } from '@/components/guardar/sheet/SheetParts';
 import { KycRadioList } from '@/components/kyc/KycRadioList';
-import type {
-  PayinMethod,
-  PaymentInstructions,
-  RampCountry,
-  RampCountryCapabilities,
-  RampOrder,
-  RampQuote,
+import { RouteCompare, type RouteColumn } from '@/components/wallet/RouteCompare';
+import { useRouteChoice } from '@/hooks/use-route-choice';
+import {
+  quoteDeposit,
+  type PayinMethod,
+  type PaymentInstructions,
+  type RampCountry,
+  type RampCountryCapabilities,
+  type RampOrder,
+  type RampProvider,
+  type RampQuote,
+  type RampRouteCapability,
 } from '@/lib/api/ramp';
 import { CO_BANKS, coBankName } from '@/lib/kyc/bank-account';
 import { filterOptions, foldForSearch } from '@/lib/kyc/option-search';
 import { portfolioKeys } from '@/lib/queries/portfolio.queries';
-import { useCreateDeposit, useDepositOrder, useDepositQuote } from '@/lib/queries/ramp.queries';
+import { useCreateDeposit, useDepositOrder } from '@/lib/queries/ramp.queries';
 import { walletKeys } from '@/lib/queries/wallets.queries';
 import { classifyDepositError } from '@/lib/ramp/deposit-errors';
 import {
@@ -42,8 +48,17 @@ import {
   formatUsdShort,
 } from '@/lib/ramp/format';
 import { PAYIN_METHOD_BY_COUNTRY } from '@/lib/ramp/country';
+import {
+  pickQuote,
+  providerName,
+  quoteEach,
+  rangeOf,
+  routesFor,
+  type RouteQuotes,
+} from '@/lib/ramp/routes';
 import { coPhoneDigits, coPhoneE164, CO_PHONE_DIGITS, formatCoPhone, psePayerBankCode } from '@/lib/ramp/pse';
 import { useAuthStore } from '@/lib/stores/auth.store';
+import type { RampResume } from '@/lib/stores/extra-step.store';
 import type { RampTrackPreview } from '@/lib/wallet/history';
 import { hasSupport, openSupport } from '@/lib/support';
 import { formatUsdV2 } from '@/lib/utils/format';
@@ -68,6 +83,7 @@ type Step =
   | 'banks'
   | 'confirm'
   | 'fees'
+  | 'compare'
   | 'preparing'
   | 'order'
   | 'unavailable'
@@ -94,6 +110,17 @@ interface DepositSheetProps {
   track?: string | null;
   /** O que a linha do Histórico já sabe: aparece enquanto os detalhes chegam. */
   trackPreview?: RampTrackPreview | null;
+  /**
+   * A outra forma pede o passo extra (52b): "Fazer o passo extra", com o valor
+   * da cotação; sem valor (null) quando só ela está ligada e a janela leva
+   * direto ao passo extra.
+   */
+  onExtraStep?: (amountUsd: string | null) => void;
+  /**
+   * De volta do passo extra: a confirmação com o mesmo valor, na forma dada
+   * (a nova, com o aviso verde da 52m, quando ele foi aprovado).
+   */
+  resume?: RampResume | null;
 }
 
 /**
@@ -103,8 +130,8 @@ interface DepositSheetProps {
  * é acompanhado enquanto a janela está aberta; fechada, ele segue no backend
  * e fica no Histórico.
  *
- * Por ora, a primeira forma liberada do país. A escolha entre duas formas
- * (México) é a parte 4 da PR.
+ * Com duas formas (México), o app cota as duas e abre na que rende mais; a
+ * outra aparece na comparação (50f2, 52a), ou pede o passo extra (52b).
  */
 export function DepositSheet({
   visible,
@@ -114,21 +141,17 @@ export function DepositSheet({
   onNeedsKyc,
   track = null,
   trackPreview = null,
+  onExtraStep,
+  resume = null,
 }: DepositSheetProps) {
+  const { t: tx } = useTranslation('extraStep');
   const { t } = useTranslation('ramp');
   const queryClient = useQueryClient();
   const walletAddress = useAuthStore((s) => s.walletAddress);
-  const quoteMutation = useDepositQuote();
   const createMutation = useCreateDeposit();
 
   const tracking = track !== null;
-  const route = capabilities === undefined ? undefined : (capabilities?.deposit.find((r) => r.available) ?? null);
-  const method = (route?.method as PayinMethod | undefined) ?? PAYIN_METHOD_BY_COUNTRY[country];
-  // Contexto dos textos: a chave sem sufixo é a do Pix.
-  const context = method === 'pix' ? undefined : method;
-  const withPayer = method === 'pse';
-  const totalSteps = withPayer ? 4 : 3;
-  const wholeUnitOnly = capabilities?.wholeUnitOnly ?? country !== 'BR';
+  const choice = useRouteChoice(capabilities, 'deposit', visible && !tracking);
 
   const [step, setStep] = useState<Step>('amount');
   const [amount, setAmount] = useState('');
@@ -138,17 +161,39 @@ export function DepositSheet({
   const [phone, setPhone] = useState('');
   const [payerError, setPayerError] = useState<{ phone?: boolean; bank?: boolean; failed?: boolean }>({});
   const [bankQuery, setBankQuery] = useState('');
-  const [quote, setQuote] = useState<RampQuote | null>(null);
+  const [quotes, setQuotes] = useState<RouteQuotes>({});
+  const [selected, setSelected] = useState<RampProvider | null>(null);
+  const [quoting, setQuoting] = useState(false);
   const [expired, setExpired] = useState(false);
   const [confirmError, setConfirmError] = useState(false);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [bankPageOpen, setBankPageOpen] = useState(false);
+  // A forma aprovada agora no passo extra: o aviso verde na confirmação (52m).
+  const [approvedProvider, setApprovedProvider] = useState<RampProvider | null>(null);
+
+  // A forma em uso: a escolhida pela cotação; antes dela, a do cadastro do app.
+  const ready = choice?.ready ?? [];
+  const route =
+    choice === undefined
+      ? undefined
+      : (ready.find((r) => r.provider === selected) ?? ready[0] ?? null);
+  const quote = selected ? (quotes[selected] ?? null) : null;
+  const method = (route?.method as PayinMethod | undefined) ?? PAYIN_METHOD_BY_COUNTRY[country];
+  // Contexto dos textos: a chave sem sufixo é a do Pix.
+  const context = method === 'pix' ? undefined : method;
+  const withPayer = method === 'pse';
+  const totalSteps = withPayer ? 4 : 3;
+  const wholeUnitOnly = capabilities?.wholeUnitOnly ?? country !== 'BR';
 
   // Trava contra toque duplo, e a sessão de abertura: resposta que chega
   // depois de fechar a janela não muda nada.
   const running = useRef(false);
   const session = useRef(0);
   const refreshed = useRef(false);
+  // A volta do passo extra, à espera das formas para cotar; e se esta
+  // abertura já levou direto ao passo extra (ou não deve levar).
+  const pendingResume = useRef<RampResume | null>(null);
+  const extraDone = useRef(false);
 
   // Cada abertura começa do zero, antes de pintar.
   useLayoutEffect(() => {
@@ -160,12 +205,21 @@ export function DepositSheet({
     setAmountError(null);
     setPayerError({});
     setBankQuery('');
-    setQuote(null);
+    setQuotes({});
+    setSelected(null);
+    setQuoting(false);
     setExpired(false);
     setConfirmError(false);
     setOrderId(track);
     setBankPageOpen(false);
+    setApprovedProvider(null);
     refreshed.current = false;
+    pendingResume.current = !track && resume?.amountUsd ? resume : null;
+    // Quem volta do passo extra não é levado de novo a ele.
+    extraDone.current = !!track || !!resume;
+    if (pendingResume.current?.amountUsd) setAmount(pendingResume.current.amountUsd);
+    // A volta é lida uma vez, na abertura.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, track]);
 
   const orderQuery = useDepositOrder(visible ? orderId : null);
@@ -195,8 +249,8 @@ export function DepositSheet({
     }
   }, [order?.status, queryClient, walletAddress]);
 
-  const min = Number(route?.minUsd ?? 0);
-  const max = Number(route?.maxUsd ?? 0);
+  // Com duas formas, a faixa vai do menor mínimo ao maior máximo entre elas.
+  const { min, max } = rangeOf(ready);
   const amountUsd = amount.replace(/\.$/, '');
 
   const quickOptions: QuickOption[] = useMemo(
@@ -313,29 +367,71 @@ export function DepositSheet({
     }
   }
 
-  async function requestQuote(from: 'amount' | 'payer' | 'confirm') {
-    if (!route || running.current) return;
+  async function requestQuote(from: 'amount' | 'payer' | 'confirm', prefer: RampProvider | null = null) {
+    if (!choice || running.current) return;
+    // Atualizar a cotação mantém a forma escolhida; a volta do passo extra
+    // abre na forma dada; o resto, na que rende mais.
+    const keep = prefer ?? (from === 'confirm' ? selected : null);
+    const routes = routesFor(choice.ready, Number(amountUsd));
+    if (routes.length === 0) return;
     running.current = true;
+    setQuoting(true);
     const mine = session.current;
     setAmountError(null);
     setPayerError({});
     setConfirmError(false);
     try {
-      const next = await quoteMutation.mutateAsync({
-        country,
-        amountUsd,
-        provider: route.provider,
-        ...(withPayer ? { payerPhone: coPhoneE164(phone), payerBankCode: psePayerBankCode(bankCode) } : {}),
-      });
+      const round = await quoteEach(routes, (provider) =>
+        quoteDeposit({
+          country,
+          amountUsd,
+          provider,
+          ...(withPayer ? { payerPhone: coPhoneE164(phone), payerBankCode: psePayerBankCode(bankCode) } : {}),
+        }),
+      );
       if (session.current !== mine) return;
-      setQuote(next);
+      const picked = pickQuote(round, routes, keep);
+      if ('error' in picked) {
+        handleError(picked.error, from);
+        return;
+      }
+      setQuotes(round.quotes);
+      setSelected(picked.quote.provider);
       setExpired(false);
       setStep('confirm');
-    } catch (error) {
-      if (session.current === mine) handleError(error, from);
     } finally {
       running.current = false;
+      setQuoting(false);
     }
+  }
+
+  // De volta do passo extra com valor: a cotação sai sozinha, assim que as
+  // formas chegam, e abre na confirmação (52m).
+  useEffect(() => {
+    const pending = pendingResume.current;
+    if (!visible || !choice || !pending?.amountUsd || amount !== pending.amountUsd) return;
+    pendingResume.current = null;
+    if (pending.approved) setApprovedProvider(pending.provider);
+    void requestQuote('amount', pending.provider);
+    // requestQuote é desta renderização, com o valor já posto.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, choice, amount]);
+
+  // Só a forma do passo extra ligada (nenhuma pronta): a janela leva direto a ele.
+  useEffect(() => {
+    if (!visible || extraDone.current || !choice || !onExtraStep) return;
+    if (choice.ready.length === 0 && choice.extra) {
+      extraDone.current = true;
+      onExtraStep(null);
+    }
+  }, [visible, choice, onExtraStep]);
+
+  /** "Usar a outra forma" (52a): volta à confirmação com a cotação dela. */
+  function switchRoute(provider: RampProvider) {
+    setSelected(provider);
+    setExpired(false);
+    setConfirmError(false);
+    setStep('confirm');
   }
 
   async function generate() {
@@ -361,7 +457,8 @@ export function DepositSheet({
   }
 
   function startOver() {
-    setQuote(null);
+    setQuotes({});
+    setSelected(null);
     setOrderId(null);
     setExpired(false);
     setConfirmError(false);
@@ -393,9 +490,9 @@ export function DepositSheet({
   function renderAmount() {
     const error =
       amountError === 'belowMin'
-        ? t('deposit.belowMin', { amount: formatUsdShort(route?.minUsd ?? 0) })
+        ? t('deposit.belowMin', { amount: formatUsdShort(min) })
         : amountError === 'aboveMax'
-          ? t('deposit.aboveMax', { amount: formatUsdShort(route?.maxUsd ?? 0) })
+          ? t('deposit.aboveMax', { amount: formatUsdShort(max) })
           : amountError === 'failed'
             ? t('deposit.quoteFailed')
             : null;
@@ -415,7 +512,7 @@ export function DepositSheet({
         <QuickChips options={quickOptions} selected={chip} onSelect={selectChip} />
         {route ? (
           <SheetHint>
-            {t('deposit.range', { min: formatUsdShort(route.minUsd), max: formatUsdShort(route.maxUsd) })}
+            {t('deposit.range', { min: formatUsdShort(min), max: formatUsdShort(max) })}
           </SheetHint>
         ) : null}
         {error ? <SheetError message={error} /> : null}
@@ -423,7 +520,7 @@ export function DepositSheet({
           label={t('deposit.continue')}
           onPress={continueFromAmount}
           disabled={!(Number(amountUsd) > 0)}
-          loading={quoteMutation.isPending}
+          loading={quoting}
           loadingLabel={t('deposit.quoting')}
         />
       </>
@@ -464,7 +561,7 @@ export function DepositSheet({
           label={t('deposit.continue')}
           onPress={() => void requestQuote('payer')}
           disabled={!bankCode || phone.length !== CO_PHONE_DIGITS}
-          loading={quoteMutation.isPending}
+          loading={quoting}
           loadingLabel={t('deposit.quoting')}
         />
       </>
@@ -502,10 +599,12 @@ export function DepositSheet({
   }
 
   function renderConfirm(q: RampQuote) {
-    const quoting = quoteMutation.isPending;
     return (
       <>
         {steps(withPayer ? 3 : 2, 'confirm')}
+        {approvedProvider !== null && selected === approvedProvider ? (
+          <SheetPositive message={tx('status.approved')} />
+        ) : null}
         <Text style={styles.intro}>{t('deposit.confirm.intro', { context })}</Text>
         <FieldLabel>{t('deposit.confirm.summary')}</FieldLabel>
         <SummaryCard
@@ -518,6 +617,15 @@ export function DepositSheet({
               value: formatRate(q.fiatCurrency, q.exchangeRate.applied),
               onPress: () => setStep('fees'),
             },
+            ...(otherRoute()
+              ? [
+                  {
+                    label: t('deposit.confirm.otherRoute'),
+                    value: t('deposit.confirm.compare'),
+                    onPress: () => setStep('compare'),
+                  },
+                ]
+              : []),
           ]}
         />
         {expired ? (
@@ -574,6 +682,61 @@ export function DepositSheet({
     );
   }
 
+  /**
+   * A outra forma, para a comparação: pronta e cotada, ou pedindo o passo
+   * extra. Sem cotação (o valor fora da faixa dela, ou ela não respondeu),
+   * ela não aparece.
+   */
+  function otherRoute(): { route: RampRouteCapability; quote: RampQuote | null } | null {
+    if (!choice) return null;
+    const other = choice.ready.find((r) => r.provider !== selected && quotes[r.provider]);
+    if (other) return { route: other, quote: quotes[other.provider] ?? null };
+    return choice.extra ? { route: choice.extra, quote: null } : null;
+  }
+
+  function column(r: RampRouteCapability, q: RampQuote | null, kycDone: boolean): RouteColumn {
+    return {
+      partner: providerName(r.provider),
+      quote: q
+        ? {
+            amount: formatFiat(q.fiatCurrency, q.fiatAmount, q.wholeUnitOnly),
+            rate: formatRate(q.fiatCurrency, q.exchangeRate.applied),
+            fee: formatUsdV2(q.fees.providerUsd),
+          }
+        : null,
+      limits: t('deposit.fees.limitValue', { min: formatUsdShort(r.minUsd), max: formatUsdShort(r.maxUsd) }),
+      arrival: r.estimatedArrivalMinutes == null ? null : arrivalText(r.estimatedArrivalMinutes),
+      kycDone,
+    };
+  }
+
+  /** 52a e 52b: as duas formas lado a lado. */
+  function renderCompare(q: RampQuote) {
+    const other = otherRoute();
+    if (!other || !route) return renderConfirm(q);
+    return (
+      <>
+        <Text style={styles.intro}>{t('compare.intro')}</Text>
+        <RouteCompare
+          amountLabel={t('deposit.confirm.youPay')}
+          current={column(route, q, true)}
+          other={column(other.route, other.quote, other.quote !== null)}
+        />
+        {other.quote ? (
+          <>
+            <Text style={styles.best}>{t('compare.best')}</Text>
+            <Button3D label={t('compare.useOther')} onPress={() => switchRoute(other.route.provider)} />
+          </>
+        ) : (
+          <>
+            <Text style={styles.extraNote}>{t('compare.extraStepNote')}</Text>
+            <Button3D label={t('compare.extraStep')} onPress={() => onExtraStep?.(amountUsd)} />
+          </>
+        )}
+      </>
+    );
+  }
+
   function renderPreparing() {
     return (
       <>
@@ -599,6 +762,7 @@ export function DepositSheet({
       case 'pix':
         return null;
       case 'spei':
+        // 50k2: a segunda forma manda também referência, banco e favorecido.
         return [
           {
             key: 'clabe',
@@ -607,6 +771,20 @@ export function DepositSheet({
             copyValue: instructions.clabe,
           },
           amountRow(instructions.amount ?? o.fiatAmount),
+          instructions.reference
+            ? {
+                key: 'reference',
+                label: t('deposit.pay.reference'),
+                value: instructions.reference,
+                copyValue: instructions.reference,
+              }
+            : null,
+          instructions.bankName
+            ? { key: 'bank', label: t('deposit.pay.bank'), value: instructions.bankName, small: true }
+            : null,
+          instructions.recipientName
+            ? { key: 'recipient', label: t('deposit.pay.recipient'), value: instructions.recipientName, small: true }
+            : null,
         ].filter((row): row is CopyRow => row !== null);
       case 'transfers': {
         const type = instructions.accountType?.toUpperCase();
@@ -640,7 +818,14 @@ export function DepositSheet({
         <FieldLabel>{t('deposit.pay.title', { context })}</FieldLabel>
         {instructions.method === 'pix' ? <PixPayment pixCode={instructions.pixCode} /> : null}
         {rows && rows.length > 0 ? <CopyRows rows={rows} /> : null}
-        {instructions.method !== 'pix' ? <SheetNote>{t('deposit.pay.sourceWarning', { context })}</SheetNote> : null}
+        {instructions.method === 'spei' && instructions.sourceClabeEnding ? (
+          <SheetNote>{t('deposit.pay.sourceAccount', { ending: instructions.sourceClabeEnding })}</SheetNote>
+        ) : instructions.method !== 'pix' ? (
+          <SheetNote>{t('deposit.pay.sourceWarning', { context })}</SheetNote>
+        ) : null}
+        {instructions.method === 'spei' && instructions.deadline && formatClock(instructions.deadline) ? (
+          <Text style={styles.deadline}>{t('deposit.pay.deadline', { time: formatClock(instructions.deadline) })}</Text>
+        ) : null}
         {instructions.method === 'pse' ? (
           <Button3D label={t('deposit.pay.goToBank')} onPress={() => setBankPageOpen(true)} />
         ) : null}
@@ -795,6 +980,8 @@ export function DepositSheet({
         return quote ? renderConfirm(quote) : renderAmount();
       case 'fees':
         return quote ? renderFees(quote) : renderAmount();
+      case 'compare':
+        return quote ? renderCompare(quote) : renderAmount();
       case 'preparing':
         return renderPreparing();
       case 'order':
@@ -812,7 +999,7 @@ export function DepositSheet({
     }
   }
 
-  const sub = step === 'fees' || step === 'banks';
+  const sub = step === 'fees' || step === 'banks' || step === 'compare';
   const pseLink =
     order?.paymentInstructions?.method === 'pse' ? order.paymentInstructions.paymentLink : null;
 
@@ -826,10 +1013,12 @@ export function DepositSheet({
             ? t('deposit.fees.title')
             : step === 'banks'
               ? t('deposit.payer.pickerTitle')
-              : t('deposit.title', { context })
+              : step === 'compare'
+                ? t('compare.title')
+                : t('deposit.title', { context })
         }
         icon={sub ? undefined : method === 'pix' ? 'pix' : 'landmark'}
-        onBack={sub ? () => setStep(step === 'fees' ? 'confirm' : 'payer') : undefined}
+        onBack={sub ? () => setStep(step === 'banks' ? 'payer' : 'confirm') : undefined}
         backLabel={t('deposit.confirm.back')}
         // Criando o depósito, a janela espera a resposta.
         closable={step !== 'preparing'}
@@ -893,5 +1082,25 @@ const styles = StyleSheet.create({
   loading: {
     alignItems: 'center',
     paddingVertical: 48,
+  },
+  // 52a: embaixo da comparação.
+  best: {
+    textAlign: 'center',
+    fontFamily: V2Font.medium,
+    fontSize: 12.5,
+    color: V2Colors.textTertiary,
+  },
+  // 50k2: o prazo para pagar, embaixo do aviso.
+  deadline: {
+    fontFamily: V2Font.medium,
+    fontSize: 12.5,
+    lineHeight: 15,
+    color: V2Colors.textTertiary,
+  },
+  // 52b.
+  extraNote: {
+    fontFamily: V2Font.medium,
+    fontSize: 13,
+    color: V2Colors.textSecondary,
   },
 });

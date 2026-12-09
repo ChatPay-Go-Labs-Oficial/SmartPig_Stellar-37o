@@ -9,7 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
 import { V2Colors, V2Font, V2Layout, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
@@ -48,6 +48,7 @@ import { useGiftEligibility } from '@/lib/queries/gifts.queries';
 import { attemptActivation } from '@/lib/api/wallets';
 import { lessonLockOf, type LessonLock } from '@/lib/utils/vault-access';
 import { startResend } from '@/lib/kyc/resend';
+import { useExtraStepFlowStore, type ExtraStepDirection, type RampResume } from '@/lib/stores/extra-step.store';
 
 type PixAction = 'deposit' | 'withdraw';
 
@@ -177,7 +178,34 @@ export default function WalletScreen() {
   const [rampSheetOpen, setRampSheetOpen] = useState(false);
   const [rampAction, setRampAction] = useState<PixAction>('deposit');
 
+  // Passo extra do México (52c a 52p): aberto pelo Depositar ou pelo Sacar,
+  // que fecham. Na volta, a janela reabre onde a pessoa estava: na
+  // confirmação com o mesmo valor (com a forma nova, se aprovado, 52m) ou, sem
+  // valor e aprovado, no começo. Sem valor e sem aprovação (a janela tinha ido
+  // direto ao passo extra), não reabre: levaria de novo a ele.
+  const [rampResume, setRampResume] = useState<RampResume | null>(null);
+
+  function openExtraStep(direction: ExtraStepDirection, amountUsd: string | null) {
+    setRampResume(null);
+    if (direction === 'deposit') setDepositOpen(false);
+    else setWithdrawOpen(false);
+    useExtraStepFlowStore.getState().start({ direction, amountUsd });
+    router.push('/extra-step');
+  }
+
+  useFocusEffect(
+    useCallback(() => {
+      const resume = useExtraStepFlowStore.getState().takeResume();
+      if (!resume || (!resume.amountUsd && !resume.approved)) return;
+      setRampResume(resume);
+      if (resume.direction === 'deposit') setDepositOpen(true);
+      else setWithdrawOpen(true);
+    }, []),
+  );
+
   function openRampModal(action: PixAction) {
+    // Abertura pelo botão: começa do zero, sem a volta do passo extra.
+    setRampResume(null);
     if (action === 'deposit') setDepositOpen(true);
     else if (isPro) setWithdrawMethodOpen(true);
     else setWithdrawOpen(true);
@@ -428,13 +456,18 @@ export default function WalletScreen() {
 
       <DepositSheet
         visible={depositOpen}
-        onClose={() => setDepositOpen(false)}
+        onClose={() => {
+          setDepositOpen(false);
+          setRampResume(null);
+        }}
         country={kyc.country}
         capabilities={countryCapabilities}
         onNeedsKyc={() => {
           setDepositOpen(false);
           router.push('/verification');
         }}
+        onExtraStep={(amountUsd) => openExtraStep('deposit', amountUsd)}
+        resume={rampResume?.direction === 'deposit' ? rampResume : null}
       />
       <WithdrawMethodSheet
         visible={withdrawMethodOpen}
@@ -451,7 +484,10 @@ export default function WalletScreen() {
       />
       <WithdrawSheet
         visible={withdrawOpen}
-        onClose={() => setWithdrawOpen(false)}
+        onClose={() => {
+          setWithdrawOpen(false);
+          setRampResume(null);
+        }}
         country={kyc.country}
         capabilities={countryCapabilities}
         balance={usdcBalance}
@@ -467,6 +503,8 @@ export default function WalletScreen() {
           setWithdrawOpen(false);
           router.push('/verification');
         }}
+        onExtraStep={(amountUsd) => openExtraStep('withdraw', amountUsd)}
+        resume={rampResume?.direction === 'withdraw' ? rampResume : null}
       />
       <TransferModal visible={transferOpen} onClose={() => setTransferOpen(false)} />
       <SendSheet

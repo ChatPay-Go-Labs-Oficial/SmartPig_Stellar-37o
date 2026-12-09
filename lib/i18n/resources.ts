@@ -1,4 +1,5 @@
 import { common } from './locales/pt-BR/common';
+import { extraStep } from './locales/pt-BR/extra-step';
 import { kyc } from './locales/pt-BR/kyc';
 import { kycAR } from './locales/pt-BR/kyc-ar';
 import { kycCO } from './locales/pt-BR/kyc-co';
@@ -6,6 +7,7 @@ import { kycMX } from './locales/pt-BR/kyc-mx';
 import { locale } from './locales/pt-BR/locale';
 import { ramp } from './locales/pt-BR/ramp';
 import { common as commonEs } from './locales/es/common';
+import { extraStep as extraStepEs } from './locales/es/extra-step';
 import { kyc as kycEs } from './locales/es/kyc';
 import { kycAR as kycAREs } from './locales/es/kyc-ar';
 import { kycCO as kycCOEs } from './locales/es/kyc-co';
@@ -27,7 +29,7 @@ export const defaultNS = 'common';
  * useKycTranslation.
  */
 export const resources = {
-  'pt-BR': { common, kyc, kycMX, kycAR, kycCO, locale, ramp },
+  'pt-BR': { common, kyc, kycMX, kycAR, kycCO, locale, ramp, extraStep },
   es: {
     common: commonEs,
     kyc: kycEs,
@@ -36,5 +38,6 @@ export const resources = {
     kycCO: kycCOEs,
     locale: localeEs,
     ramp: rampEs,
+    extraStep: extraStepEs,
   },
 } as const;

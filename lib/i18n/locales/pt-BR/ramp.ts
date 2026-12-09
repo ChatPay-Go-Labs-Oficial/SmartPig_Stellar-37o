@@ -70,6 +70,9 @@ export const ramp = {
       youGet: 'Você recebe',
       arrives: 'Chega em',
       fees: 'Câmbio e taxas',
+      // 50f2 e 51c2: o México com duas formas.
+      otherRoute: 'Outra forma disponível',
+      compare: 'Comparar',
       validUntil: 'Cotação válida até {{time}}',
       cta: 'Gerar código Pix',
       cta_spei: 'Ver dados para transferir',
@@ -134,12 +137,19 @@ export const ramp = {
       amount_spei: 'Valor exato',
       amount_transfers: 'Valor exato',
       amount_pse: 'Valor',
+      // 50k2: a segunda forma do México.
+      reference: 'Referência',
+      bank: 'Banco',
+      recipient: 'Favorecido',
       sourceWarning: 'Pague de uma conta no seu nome. Se não, o dinheiro pode voltar para a conta de origem.',
       sourceWarning_spei:
         'Se o valor for outro ou a conta não estiver no seu nome, o dinheiro pode voltar para a conta de origem.',
       sourceWarning_transfers:
         'Se o valor for outro ou a conta não tiver o seu CUIT, o dinheiro pode voltar para a conta de origem.',
       sourceWarning_pse: 'Pague de uma conta no seu nome. Se não, o dinheiro pode voltar para a conta de origem.',
+      sourceAccount:
+        'Transfira da sua conta final {{ending}}, com o valor exato e a referência. Se algo for diferente, o dinheiro volta.',
+      deadline: 'Pague até as {{time}}.',
       qrAlternative: 'Ou use o Pix copia e cola:',
       // Fora do Figma: para o leitor de tela.
       qrLabel: 'QR Code do Pix',
@@ -351,6 +361,26 @@ export const ramp = {
 
   // Histórico (25j): a forma de cada depósito e saque e o filtro do país. O
   // resto da tela segue em português até o app inteiro em espanhol.
+  // 52a, 52a2 e 52b: as duas formas do México lado a lado.
+  compare: {
+    title: 'Formas de depositar',
+    title_withdraw: 'Formas de sacar',
+    intro: 'As duas usam o SPEI. O que muda é o parceiro que faz a conversão.',
+    inUse: 'Em uso',
+    other: 'Outra',
+    partner: 'Parceiro',
+    limits: 'Limites',
+    kyc: 'Cadastro',
+    kycDone: 'Feito',
+    kycPending: 'Pede mais um passo',
+    afterExtraStep: 'Aparecem depois do passo extra',
+    best: 'Usamos a que rende mais pelo mesmo valor.',
+    useOther: 'Usar a outra forma',
+    extraStepNote:
+      'O passo extra pede RFC, profissão, comprovante de endereço e selfie. Leva cerca de 5 minutos.',
+    extraStep: 'Fazer o passo extra',
+  },
+
   history: {
     deposit: 'Depósito via Pix',
     deposit_spei: 'Depósito via SPEI',

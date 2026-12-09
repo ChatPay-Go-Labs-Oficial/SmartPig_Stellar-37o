@@ -8,7 +8,7 @@ import {
   type BlindPayReceiverRecord,
   type CreateReceiverRequest,
 } from '@/lib/api/blindpay';
-import { submitTrustlineXdr } from '@/lib/api/etherfuse-ramp';
+import { submitTrustlineXdr } from '@/lib/api/trustlines';
 import {
   bankAccountDetails,
   coAccountDetails,

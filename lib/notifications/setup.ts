@@ -17,7 +17,7 @@ let channelsReady: Promise<void> = Promise.resolve();
 /**
  * Prefixos das consultas que um evento de transação deixa velhas: saldo e
  * ativos da Carteira, transferências na rede, depósitos e saques dos
- * porquinhos, Pix (BlindPay e Etherfuse), presentes, porquinhos e o resumo da
+ * porquinhos, depósitos e saques em moeda local, presentes, porquinhos e o resumo da
  * Home. Prefixo e não chave completa: o push não sabe a carteira nem a conta.
  */
 const TRANSACTION_QUERY_PREFIXES = [
@@ -26,14 +26,13 @@ const TRANSACTION_QUERY_PREFIXES = [
   ['deposits'],
   ['withdrawals'],
   ['blindpay-ramp-history'],
-  ['etherfuse-orders'],
   ['gifts'],
   ['vaults'],
   ['portfolio'],
 ] as const;
 
 /** KYC aprovado ou recusado muda o status da verificação, não o saldo. */
-const KYC_QUERY_PREFIXES = [['blindpay-kyc-status'], ['etherfuse-kyc-status']] as const;
+const KYC_QUERY_PREFIXES = [['blindpay-kyc-status']] as const;
 
 export function invalidateForPush(queryClient: QueryClient, data: PushData): void {
   if (!isTransactionPush(data)) return;

@@ -55,6 +55,8 @@ export const ramp: Translation<typeof base> = {
       youGet: 'Recibes',
       arrives: 'Llega en',
       fees: 'Cambio y comisiones',
+      otherRoute: 'Otra forma disponible',
+      compare: 'Comparar',
       validUntil: 'Cotización válida hasta las {{time}}',
       cta: 'Generar código Pix',
       cta_spei: 'Ver datos para transferir',
@@ -114,12 +116,18 @@ export const ramp: Translation<typeof base> = {
       amount_spei: 'Monto exacto',
       amount_transfers: 'Monto exacto',
       amount_pse: 'Monto',
+      reference: 'Referencia',
+      bank: 'Banco',
+      recipient: 'Beneficiario',
       sourceWarning: 'Paga desde una cuenta a tu nombre. Si no, el dinero puede volver a la cuenta de origen.',
       sourceWarning_spei:
         'Si el monto es otro o la cuenta no está a tu nombre, el dinero puede volver a la cuenta de origen.',
       sourceWarning_transfers:
         'Si el monto es otro o la cuenta no tiene tu CUIT, el dinero puede volver a la cuenta de origen.',
       sourceWarning_pse: 'Paga desde una cuenta a tu nombre. Si no, el dinero puede volver a la cuenta de origen.',
+      sourceAccount:
+        'Transfiere desde tu cuenta con terminación {{ending}}, con el monto exacto y la referencia. Si algo es distinto, el dinero se devuelve.',
+      deadline: 'Paga antes de las {{time}}.',
       qrAlternative: 'O usa Pix copia y pega:',
       qrLabel: 'Código QR de Pix',
       copyPix: 'Copiar código Pix',
@@ -308,6 +316,24 @@ export const ramp: Translation<typeof base> = {
       transfer: 'Transferir a otra billetera',
       transferDescription: 'Envía USDC a otra dirección de la red',
     },
+  },
+
+  compare: {
+    title: 'Formas de depositar',
+    title_withdraw: 'Formas de retirar',
+    intro: 'Las dos usan SPEI. Lo que cambia es el socio que hace la conversión.',
+    inUse: 'En uso',
+    other: 'Otra',
+    partner: 'Socio',
+    limits: 'Límites',
+    kyc: 'Verificación',
+    kycDone: 'Completa',
+    kycPending: 'Pide un paso más',
+    afterExtraStep: 'Aparecen después del paso extra',
+    best: 'Usamos la que rinde más por el mismo monto.',
+    useOther: 'Usar la otra forma',
+    extraStepNote: 'El paso extra pide RFC, ocupación, comprobante de domicilio y selfie. Toma unos 5 minutos.',
+    extraStep: 'Hacer el paso extra',
   },
 
   history: {

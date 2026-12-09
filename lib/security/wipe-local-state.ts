@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '@/lib/stores/auth.store';
 import { useContactsStore } from '@/lib/stores/contacts.store';
-import { useEtherfuseStore } from '@/lib/stores/etherfuse.store';
+import { useExtraStepDraftStore } from '@/lib/stores/extra-step.store';
 import { useGiftStore } from '@/lib/stores/gift.store';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 import { useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
@@ -24,9 +24,17 @@ export const LEGACY_LEARNING_STORAGE_KEY = 'smartpig-learning-progress';
  */
 export const LEGACY_BLINDPAY_STORAGE_KEY = 'smartpig-blindpay';
 
+/**
+ * Chave da memória das telas antigas da Etherfuse (etherfuse.store), que
+ * saíram com o passo extra do México: cliente, organização e etapa do cadastro
+ * antigo. Sai como a do cadastro antigo.
+ */
+export const LEGACY_ETHERFUSE_STORAGE_KEY = 'smartpig-etherfuse';
+
 /** Apaga do aparelho o que sobrou de stores removidas. Nunca lança. */
 export function dropLegacyStorage(): void {
   AsyncStorage.removeItem(LEGACY_BLINDPAY_STORAGE_KEY).catch(() => {});
+  AsyncStorage.removeItem(LEGACY_ETHERFUSE_STORAGE_KEY).catch(() => {});
 }
 
 /**
@@ -40,7 +48,7 @@ export function dropLegacyStorage(): void {
 const PERSISTED_STORES = [
   useAuthStore,
   useContactsStore,
-  useEtherfuseStore,
+  useExtraStepDraftStore,
   useGiftStore,
   useKycNoticeStore,
   useNotificationsStore,
@@ -79,6 +87,7 @@ export async function wipeLocalState(): Promise<void> {
   try {
     await AsyncStorage.removeItem(LEGACY_LEARNING_STORAGE_KEY);
     await AsyncStorage.removeItem(LEGACY_BLINDPAY_STORAGE_KEY);
+    await AsyncStorage.removeItem(LEGACY_ETHERFUSE_STORAGE_KEY);
   } catch {
     // Intentionally silent: see above.
   }
@@ -100,8 +109,8 @@ export async function wipeLocalState(): Promise<void> {
   // storage wipe already removed for the next launch.
   try {
     useContactsStore.getState().clear();
+    useExtraStepDraftStore.getState().clear();
     usePixStore.getState().clearPixKey();
-    useEtherfuseStore.getState().resetOnboarding();
     // A data da última troca de modo é desta conta (ver app-mode.store).
     useAppModeStore.getState().reset();
     useNotificationsStore.getState().resetSession();

@@ -137,6 +137,8 @@ export interface CopyRow {
   value: string;
   /** Sem ele, a linha não tem o botão de copiar (o banco do PSE). */
   copyValue?: string;
+  /** Valor menor, para o que só se confere (banco e favorecido, 50k2). */
+  small?: boolean;
 }
 
 /** Os dados da transferência numa moldura, cada um com o seu copiar. */
@@ -153,7 +155,7 @@ export function CopyRows({ rows }: { rows: readonly CopyRow[] }) {
             <View style={styles.row}>
               <View style={styles.rowText}>
                 <Text style={styles.rowLabel}>{row.label}</Text>
-                <Text style={styles.rowValue} selectable>
+                <Text style={[styles.rowValue, row.small && styles.rowValueSmall]} selectable>
                   {row.value}
                 </Text>
               </View>
@@ -316,6 +318,9 @@ const styles = StyleSheet.create({
     fontFamily: V2Font.black,
     fontSize: 17,
     color: V2Colors.onPrimary,
+  },
+  rowValueSmall: {
+    fontSize: 15,
   },
   copyIcon: {
     width: 34,

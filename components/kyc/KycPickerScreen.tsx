@@ -1,8 +1,8 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View, type ListRenderItem } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ScreenGlow, V2Icon, V2TextField } from '@/components/v2';
+import { Button3D, ScreenGlow, V2Icon, V2TextField } from '@/components/v2';
 import { V2Colors, V2Font, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useKeyboardHeight, useSettledKeyboardHeight } from '@/hooks/use-keyboard-height';
@@ -23,8 +23,10 @@ function listEndSpace(bottomInset: number, keyboardHeight: number) {
 }
 
 interface KycPickerScreenProps {
-  progress: KycProgress;
-  onBack: () => void;
+  progress?: KycProgress;
+  onBack?: () => void;
+  /** Cabeçalho próprio, no lugar do de etapa do cadastro (passo extra, 52e). */
+  header?: ReactNode;
   title: string;
   subtitle?: string;
   searchPlaceholder: string;
@@ -36,6 +38,8 @@ interface KycPickerScreenProps {
   onSelect: (key: string) => void;
   /** Busca sem resultado. */
   emptyText: string;
+  /** Botão abaixo do texto da lista vazia (a lista que não carregou). */
+  emptyAction?: { label: string; onPress: () => void };
 }
 
 /**
@@ -47,6 +51,7 @@ interface KycPickerScreenProps {
 export function KycPickerScreen({
   progress,
   onBack,
+  header,
   title,
   subtitle,
   searchPlaceholder,
@@ -55,6 +60,7 @@ export function KycPickerScreen({
   selectedKey,
   onSelect,
   emptyText,
+  emptyAction,
 }: KycPickerScreenProps) {
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
@@ -102,7 +108,7 @@ export function KycPickerScreen({
   return (
     <View style={kycLayout.screen}>
       <ScreenGlow />
-      <KycHeader progress={progress} onBack={onBack} />
+      {header ?? <KycHeader progress={progress} onBack={onBack} />}
       <FlatList
         ref={listRef}
         style={styles.list}
@@ -138,7 +144,14 @@ export function KycPickerScreen({
             </View>
           </View>
         }
-        ListEmptyComponent={<Text style={styles.empty}>{emptyText}</Text>}
+        ListEmptyComponent={
+          <View style={styles.emptyBox}>
+            {emptyText ? <Text style={styles.empty}>{emptyText}</Text> : null}
+            {emptyAction ? (
+              <Button3D label={emptyAction.label} variant="glass" onPress={emptyAction.onPress} />
+            ) : null}
+          </View>
+        }
         ListFooterComponent={<Animated.View style={[endSpace, settledEndSpace]} />}
         contentContainerStyle={[kycLayout.column, styles.content]}
         keyboardShouldPersistTaps="handled"
@@ -272,6 +285,9 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: V2Colors.divider,
+  },
+  emptyBox: {
+    gap: 16,
   },
   empty: {
     fontFamily: V2Font.medium,
