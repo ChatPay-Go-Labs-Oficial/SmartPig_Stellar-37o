@@ -4,12 +4,14 @@ import { kycAR } from './locales/pt-BR/kyc-ar';
 import { kycCO } from './locales/pt-BR/kyc-co';
 import { kycMX } from './locales/pt-BR/kyc-mx';
 import { locale } from './locales/pt-BR/locale';
+import { ramp } from './locales/pt-BR/ramp';
 import { common as commonEs } from './locales/es/common';
 import { kyc as kycEs } from './locales/es/kyc';
 import { kycAR as kycAREs } from './locales/es/kyc-ar';
 import { kycCO as kycCOEs } from './locales/es/kyc-co';
 import { kycMX as kycMXEs } from './locales/es/kyc-mx';
 import { locale as localeEs } from './locales/es/locale';
+import { ramp as rampEs } from './locales/es/ramp';
 
 /** Namespace de `t()` quando a tela não diz outro. */
 export const defaultNS = 'common';
@@ -25,7 +27,7 @@ export const defaultNS = 'common';
  * useKycTranslation.
  */
 export const resources = {
-  'pt-BR': { common, kyc, kycMX, kycAR, kycCO, locale },
+  'pt-BR': { common, kyc, kycMX, kycAR, kycCO, locale, ramp },
   es: {
     common: commonEs,
     kyc: kycEs,
@@ -33,5 +35,6 @@ export const resources = {
     kycAR: kycAREs,
     kycCO: kycCOEs,
     locale: localeEs,
+    ramp: rampEs,
   },
 } as const;

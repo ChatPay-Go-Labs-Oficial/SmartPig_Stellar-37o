@@ -4,12 +4,10 @@ import * as rampApi from '@/lib/api/blindpay-ramp';
 import type {
   CreateOfframpRequest,
   OfframpQuoteRequest,
-  OnrampQuoteRequest,
 } from '@/lib/api/blindpay-ramp';
 
 export const blindpayRampKeys = {
   history: (userId: string) => ['blindpay-ramp-history', userId] as const,
-  onrampOrder: (id: string) => ['blindpay-onramp-order', id] as const,
   offrampOrder: (id: string) => ['blindpay-offramp-order', id] as const,
 };
 
@@ -25,36 +23,6 @@ export function useRampTransactions(userId: string | null) {
       query.state.data?.some((transaction) => !TERMINAL_STATUSES.has(transaction.status))
         ? 5_000
         : false,
-  });
-}
-
-// ─── On-ramp ────────────────────────────────────────────────────────────────
-
-export function useOnrampQuote() {
-  return useMutation({
-    mutationFn: (dto: OnrampQuoteRequest) => rampApi.getOnrampQuote(dto),
-  });
-}
-
-export function useCreateOnramp() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (dto: OnrampQuoteRequest) => rampApi.createOnramp(dto),
-    onSuccess: (_, dto) => {
-      queryClient.invalidateQueries({ queryKey: blindpayRampKeys.history(dto.userId) });
-    },
-  });
-}
-
-export function useOnrampOrder(id: string | null, userId: string | null) {
-  return useQuery({
-    queryKey: blindpayRampKeys.onrampOrder(id ?? ''),
-    queryFn: () => rampApi.getOnramp(id!, userId!),
-    enabled: !!id && !!userId,
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status && TERMINAL_STATUSES.has(status) ? false : 4000;
-    },
   });
 }
 

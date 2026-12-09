@@ -41,6 +41,13 @@ interface V2SheetProps {
    * nem o voltar do Android fecham o sheet.
    */
   closable?: boolean;
+  /**
+   * Subtela (Figma 50e2 e 50g): a seta de voltar no lugar do selo, com o X
+   * do outro lado.
+   */
+  onBack?: () => void;
+  /** Nome da seta para o leitor de tela. */
+  backLabel?: string;
   children: React.ReactNode;
 }
 
@@ -53,6 +60,8 @@ export function V2Sheet({
   pill,
   icon,
   closable = true,
+  onBack,
+  backLabel = 'Voltar',
   children,
 }: V2SheetProps) {
   const accent = useAccent();
@@ -103,8 +112,18 @@ export function V2Sheet({
             </View>
 
             {title ? (
-              <View style={[styles.header, !icon && styles.headerPlain]}>
-                {icon ? (
+              <View style={[styles.header, !icon && !onBack && styles.headerPlain]}>
+                {onBack ? (
+                  <Pressable
+                    onPress={onBack}
+                    style={styles.close}
+                    accessibilityRole="button"
+                    accessibilityLabel={backLabel}
+                    hitSlop={8}
+                  >
+                    <V2Icon name="chevron-left" size={18} color={V2Colors.text} />
+                  </Pressable>
+                ) : icon ? (
                   <View
                     style={[
                       styles.badge,
@@ -129,7 +148,7 @@ export function V2Sheet({
                     </View>
                   ) : null}
                 </View>
-                {closable && icon && (
+                {closable && (icon || onBack) && (
                   <Pressable
                     onPress={onClose}
                     style={styles.close}

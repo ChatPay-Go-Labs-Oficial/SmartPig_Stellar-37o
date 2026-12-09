@@ -32,7 +32,9 @@ import { SwapSoonSheet } from '@/components/wallet/SwapSoonSheet';
 import { MyGiftsSheet } from '@/components/wallet/MyGiftsSheet';
 import { PixRampSheet } from '@/components/wallet/PixRampSheet';
 import { KycSituationCard, noticeSituation } from '@/components/kyc/KycSituationCard';
-import { BlindPayOnrampModal, BlindPayOfframpModal, TransferModal } from '@/components/ui';
+import { BlindPayOfframpModal, TransferModal } from '@/components/ui';
+import { DepositSheet } from '@/components/wallet/deposit/DepositSheet';
+import { useRampCapabilities } from '@/lib/queries/ramp.queries';
 import { SendSheet } from '@/components/wallet/SendSheet';
 import { UsernameSheet } from '@/components/profile/UsernameSheet';
 import { useCurrentUser } from '@/lib/queries/users.queries';
@@ -96,7 +98,7 @@ export default function WalletScreen() {
     return map;
   }, [vaults]);
 
-  const [onrampOpen, setOnrampOpen] = useState(false);
+  const [depositOpen, setDepositOpen] = useState(false);
   const [offrampOpen, setOfframpOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
@@ -144,18 +146,22 @@ export default function WalletScreen() {
   // Situação do cadastro: o cartão no topo (43k, 43l, 45a a 45e) e o crivo
   // do Depositar e do Sacar (44a a 45w).
   const kyc = useKycSituation(isFocused);
+  // O que cada país oferece para a conta: a janela do Depositar lê daqui.
+  const capabilitiesQuery = useRampCapabilities(isFocused || depositOpen);
   const showApproved = useApprovedNotice(kyc.situation, kyc.accountId);
   const kycNotice = noticeSituation(kyc.situation, showApproved);
 
-  // Com o cadastro aprovado no Brasil, Depositar e Sacar abrem direto o Pix;
-  // senão, o sheet com o método do país e a situação do cadastro. Um toque
-  // antes de a situação chegar fica guardado e é executado quando ela chega.
+  // Com o cadastro aprovado, Depositar abre direto a forma do país, e Sacar
+  // abre direto o Pix no Brasil (o Sacar dos outros países é a parte 2 da
+  // PR); senão, o sheet com o método do país e a situação do cadastro. Um
+  // toque antes de a situação chegar fica guardado e é executado quando ela
+  // chega.
   const [pendingPix, setPendingPix] = useState<PixAction | null>(null);
   const [rampSheetOpen, setRampSheetOpen] = useState(false);
   const [rampAction, setRampAction] = useState<PixAction>('deposit');
 
   function openRampModal(action: PixAction) {
-    if (action === 'deposit') setOnrampOpen(true);
+    if (action === 'deposit') setDepositOpen(true);
     else setOfframpOpen(true);
   }
 
@@ -166,7 +172,7 @@ export default function WalletScreen() {
       return;
     }
     const notice = useKycNoticeStore.getState();
-    if (situation.kind === 'approved' && kyc.country === 'BR') {
+    if (situation.kind === 'approved' && (kyc.country === 'BR' || action === 'deposit')) {
       if (kyc.accountId) notice.clearIntent(kyc.accountId);
       openRampModal(action);
       return;
@@ -398,8 +404,23 @@ export default function WalletScreen() {
         onRetry={kyc.retry}
       />
 
-      {/* Modais de operação: ainda no visual V1, abertos daqui. */}
-      <BlindPayOnrampModal visible={onrampOpen} onClose={() => setOnrampOpen(false)} />
+      <DepositSheet
+        visible={depositOpen}
+        onClose={() => setDepositOpen(false)}
+        country={kyc.country}
+        capabilities={
+          capabilitiesQuery.data
+            ? (capabilitiesQuery.data.find((c) => c.country === kyc.country) ?? null)
+            : capabilitiesQuery.isError
+              ? null
+              : undefined
+        }
+        onNeedsKyc={() => {
+          setDepositOpen(false);
+          router.push('/verification');
+        }}
+      />
+      {/* Saque: ainda a janela do V1 (parte 2 da PR). */}
       <BlindPayOfframpModal
         visible={offrampOpen}
         maxAmount={usdcBalance}

@@ -38,54 +38,6 @@ export interface OfframpQuote extends OnrampQuote {
   contract: { address: string; network: { chainId: number; name: string } } | null;
 }
 
-// ─── On-ramp ────────────────────────────────────────────────────────────────
-
-export interface OnrampTransaction {
-  id: string;
-  userId: string;
-  receiverId: string;
-  blockchainWalletId: string;
-  blindpayPayinId: string | null;
-  blindpayQuoteId: string | null;
-  amountBrl: string;
-  amountUsdc: string | null;
-  pixCode: string | null;
-  status: RampStatus;
-  errorMessage: string | null;
-  completedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface OnrampQuoteRequest {
-  userId: string;
-  blockchainWalletId: string;
-  /** Valor em centavos de BRL — R$ 10,00 = 1000. Informe este OU amountUsd. */
-  amountBrl?: number;
-  /**
-   * Valor em centavos de USD que o usuário quer RECEBER em USDC — $ 10,00 =
-   * 1000. Informe este OU amountBrl. Usado pelos chips de valor rápido: o
-   * mínimo da BlindPay é em dólar, então especificar o alvo em USD evita o
-   * usuário ter que adivinhar quantos reais digitar.
-   */
-  amountUsd?: number;
-}
-
-export async function getOnrampQuote(dto: OnrampQuoteRequest): Promise<OnrampQuote> {
-  const { data } = await apiClient.post('/ramp/onramp/quote', dto);
-  return data;
-}
-
-export async function createOnramp(dto: OnrampQuoteRequest): Promise<OnrampTransaction> {
-  const { data } = await apiClient.post('/ramp/onramp', dto);
-  return data;
-}
-
-export async function getOnramp(id: string, userId: string): Promise<OnrampTransaction> {
-  const { data } = await apiClient.get(`/ramp/onramp/${id}`);
-  return data;
-}
-
 // ─── Off-ramp ───────────────────────────────────────────────────────────────
 
 export interface OfframpTransaction {

@@ -15,7 +15,6 @@ export { DepositModal } from './DepositModal';
 export { WithdrawModal } from './WithdrawModal';
 export { StarryBackground, ShootingStar } from './StarryBackground';
 export { RampMethodSelector } from './RampMethodSelector';
-export { BlindPayOnrampModal } from './BlindPayOnrampModal';
 export { BlindPayOfframpModal } from './BlindPayOfframpModal';
 export { OnboardingBackButton } from './OnboardingBackButton';
 export { RampStepIndicator } from './RampStepIndicator';

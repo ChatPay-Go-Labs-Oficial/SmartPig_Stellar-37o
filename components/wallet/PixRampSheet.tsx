@@ -26,7 +26,7 @@ interface PixRampSheetProps {
   situation: KycSituation;
   country: KycCountry;
   onClose: () => void;
-  /** Depósito ou saque liberados no Brasil: os modais de hoje. */
+  /** Liberado: o Depositar do país, ou o saque do Pix no Brasil. */
   onOpenRamp: () => void;
   /** Leva ao cadastro (sem cadastro, pela metade ou recusado). */
   onOpenForm: () => void;
@@ -49,9 +49,9 @@ interface PixRampSheetProps {
  * - Pedido de informação: "Enviar informações" abre a resposta; com depósitos
  *   e saques suspensos, em botão e com o "Ver detalhes" (44c), e com eles
  *   ativos, só o link (45n). Sem o pedido em mãos, só o "Ver detalhes".
- * - Fora do Figma: conta aprovada fora do Brasil mostra o método do país como
- *   "Em breve", até o depósito e o saque do país chegarem; e a falha ao
- *   carregar a situação, com "Tentar novamente".
+ * - Fora do Figma: conta aprovada fora do Brasil mostra o Sacar do país como
+ *   "Em breve", até o saque do país chegar; e a falha ao carregar a
+ *   situação, com "Tentar novamente".
  */
 export function PixRampSheet({
   visible,
@@ -72,8 +72,9 @@ export function PixRampSheet({
 
   const cleared =
     situation.kind === 'approved' || (situation.kind === 'info' && !situation.paused);
-  const soon = cleared && country !== 'BR';
-  const unlocked = cleared && country === 'BR';
+  // O Depositar existe nos 4 países; o Sacar, por ora, só no Brasil.
+  const soon = cleared && country !== 'BR' && !deposit;
+  const unlocked = cleared && (country === 'BR' || deposit);
 
   const locked =
     situation.kind === 'none' || situation.kind === 'incomplete'

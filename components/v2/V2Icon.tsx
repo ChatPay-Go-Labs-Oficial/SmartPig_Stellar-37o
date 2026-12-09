@@ -48,6 +48,8 @@ const FEATHER = {
   book: 'book-open',
   // Erro ao abrir a lição (35l).
   'cloud-off': 'cloud-off',
+  // "Falar com o atendimento" do Depositar (Figma 50r2 e 50t3).
+  'message-circle': 'message-circle',
   // Visuais das lições (D1): cópias do registro (L1-T02) e guarda-volumes (L1-T04).
   monitor: 'monitor',
   package: 'package',
