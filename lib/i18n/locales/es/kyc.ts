@@ -175,6 +175,20 @@ export const kyc: Translation<typeof pt> = {
     confirm: 'Confirmar',
     retake: 'Tomar otra foto',
     sending: 'Enviando la foto',
+    checking: 'Verificando la foto',
+    check: {
+      subtitleAttention: 'La verificación de la foto encontró un punto de atención.',
+      subtitleRisk: 'La verificación de la foto encontró un problema.',
+      attention: 'Calidad de la foto por debajo de lo ideal',
+      attentionSelfie: 'Calidad de la selfie por debajo de lo ideal',
+      risk: 'Esta foto puede ser rechazada',
+      riskSelfie: 'Esta selfie puede ser rechazada',
+      tip: 'La foto puede tener reflejos, poca luz o estar cortada. Te recomendamos tomar otra.',
+      tipSelfie:
+        'La selfie puede estar oscura, borrosa o con el rostro cubierto. Te recomendamos tomar otra en un lugar con buena luz.',
+      use: 'Usar esta foto',
+      useAnyway: 'Usar esta foto de todos modos',
+    },
   },
 
   resend: {

@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
-import { uploadKycFile } from '@/lib/api/blindpay';
+import { analyzeKycFile, uploadKycFile, type KycPhotoQuality } from '@/lib/api/blindpay';
 import { beginNativePicker, endNativePicker } from '@/lib/security/native-picker-guard';
 
 /**
@@ -29,6 +29,27 @@ export async function uploadKycDocument(uri: string, kind: KycUploadKind): Promi
   const { url } = await uploadKycFile(uri, name, mimeType);
   if (!url) throw new Error('Envio sem link');
   return url;
+}
+
+/** Quanto a pré-análise espera antes de deixar a foto seguir sem ela. */
+const ANALYZE_TIMEOUT_MS = 20_000;
+
+/**
+ * Pré-análise da foto (41g a 41i, 43v). Erro, demora ou resposta estranha
+ * viram `unknown`: a análise só aconselha, nunca segura o cadastro.
+ */
+export async function analyzeKycPhoto(
+  uri: string,
+  side: 'front' | 'back' | 'selfie',
+  passport: boolean,
+): Promise<KycPhotoQuality> {
+  const { name, mimeType } = UPLOAD_FILES[side];
+  const kind = side === 'selfie' ? 'selfie' : passport ? 'passport' : 'document';
+  try {
+    return await analyzeKycFile(uri, name, mimeType, kind, ANALYZE_TIMEOUT_MS);
+  } catch {
+    return 'unknown';
+  }
 }
 
 /** Apaga o arquivo, se ainda existir. Nunca lança. */

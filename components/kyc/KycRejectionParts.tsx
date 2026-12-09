@@ -1,5 +1,6 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { V2Icon } from '@/components/v2';
 import { V2Colors, V2Font, withAlpha } from '@/constants/theme-v2';
 import { useKycTranslation } from '@/hooks/use-kyc-country';
@@ -9,8 +10,10 @@ import type { KycFix } from '@/lib/kyc/rejection';
 import { resendSides } from '@/lib/kyc/resend';
 import { formatTaxId } from '@/lib/kyc/validation';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
+import { useAuthStore } from '@/lib/stores/auth.store';
+import { useBlindPayReceiver, useKycFileLink } from '@/lib/queries/blindpay.queries';
 import { hasSupport, openSupport } from '@/lib/support';
-import { DocumentExample, RejectedPhotoExample, RejectedThumb } from './DocumentArt';
+import { DocumentExample, PhotoBox, RejectedPhotoExample, RejectedThumb } from './DocumentArt';
 
 /**
  * Textos da recusa com itens (Figma 43c, 43s, 43t, 44b e 45a): o nome, o
@@ -139,16 +142,50 @@ export function RejectionReasonCard({ fix, country }: { fix: KycFix; country: Ky
   );
 }
 
-/** "Sua foto" e "Como deve ser" (43c), só no documento. */
+/**
+ * "Sua foto" e "Como deve ser" (43c), só no documento. A foto é a que foi
+ * recusada, pelo link temporário do servidor; sem ela (link que não veio,
+ * imagem que não abriu), a ilustração com a borda de erro.
+ */
 export function RejectedPhotos({ fix, country }: { fix: KycFix; country: KycCountry }) {
   const { t } = useKycTranslation(country);
   const texts = useKycRejectionTexts(country);
   const side = shownSide(fix, texts.sides(fix));
+  const accountId = useAuthStore((s) => s.contractId);
+  const receiver = useBlindPayReceiver(accountId, country);
+  const link = useKycFileLink(
+    accountId,
+    country,
+    side === 'back' ? 'document_back' : 'document_front',
+    receiver.data?.blindpayReceiverId,
+  );
+  const [broken, setBroken] = useState<string | null>(null);
+  const url = link.data && link.data !== broken ? link.data : null;
   return (
     <View style={styles.photos}>
       <View style={styles.photo}>
         <Text style={styles.photoLabel}>{t('review.yourPhoto')}</Text>
-        <RejectedPhotoExample type={texts.docType} side={side} cropped={fix.reason === 'corners'} />
+        {url || link.isPending ? (
+          <PhotoBox style={styles.rejectedPhoto}>
+            {url ? (
+              <Image
+                source={{ uri: url }}
+                style={StyleSheet.absoluteFill}
+                contentFit="contain"
+                // A foto do documento não fica gravada no aparelho.
+                cachePolicy="memory"
+                onError={() => setBroken(url)}
+                accessible={false}
+              />
+            ) : null}
+          </PhotoBox>
+        ) : (
+          <RejectedPhotoExample
+            type={texts.docType}
+            side={side}
+            cropped={fix.reason === 'corners'}
+          />
+        )}
       </View>
       <View style={styles.photo}>
         <Text style={styles.photoLabel}>{t('review.example')}</Text>
@@ -271,6 +308,11 @@ export function KycSupportLine({ country }: { country: KycCountry }) {
 }
 
 const styles = StyleSheet.create({
+  // 43c: borda de 2 na cor de erro, como a ilustração.
+  rejectedPhoto: {
+    borderWidth: 2,
+    borderColor: V2Colors.error,
+  },
   // 43c: fundo de erro a 10%, borda a 32%, raio 16.
   reason: {
     gap: 4,

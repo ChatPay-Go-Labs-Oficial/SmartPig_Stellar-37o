@@ -7,6 +7,7 @@ import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Dialog } from '@/components/v2';
 import { DocumentExample, DocumentThumb, PhotoBox } from '@/components/kyc/DocumentArt';
 import { KycChecklist } from '@/components/kyc/KycChecklist';
+import { KycNotice } from '@/components/kyc/KycNotice';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { LINK_HIT_SLOP } from '@/components/kyc/KycScreenParts';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
@@ -19,7 +20,13 @@ import {
   type KycDocType,
   type KycPhotoSide,
 } from '@/lib/kyc/documents';
-import { deleteLocalFile, dropKycFile, heldKycFile, uploadKycDocument } from '@/lib/kyc/files';
+import {
+  analyzeKycPhoto,
+  deleteLocalFile,
+  dropKycFile,
+  heldKycFile,
+  uploadKycDocument,
+} from '@/lib/kyc/files';
 import {
   resendSides,
   useFinishResendItem,
@@ -31,6 +38,12 @@ import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /** Indicador do cabeçalho: 4,5/9 na frente, 5/9 no verso, 6/9 na selfie. */
 const STEP: Record<KycPhotoSide, number> = { front: 1.5, back: 2, selfie: 3 };
+
+/**
+ * A pré-análise: ainda não feita, em andamento (41g), ou com um aviso (41h e
+ * 43v em atenção, 41i em risco). Boa, ou sem resposta, a foto segue direto.
+ */
+type PhotoCheck = 'idle' | 'checking' | 'attention' | 'risk';
 
 /**
  * Conferir a foto: frente (41d), verso (41p) e selfie (41l). Os itens começam
@@ -45,6 +58,10 @@ const STEP: Record<KycPhotoSide, number> = { front: 1.5, back: 2, selfie: 3 };
  *
  * No reenvio (43r), só a foto recusada: confirmada, segue para o verso quando
  * ele também vai de novo, ou para o próximo item (lib/kyc/resend).
+ *
+ * Confirmada, a foto passa antes pela pré-análise (41g). Com um aviso, a
+ * pessoa escolhe entre tirar outra e usar esta (41h, 41i, 43v); a análise só
+ * aconselha, e o envio nunca depende dela.
  */
 export default function KycPhotoReviewScreen() {
   const { t, country } = useKycTranslation();
@@ -61,11 +78,13 @@ export default function KycPhotoReviewScreen() {
   const [switching, setSwitching] = useState(false);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [check, setCheck] = useState<PhotoCheck>('idle');
   const mounted = useRef(true);
   const finishStage = useFinishKycStage();
   const resend = useKycResend();
   const finishResend = useFinishResendItem();
-  useHoldBack(sending);
+  const busy = sending || check === 'checking';
+  useHoldBack(busy);
 
   useEffect(() => {
     mounted.current = true;
@@ -108,7 +127,7 @@ export default function KycPhotoReviewScreen() {
           : t('resend.front', { doc });
 
   const retake = () => {
-    if (!sending) router.back();
+    if (!busy) router.back();
   };
 
   const switchTo = (type: KycDocType) => {
@@ -122,7 +141,22 @@ export default function KycPhotoReviewScreen() {
     setSwitching(false);
   };
 
+  /** Confirmar: a pré-análise e, sem aviso, o envio. */
   const confirm = async () => {
+    if (busy || !uri) return;
+    setCheck('checking');
+    const quality = await analyzeKycPhoto(uri, side, docType === 'PASSPORT');
+    if (!mounted.current) return;
+    if (quality === 'attention' || quality === 'risk') {
+      setCheck(quality);
+      return;
+    }
+    setCheck('idle');
+    await send();
+  };
+
+  /** Envia a foto e segue o cadastro. */
+  const send = async () => {
     if (sending || !uri) return;
     const owner = useKycDraftStore.getState().owner;
     // No reenvio, o verso vai de novo junto com a frente, salvo quando só a
@@ -187,6 +221,12 @@ export default function KycPhotoReviewScreen() {
   // Aberta por link, sem foto da câmera.
   if (!uri) return <Redirect href="/kyc" />;
 
+  const warned = check === 'attention' || check === 'risk';
+  // 41h e 43v: a borda de atenção; 41i: a de erro.
+  const warnBorder = warned
+    ? [styles.warnBorder, { borderColor: check === 'risk' ? V2Colors.error : V2Colors.warning }]
+    : null;
+
   return (
     <KycScreen
       progress={
@@ -196,29 +236,61 @@ export default function KycPhotoReviewScreen() {
       }
       onBack={retake}
       title={title}
-      subtitle={t('review.subtitle')}
+      subtitle={
+        warned
+          ? t(check === 'risk' ? 'review.check.subtitleRisk' : 'review.check.subtitleAttention')
+          : t('review.subtitle')
+      }
       footer={
-        <>
-          <Button3D
-            label={t('review.confirm')}
-            onPress={confirm}
-            disabled={!allChecked}
-            loading={sending}
-            loadingLabel={t('review.sending')}
-          />
-          <Button3D label={t('review.retake')} variant="glass" onPress={retake} disabled={sending} />
-        </>
+        warned ? (
+          <>
+            <Button3D label={t('review.retake')} onPress={retake} disabled={sending} />
+            {check === 'attention' ? (
+              <Button3D
+                label={t('review.check.use')}
+                variant="glass"
+                onPress={send}
+                loading={sending}
+                loadingLabel={t('review.sending')}
+              />
+            ) : (
+              <Pressable
+                onPress={send}
+                disabled={sending}
+                style={styles.useAnyway}
+                accessibilityRole="button"
+                accessibilityState={{ busy: sending }}
+                hitSlop={{ ...LINK_HIT_SLOP, top: 10 }}
+              >
+                <Text style={styles.useAnywayText}>
+                  {sending ? t('review.sending') : t('review.check.useAnyway')}
+                </Text>
+              </Pressable>
+            )}
+          </>
+        ) : (
+          <>
+            <Button3D
+              label={t('review.confirm')}
+              onPress={confirm}
+              disabled={!allChecked}
+              loading={busy}
+              loadingLabel={check === 'checking' ? t('review.checking') : t('review.sending')}
+            />
+            <Button3D label={t('review.retake')} variant="glass" onPress={retake} disabled={busy} />
+          </>
+        )
       }
     >
       {side === 'selfie' ? (
-        <View style={styles.selfie}>
+        <View style={[styles.selfie, warnBorder]}>
           <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
         </View>
       ) : (
         <View style={styles.photos}>
           <View style={styles.photo}>
             <Text style={styles.photoLabel}>{t('review.yourPhoto')}</Text>
-            <PhotoBox>
+            <PhotoBox style={warnBorder}>
               <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" />
             </PhotoBox>
           </View>
@@ -229,18 +301,33 @@ export default function KycPhotoReviewScreen() {
         </View>
       )}
 
-      <KycChecklist
-        items={items}
-        checked={checked}
-        onToggle={(index) =>
-          setChecked((current) => current.map((value, i) => (i === index ? !value : value)))
-        }
-      />
+      {warned ? (
+        <KycNotice
+          tone={check === 'risk' ? 'error' : 'warning'}
+          icon="alert"
+          title={
+            side === 'selfie'
+              ? t(check === 'risk' ? 'review.check.riskSelfie' : 'review.check.attentionSelfie')
+              : t(check === 'risk' ? 'review.check.risk' : 'review.check.attention')
+          }
+          message={side === 'selfie' ? t('review.check.tipSelfie') : t('review.check.tip')}
+        />
+      ) : (
+        <KycChecklist
+          items={items}
+          checked={checked}
+          onToggle={(index) =>
+            busy
+              ? undefined
+              : setChecked((current) => current.map((value, i) => (i === index ? !value : value)))
+          }
+        />
+      )}
 
-      {side === 'front' ? (
+      {side === 'front' && !warned ? (
         <Pressable
           onPress={() => setSwitching(true)}
-          disabled={sending}
+          disabled={busy}
           style={styles.switch}
           accessibilityRole="button"
           hitSlop={LINK_HIT_SLOP}
@@ -282,7 +369,7 @@ export default function KycPhotoReviewScreen() {
           label={t('uploadError.retry')}
           onPress={() => {
             setFailed(false);
-            void confirm();
+            void send();
           }}
         />
         <Button3D label={tc('actions.close')} variant="glass" onPress={() => setFailed(false)} />
@@ -315,6 +402,19 @@ const styles = StyleSheet.create({
     borderColor: V2Colors.surfaceBorderStrong,
     backgroundColor: '#2e2838',
     overflow: 'hidden',
+  },
+  warnBorder: {
+    borderWidth: 2,
+  },
+  // 41i: o "Usar esta foto mesmo assim", texto abaixo do botão.
+  useAnyway: {
+    alignSelf: 'center',
+    paddingVertical: 4,
+  },
+  useAnywayText: {
+    fontFamily: V2Font.bold,
+    fontSize: 13,
+    color: V2Colors.textSecondary,
   },
   switch: {
     alignSelf: 'flex-start',

@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   ANDROID_CHANNELS,
+  KYC_NOTIFICATION_CATEGORIES,
   NOTIFICATION_CATEGORIES,
   PUSH_OPEN_ACTION,
   isPushSupported,
@@ -100,14 +101,31 @@ export function configureNotifications(queryClient: QueryClient): void {
   // Botões das notificações: a categoria precisa existir no aparelho antes do
   // push que a usa. Recriar a cada abertura é inofensivo.
   for (const category of NOTIFICATION_CATEGORIES) {
-    Notifications.setNotificationCategoryAsync(category.id, [
-      {
-        identifier: PUSH_OPEN_ACTION,
-        buttonTitle: category.buttonTitle,
-        options: { opensAppToForeground: true },
-      },
-    ]).catch((error) => {
-      console.error('[notifications] categoria', category.id, error?.message);
-    });
+    setCategory(category.id, category.buttonTitle);
+  }
+}
+
+function setCategory(id: string, buttonTitle: string): void {
+  Notifications.setNotificationCategoryAsync(id, [
+    {
+      identifier: PUSH_OPEN_ACTION,
+      buttonTitle,
+      options: { opensAppToForeground: true },
+    },
+  ]).catch((error) => {
+    console.error('[notifications] categoria', id, error?.message);
+  });
+}
+
+/**
+ * Botões dos avisos do cadastro no idioma do app. Roda na abertura e a cada
+ * troca de idioma: a categoria registrada de novo troca o texto do botão.
+ */
+export function registerKycCategories(
+  title: (key: (typeof KYC_NOTIFICATION_CATEGORIES)[number]['buttonTitle']) => string,
+): void {
+  if (!isPushSupported) return;
+  for (const category of KYC_NOTIFICATION_CATEGORIES) {
+    setCategory(category.id, title(category.buttonTitle));
   }
 }

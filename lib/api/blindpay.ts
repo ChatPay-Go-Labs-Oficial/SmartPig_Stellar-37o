@@ -218,6 +218,57 @@ export async function uploadKycFile(
   return data;
 }
 
+/** Tipo da foto na pré-análise. */
+export type KycAnalyzeKind = 'document' | 'passport' | 'selfie' | 'address_proof';
+
+/** Nível da pré-análise. `unknown`: a análise falhou, e o app segue sem bloquear. */
+export type KycPhotoQuality = 'good' | 'attention' | 'risk' | 'unknown';
+
+/**
+ * Pré-análise da foto antes do envio (Figma 41g a 41i e 43v). O servidor
+ * repassa ao parceiro e devolve só o nível; a foto não fica guardada.
+ */
+export async function analyzeKycFile(
+  fileUri: string,
+  fileName: string,
+  mimeType: string,
+  kind: KycAnalyzeKind,
+  timeoutMs: number,
+): Promise<KycPhotoQuality> {
+  const formData = new FormData();
+  formData.append('file', { uri: fileUri, name: fileName, type: mimeType } as any);
+  formData.append('kind', kind);
+  const { data } = await apiClient.post('/ramp/upload/analyze', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: timeoutMs,
+  });
+  const quality = (data as { quality?: unknown } | null)?.quality;
+  return quality === 'good' || quality === 'attention' || quality === 'risk' ? quality : 'unknown';
+}
+
+/** Arquivos do próprio cadastro que o servidor sabe mostrar. */
+export type KycFileItem =
+  | 'document_front'
+  | 'document_back'
+  | 'selfie'
+  | 'address_proof'
+  | 'source_of_funds';
+
+/**
+ * Link temporário (1 hora) de um arquivo do próprio cadastro naquele país: a
+ * foto recusada na Sua verificação (43c). O servidor lê o endereço no cadastro
+ * da pessoa; o app nunca manda endereço de arquivo.
+ */
+export async function getKycFileLink(
+  item: KycFileItem,
+  country?: string,
+): Promise<{ url: string; expiresAt: string }> {
+  const { data } = await apiClient.get(`/ramp/receiver/files/${item}`, {
+    params: country ? { country } : undefined,
+  });
+  return data;
+}
+
 export async function createReceiver(
   dto: CreateReceiverRequest,
 ): Promise<BlindPayReceiverRecord> {

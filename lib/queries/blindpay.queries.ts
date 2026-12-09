@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getKycStatus, getReceiver, getRfi } from '@/lib/api/blindpay';
+import { getKycFileLink, getKycStatus, getReceiver, getRfi, type KycFileItem } from '@/lib/api/blindpay';
 import type { KycCountry } from '@/lib/kyc/country';
 import { clearApprovedKycDraft } from '@/lib/stores/kyc-draft.store';
 
@@ -13,7 +13,11 @@ export const blindpayKeys = {
   bankAccounts: (userId: string) => ['blindpay-bank-accounts', userId] as const,
   kycStatus: (userId: string) => ['blindpay-kyc-status', userId] as const,
   rfi: (userId: string) => ['blindpay-rfi', userId] as const,
+  fileLink: (userId: string) => ['blindpay-kyc-file', userId] as const,
 };
+
+/** O link vale 1 hora: renova antes de vencer. */
+const FILE_LINK_STALE_MS = 1000 * 60 * 45;
 
 /** Intervalo de poll enquanto o KYC ainda não fechou. */
 const KYC_POLL_MS = 10_000;
@@ -112,3 +116,29 @@ export function useBlindPayReceiver(userId: string | null, country?: string) {
   });
 }
 
+/**
+ * Link temporário de um arquivo do cadastro daquele país (a foto recusada da
+ * 43c). Sem o arquivo, ou com erro, `null`: quem mostra volta à ilustração.
+ * Recusa e reenvio trocam o cadastro: a chave leva o id do cliente atual.
+ */
+export function useKycFileLink(
+  userId: string | null,
+  country: KycCountry,
+  item: KycFileItem,
+  customerId: string | null | undefined,
+) {
+  return useQuery({
+    queryKey: [...blindpayKeys.fileLink(userId ?? ''), country, item, customerId ?? ''],
+    queryFn: async () => {
+      try {
+        return (await getKycFileLink(item, country)).url || null;
+      } catch {
+        return null;
+      }
+    },
+    enabled: !!userId,
+    staleTime: FILE_LINK_STALE_MS,
+    gcTime: FILE_LINK_STALE_MS,
+    meta: { skipErrorToast: true },
+  });
+}

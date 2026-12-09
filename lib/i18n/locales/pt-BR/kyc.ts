@@ -213,8 +213,26 @@ export const kyc = {
     switch_PASSPORT: 'Não é um passaporte? Trocar o documento',
     confirm: 'Confirmar',
     retake: 'Tirar nova foto',
-    // Fora do Figma: o envio sem a pré-análise (a 41g é só com ela).
+    // Fora do Figma: o envio depois da pré-análise (41g).
     sending: 'Enviando a foto',
+    // A pré-análise (41g a 41i, 43v). O parceiro não diz o motivo: no lugar
+    // do motivo do Figma ("reflexo", "cantos", "pouca luz"), uma dica geral
+    // por tipo de foto (decisão do Matheus, 08/12/2026).
+    checking: 'Verificando a foto',
+    check: {
+      subtitleAttention: 'A verificação da foto identificou um ponto de atenção.',
+      subtitleRisk: 'A verificação da foto identificou um problema.',
+      attention: 'Qualidade da foto abaixo do ideal',
+      attentionSelfie: 'Qualidade da selfie abaixo do ideal',
+      risk: 'Esta foto pode ser recusada',
+      // Fora do Figma.
+      riskSelfie: 'Esta selfie pode ser recusada',
+      tip: 'A foto pode estar com reflexo, pouca luz ou cortada. Recomendamos tirar uma nova.',
+      tipSelfie:
+        'A selfie pode estar escura, desfocada ou com o rosto coberto. Recomendamos tirar uma nova em um ambiente claro.',
+      use: 'Usar esta foto',
+      useAnyway: 'Usar esta foto mesmo assim',
+    },
   },
 
   // O reenvio de um item recusado (43q e 43r): o cabeçalho, a câmera e a

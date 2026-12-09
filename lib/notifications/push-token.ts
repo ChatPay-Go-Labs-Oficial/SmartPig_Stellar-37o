@@ -5,14 +5,15 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { registerDevice, unregisterDevice } from '@/lib/api/notifications';
+import type { AppLanguage } from '@/lib/i18n/languages';
 import { beginNativePicker, endNativePicker } from '@/lib/security/native-picker-guard';
 import { useNotificationsStore, type PushPermission } from '@/lib/stores/notifications.store';
 import { isPushSupported } from './config';
 import { ensureAndroidChannels } from './setup';
 
 /**
- * O último registro aceito pelo backend: token, versão do app e conta. Com os
- * três iguais, abrir o app não chama a API de novo. No SecureStore porque o
+ * O último registro aceito pelo backend: token, versão do app, conta e
+ * idioma. Com os quatro iguais, abrir o app não chama a API de novo. No SecureStore porque o
  * token deixa mandar push para este aparelho, e o AsyncStorage não é cofre
  * (docs/architecture.md).
  */
@@ -25,6 +26,8 @@ interface PushRegistration {
   token: string;
   appVersion: string;
   userId: string;
+  /** Ausente nos registros de antes do idioma: conta como mudança. */
+  language?: AppLanguage;
 }
 
 function currentAppVersion(): string {
@@ -122,18 +125,19 @@ export async function openNotificationSettings(): Promise<void> {
 let registrationQueue: Promise<void> = Promise.resolve();
 
 /**
- * Garante o aparelho registrado para a conta `userId`. Pressupõe permissão
- * concedida e sessão com token (quem chama confere). Sem mudança de token,
- * versão ou conta desde o último registro, não chama a API.
+ * Garante o aparelho registrado para a conta `userId`, no idioma do app.
+ * Pressupõe permissão concedida e sessão com token (quem chama confere). Sem
+ * mudança de token, versão, conta ou idioma desde o último registro, não chama
+ * a API.
  */
-export function syncPushRegistration(userId: string): Promise<void> {
-  const run = registrationQueue.then(() => registerIfChanged(userId));
+export function syncPushRegistration(userId: string, language: AppLanguage): Promise<void> {
+  const run = registrationQueue.then(() => registerIfChanged(userId, language));
   // A fila segue mesmo se este falhar; quem chamou recebe o erro.
   registrationQueue = run.catch(() => {});
   return run;
 }
 
-async function registerIfChanged(userId: string): Promise<void> {
+async function registerIfChanged(userId: string, language: AppLanguage): Promise<void> {
   if (!isPushSupported) return;
   // Simulador e emulador sem Google Play não recebem push remoto.
   if (!Device.isDevice) return;
@@ -147,7 +151,13 @@ async function registerIfChanged(userId: string): Promise<void> {
   const appVersion = currentAppVersion();
 
   const last = await readRegistration();
-  if (last && last.token === token && last.appVersion === appVersion && last.userId === userId) {
+  if (
+    last &&
+    last.token === token &&
+    last.appVersion === appVersion &&
+    last.userId === userId &&
+    last.language === language
+  ) {
     return;
   }
 
@@ -157,12 +167,13 @@ async function registerIfChanged(userId: string): Promise<void> {
     token,
     platform: Platform.OS === 'ios' ? 'ios' : 'android',
     appVersion,
+    language,
   });
 
   try {
     await SecureStore.setItemAsync(
       REGISTRATION_KEY,
-      JSON.stringify({ token, appVersion, userId } satisfies PushRegistration),
+      JSON.stringify({ token, appVersion, userId, language } satisfies PushRegistration),
     );
   } catch {
     // Sem o registro local, a próxima abertura só registra de novo.

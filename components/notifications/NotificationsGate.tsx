@@ -3,6 +3,8 @@ import { AppState, InteractionManager } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { router, useSegments, type Href } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { DEFAULT_LANGUAGE, isAppLanguage } from '@/lib/i18n/languages';
 import { isPushSupported } from '@/lib/notifications/config';
 import {
   refreshPushPermission,
@@ -10,6 +12,7 @@ import {
   syncPushRegistration,
 } from '@/lib/notifications/push-token';
 import { consumeLaunchResponse, handleNotificationResponse } from '@/lib/notifications/responses';
+import { registerKycCategories } from '@/lib/notifications/setup';
 import { useAppLockStore } from '@/lib/stores/app-lock.store';
 import { useAuthStore } from '@/lib/stores/auth.store';
 import { useNotificationsStore } from '@/lib/stores/notifications.store';
@@ -56,6 +59,8 @@ function NativeNotificationsGate() {
   const locked = useAppLockStore((s) => s.locked);
   const forceUpdateRequired = useVersionGateStore((s) => s.forceUpdateRequired);
   const permission = useNotificationsStore((s) => s.permission);
+  const { t, i18n } = useTranslation('common');
+  const language = isAppLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : DEFAULT_LANGUAGE;
   const pendingUrl = useNotificationsStore((s) => s.pendingUrl);
   const promptAnswered = useNotificationsStore((s) => s.promptAnswered);
   const holds = useNotificationsStore((s) => s.holds);
@@ -121,18 +126,25 @@ function NativeNotificationsGate() {
   }, [queryClient]);
 
   // Registro do aparelho. Depois da sessão pronta porque o POST vai com o
-  // token do Privy. Sem mudança de token, versão ou conta, não chama a API.
+  // token do Privy. Sem mudança de token, versão, conta ou idioma, não chama
+  // a API: trocar o idioma registra de novo, e os avisos do cadastro passam a
+  // chegar no idioma novo.
   useEffect(() => {
     if (!sessionReady || !userId || permission !== 'granted') return;
-    syncPushRegistration(userId).catch(logRegistrationError);
+    syncPushRegistration(userId, language).catch(logRegistrationError);
 
     // O sistema pode trocar o token (reinstalação de serviços, restauração de
     // backup): registra o novo.
     const subscription = Notifications.addPushTokenListener(() => {
-      syncPushRegistration(userId).catch(logRegistrationError);
+      syncPushRegistration(userId, language).catch(logRegistrationError);
     });
     return () => subscription.remove();
-  }, [permission, sessionReady, userId]);
+  }, [language, permission, sessionReady, userId]);
+
+  // Botões dos avisos do cadastro (43y) no idioma do app.
+  useEffect(() => {
+    registerKycCategories((key) => t(`pushActions.${key}`));
+  }, [language, t]);
 
   // Rota pendente de um toque. Só com a sessão pronta e o app à frente;
   // confere o cadeado de novo na hora, porque voltando do segundo plano ele

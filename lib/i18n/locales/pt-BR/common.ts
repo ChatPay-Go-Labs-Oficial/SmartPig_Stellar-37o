@@ -9,4 +9,10 @@ export const common = {
     /** Ao lado do rótulo de campo que pode ficar vazio (Figma: Complemento). */
     optional: '(opcional)',
   },
+  /** Botões dos avisos do cadastro no celular (Figma 43y). */
+  pushActions: {
+    deposit: 'Depositar',
+    details: 'Ver detalhes',
+    reply: 'Responder',
+  },
 } as const;

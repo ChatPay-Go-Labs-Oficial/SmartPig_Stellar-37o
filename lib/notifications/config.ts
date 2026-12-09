@@ -61,6 +61,17 @@ export const NOTIFICATION_CATEGORIES = [
   { id: 'ver-cores', buttonTitle: 'Ver cores' },
 ] as const;
 
+/**
+ * Botões dos avisos do cadastro (Figma 43y), no idioma do app: o backend
+ * manda o grupo (`categoryId`) e o app dá o texto. O título é a chave em
+ * `common.pushActions`.
+ */
+export const KYC_NOTIFICATION_CATEGORIES = [
+  { id: 'kyc-approved', buttonTitle: 'deposit' },
+  { id: 'kyc-details', buttonTitle: 'details' },
+  { id: 'kyc-info', buttonTitle: 'reply' },
+] as const;
+
 /** Tipos do enum NotificationType do backend que não são de transação. */
 const NON_TRANSACTION_TYPES: ReadonlySet<string> = new Set(['APP_UPDATE_AVAILABLE', 'ANNOUNCEMENT']);
 
