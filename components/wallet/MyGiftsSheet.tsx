@@ -13,6 +13,7 @@ import { walletKeys } from '@/lib/queries/wallets.queries';
 import type { GiftListItem, GiftStatus } from '@/lib/api/gifts';
 import { reclaimExpiredGift } from '@/lib/stellar/gifts';
 import { TransferError } from '@/lib/stellar/transfers';
+import { formatDayMonthYear } from '@/lib/i18n/format';
 
 const STATUS_LABELS: Record<GiftStatus, string> = {
   CREATED: 'Confirmando',
@@ -231,7 +232,7 @@ function GiftRow({
           {isSent ? 'Presente enviado' : 'Presente recebido'}
         </Text>
         <Text style={styles.subtitle} numberOfLines={1}>
-          {new Date(gift.createdAt).toLocaleDateString('pt-BR')} · {STATUS_LABELS[gift.status]}
+          {formatDayMonthYear(new Date(gift.createdAt))} · {STATUS_LABELS[gift.status]}
         </Text>
       </View>
       <View style={styles.value}>

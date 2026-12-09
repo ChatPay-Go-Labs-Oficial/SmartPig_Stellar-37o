@@ -2,8 +2,10 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import i18next from '@/lib/i18n';
+import { setFormatCountry } from '@/lib/i18n/format';
 import { deviceLanguage, isAppLanguage, type AppLanguage } from '@/lib/i18n/languages';
 import type { CountryCode } from '@/lib/locale/countries';
+import { useAuthStore } from '@/lib/stores/auth.store';
 
 interface LocaleState {
   /** Idioma escolhido. Nulo: segue o do aparelho. Vale para o aparelho, não para a conta. */
@@ -53,3 +55,15 @@ export const useLocaleStore = create<LocaleState>()(
     },
   ),
 );
+
+/**
+ * O país da conta que está no app vai para a formatação de números
+ * (lib/i18n/format): "8,4%" ou "8.4%" no espanhol do México.
+ */
+function syncFormatCountry(): void {
+  const accountId = useAuthStore.getState().contractId;
+  setFormatCountry(accountId ? (useLocaleStore.getState().countryByAccount[accountId] ?? null) : null);
+}
+
+useLocaleStore.subscribe(syncFormatCountry);
+useAuthStore.subscribe(syncFormatCountry);

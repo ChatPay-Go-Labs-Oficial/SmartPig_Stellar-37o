@@ -3,6 +3,13 @@ import type { Withdrawal } from '@/lib/api/withdrawals';
 import type { GiftListItem } from '@/lib/api/gifts';
 import type { RampHistoryTransaction, RampStatus } from '@/lib/api/blindpay-ramp';
 import type { RampCountry, RampFiatCurrency } from '@/lib/api/ramp';
+import i18next from '@/lib/i18n';
+import {
+  currentFormatLocale,
+  formatDayMonthTime,
+  formatMonthTitle,
+  type FormatLocale,
+} from '@/lib/i18n/format';
 import { rampCountryOf } from '@/lib/ramp/country';
 import type { UsdcTransferRecord } from '@/lib/stellar/transfers';
 
@@ -248,19 +255,17 @@ export function filterHistory(
   );
 }
 
-const MONTHS = [
-  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
-];
-
-/** Agrupa por mês, na ordem em que os itens chegam (já ordenados). */
-export function groupByMonth(items: HistoryItem[]): HistoryGroup[] {
+/** Agrupa por mês, na ordem em que os itens chegam (já ordenados), no idioma do app. */
+export function groupByMonth(
+  items: HistoryItem[],
+  locale: FormatLocale = currentFormatLocale(),
+): HistoryGroup[] {
   const groups: HistoryGroup[] = [];
   for (const item of items) {
     const date = new Date(item.createdAt);
     const title = Number.isNaN(date.getTime())
-      ? 'SEM DATA'
-      : `${MONTHS[date.getMonth()]} de ${date.getFullYear()}`.toUpperCase();
+      ? i18next.t('dates.none', { lng: locale.language }).toUpperCase()
+      : formatMonthTitle(date, locale);
     const last = groups[groups.length - 1];
     if (last?.title === title) last.items.push(item);
     else groups.push({ title, items: [item] });
@@ -268,13 +273,9 @@ export function groupByMonth(items: HistoryItem[]): HistoryGroup[] {
   return groups;
 }
 
-/** "08 out., 10:30" — montado à mão: o Intl do Hermes varia entre versões. */
-export function formatHistoryDate(iso: string): string {
+/** "08 out., 10:30" / "08 oct., 10:30", no idioma do app. */
+export function formatHistoryDate(iso: string, locale?: FormatLocale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = MONTHS[date.getMonth()].slice(0, 3);
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${day} ${month}., ${hours}:${minutes}`;
+  return formatDayMonthTime(date, locale);
 }

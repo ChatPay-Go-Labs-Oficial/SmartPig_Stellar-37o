@@ -25,6 +25,7 @@ import { submitSignedTrustline } from '@/lib/api/trustlines';
 import { signXdr } from '@/lib/stellar/kit';
 import { walletKeys } from '@/lib/queries/wallets.queries';
 import { truncateDecimalString } from '@/lib/utils/format';
+import { formatPercent } from '@/lib/i18n/format';
 
 type Step = 'input' | 'preparing' | 'review' | 'signing' | 'submitting' | 'success';
 
@@ -295,7 +296,7 @@ export function SwapSheet({
               />
               <QuoteRow
                 label="Slippage máximo"
-                value={`${(intent.slippageBps / 100).toFixed(2).replace('.', ',')}%`}
+                value={formatPercent((intent.slippageBps / 100).toFixed(2))}
               />
             </View>
             <Text style={styles.hint}>

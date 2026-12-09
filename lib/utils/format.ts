@@ -1,3 +1,8 @@
+import {
+  formatMonthYearOf,
+  formatPercent,
+  type FormatLocale,
+} from "@/lib/i18n/format";
 import type { AppMode } from "@/lib/stores/app-mode.store";
 
 // Trunca, nunca arredonda — evita exibir um saldo maior do que o real
@@ -84,14 +89,18 @@ export function formatResidualAmount(raw: string | null | undefined): string {
  * empurrava o nome do vault para reticências no card. A precisão extra não
  * valia o custo de layout: entre 8,4% e 8,4210% não há decisão diferente a
  * tomar. Por isso a função não recebe `mode` — se um dia voltar a variar, o
- * parâmetro volta junto.
+ * parâmetro volta junto. O separador decimal segue o idioma e o país
+ * ("8,4%", "8.4%" no México).
  */
-export function formatApy(apy: number | string | null | undefined): string {
+export function formatApy(
+  apy: number | string | null | undefined,
+  locale?: FormatLocale,
+): string {
   if (apy == null) return "—";
   const n = parseFloat(String(apy));
   if (Number.isNaN(n)) return "—";
 
-  return `${n.toFixed(1).replace(".", ",")}%`;
+  return formatPercent(n.toFixed(1), locale);
 }
 
 /**
@@ -99,10 +108,13 @@ export function formatApy(apy: number | string | null | undefined): string {
  * positiva. O vault de cripto pode chegar com taxa negativa (variação de
  * preço), e mostrá-la como rendimento seria enganoso. null = sem selo.
  */
-export function formatPositiveApy(apy: number | string | null | undefined): string | null {
+export function formatPositiveApy(
+  apy: number | string | null | undefined,
+  locale?: FormatLocale,
+): string | null {
   if (apy == null) return null;
   const n = parseFloat(String(apy));
-  return n > 0 ? formatApy(n) : null;
+  return n > 0 ? formatApy(n, locale) : null;
 }
 
 /**
@@ -179,12 +191,16 @@ export function shortAddress(address: string, edge = 4): string {
   return `${address.slice(0, edge)}…${address.slice(-edge)}`;
 }
 
-const MONTHS_SHORT = ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
-
-/** "set. 2026" (Perfil: "desde set. 2026"). null com data ausente ou inválida. */
-export function formatMonthYear(iso: string | null | undefined): string | null {
+/**
+ * "set. 2026" / "sept. 2026" (Perfil: "desde set. 2026"). null com data
+ * ausente ou inválida.
+ */
+export function formatMonthYear(
+  iso: string | null | undefined,
+  locale?: FormatLocale,
+): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return `${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`;
+  return formatMonthYearOf(date, locale);
 }

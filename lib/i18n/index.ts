@@ -16,7 +16,8 @@ export { DEFAULT_LANGUAGE } from './languages';
  *
  * Começa no idioma do aparelho; o escolhido pela pessoa (lib/stores/locale.store)
  * entra assim que é lido do disco. Texto que falte no espanhol aparece em
- * português.
+ * português; texto que não exista em nenhum dos dois sai vazio, nunca como a
+ * chave interna ("status.algo").
  */
 // Forma da documentação do react-i18next: configura a instância padrão.
 // eslint-disable-next-line import/no-named-as-default-member
@@ -32,6 +33,12 @@ void i18next.use(initReactI18next).init({
   returnEmptyString: false,
   // O React já escapa o texto.
   interpolation: { escapeValue: false },
+  // Chave que não existe em nenhum idioma (uma situação nova vinda do backend,
+  // por exemplo): nunca mostra a chave.
+  parseMissingKeyHandler: (key, defaultValue) => {
+    if (__DEV__) console.warn(`[i18n] texto faltando: ${key}`);
+    return defaultValue ?? '';
+  },
 });
 
 export default i18next;

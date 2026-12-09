@@ -10,6 +10,9 @@ export const common: Translation<typeof pt> = {
   fields: {
     optional: '(opcional)',
   },
+  dates: {
+    none: 'Sin fecha',
+  },
   pushActions: {
     deposit: 'Depositar',
     details: 'Ver detalles',

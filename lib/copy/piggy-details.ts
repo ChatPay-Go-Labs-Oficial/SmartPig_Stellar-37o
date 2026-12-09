@@ -1,3 +1,4 @@
+import { formatPercent, type FormatLocale } from '@/lib/i18n/format';
 import type { AppMode } from '@/lib/stores/app-mode.store';
 import type { PiggyAsset } from '@/lib/utils/piggy';
 
@@ -246,10 +247,10 @@ export function piggyDetailsCopy(
       };
 }
 
-/** 1000 bps → "10%"; 250 → "2,5%". */
-export function formatFeeBps(bps: number | null | undefined): string | null {
+/** 1000 bps → "10%"; 250 → "2,5%" ("2.5%" no espanhol do México). */
+export function formatFeeBps(bps: number | null | undefined, locale?: FormatLocale): string | null {
   if (bps == null || !Number.isFinite(bps) || bps < 0) return null;
   const pct = bps / 100;
   const text = Number.isInteger(pct) ? String(pct) : pct.toFixed(2).replace(/0+$/, '');
-  return `${text.replace('.', ',')}%`;
+  return formatPercent(text, locale);
 }

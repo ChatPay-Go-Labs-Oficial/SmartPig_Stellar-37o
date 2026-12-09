@@ -37,6 +37,7 @@ import { useAuthStore } from "@/lib/stores/auth.store";
 import { useWalletBalance, walletKeys } from "@/lib/queries/wallets.queries";
 import { findUsdcBalance } from "@/lib/api/wallets";
 import { truncateDecimalString } from "@/lib/utils/format";
+import { formatPercent } from "@/lib/i18n/format";
 import { useTerms } from "@/hooks/use-terms";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
@@ -270,8 +271,7 @@ export function DepositModal({
                 <Text style={styles.headerTitle}>Investir no porquinho</Text>
                 {apyValue > 0 && (
                   <Text style={styles.headerSub}>
-                    Porquinho do PigFi · {apyValue.toFixed(2).replace(".", ",")}
-                    %/ano
+                    Porquinho do PigFi · {formatPercent(apyValue.toFixed(2))}/ano
                   </Text>
                 )}
               </View>

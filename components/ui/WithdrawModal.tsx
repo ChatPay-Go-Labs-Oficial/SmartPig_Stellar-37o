@@ -36,6 +36,7 @@ import { authenticateWithDeviceBiometrics } from "@/lib/security/biometrics";
 import { useAuthStore } from "@/lib/stores/auth.store";
 import { useSound } from "@/hooks/use-sound";
 import { truncateDecimalString } from "@/lib/utils/format";
+import { formatPercent } from "@/lib/i18n/format";
 import { useTerms } from "@/hooks/use-terms";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
@@ -302,8 +303,7 @@ export function WithdrawModal({
                 <Text style={styles.headerTitle}>Sacar do porquinho</Text>
                 {apyValue > 0 && (
                   <Text style={styles.headerSub}>
-                    Porquinho do PigFi · {apyValue.toFixed(2).replace(".", ",")}
-                    %/ano
+                    Porquinho do PigFi · {formatPercent(apyValue.toFixed(2))}/ano
                   </Text>
                 )}
               </View>
