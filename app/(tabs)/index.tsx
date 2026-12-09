@@ -282,7 +282,7 @@ export default function HomeScreen() {
   // (47b); o aprovado aparece uma vez, aqui ou na Carteira (45f).
   // Só consulta com a aba à vista: fora dela o cache basta.
   const kyc = useKycSituation(useIsFocused());
-  const showApproved = useApprovedNotice(kyc.situation, kyc.accountId);
+  const showApproved = useApprovedNotice(kyc.situation, kyc.accountId, kyc.country);
   const kycNotice = noticeSituation(kyc.situation, showApproved);
   const openGuardar = useCallback(() => router.navigate("/(tabs)/vaults"), []);
   // O Seu nível mora na aba Trilha (Figma 36a): a aba muda e o voltar leva à

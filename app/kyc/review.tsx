@@ -31,7 +31,7 @@ import { cleanName, formatDateBR, formatTaxId } from '@/lib/kyc/validation';
 import { blindpayKeys, useBlindPayReceiver } from '@/lib/queries/blindpay.queries';
 import { authenticateWithDeviceBiometrics } from '@/lib/security/biometrics';
 import { useAuthStore } from '@/lib/stores/auth.store';
-import { useKycDraftStore, type KycStage } from '@/lib/stores/kyc-draft.store';
+import { draftCountry, useKycDraftStore, type KycStage } from '@/lib/stores/kyc-draft.store';
 
 /** O que aparece no aviso de erro (42g): a troca de conta não tem aviso. */
 type ShownFailure = Exclude<KycSubmitFailure, 'account'>;
@@ -57,7 +57,11 @@ export default function KycReviewScreen() {
   const contractId = useAuthStore((s) => s.contractId);
   const walletAddress = useAuthStore((s) => s.walletAddress);
   const draft = useKycDraftStore((s) => s.draft);
-  const { data: receiver, isFetching: receiverFetching } = useBlindPayReceiver(contractId);
+  // O cadastro do país deste rascunho (o da conta: ver app/kyc/_layout).
+  const { data: receiver, isFetching: receiverFetching } = useBlindPayReceiver(
+    contractId,
+    draftCountry(draft),
+  );
 
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<ShownFailure | null>(null);

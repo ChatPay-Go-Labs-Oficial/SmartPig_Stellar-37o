@@ -130,12 +130,16 @@ export interface KycRfi {
 
 export interface SubmitRfiRequest {
   userId: string;
+  /** País do cadastro; sem ele, o backend escolhe o do Brasil. */
+  country?: string;
   /** As respostas pela `key` de cada campo; os de vários arquivos, em lista. */
   responses: Record<string, string | string[]>;
 }
 
 export interface CreateBankAccountRequest {
   userId: string;
+  /** País do cadastro; sem ele, o backend escolhe o do Brasil. */
+  country?: string;
   name: string;
   /** Brasil. */
   pixKey?: string;
@@ -166,6 +170,8 @@ export interface CreateBankAccountRequest {
 
 export interface CreateBlockchainWalletRequest {
   userId: string;
+  /** País do cadastro; sem ele, o backend escolhe o do Brasil. */
+  country?: string;
   stellarAddress: string;
   name?: string;
 }
@@ -233,9 +239,14 @@ export async function getReceiver(
   return data;
 }
 
-/** Consulta o status real na BlindPay (o backend persiste de passagem). */
-export async function getKycStatus(): Promise<KycStatusResponse> {
-  const { data } = await apiClient.get('/ramp/receiver/kyc-status');
+/**
+ * Consulta o status real na BlindPay (o backend persiste de passagem). Com
+ * `country`, o do cadastro daquele país; sem ele, o backend escolhe o do Brasil.
+ */
+export async function getKycStatus(country?: string): Promise<KycStatusResponse> {
+  const { data } = await apiClient.get('/ramp/receiver/kyc-status', {
+    params: country ? { country } : undefined,
+  });
   return data;
 }
 
@@ -251,9 +262,11 @@ export async function resubmitReceiver(
   return data;
 }
 
-/** O pedido de informação aberto, ou null quando não há nenhum. */
-export async function getRfi(): Promise<KycRfi | null> {
-  const { data } = await apiClient.get('/ramp/receiver/rfi');
+/** O pedido de informação aberto no cadastro do país, ou null quando não há nenhum. */
+export async function getRfi(country?: string): Promise<KycRfi | null> {
+  const { data } = await apiClient.get('/ramp/receiver/rfi', {
+    params: country ? { country } : undefined,
+  });
   // Sem pedido, o servidor responde null, que chega como corpo vazio.
   return data && typeof data === 'object' ? (data as KycRfi) : null;
 }
@@ -275,8 +288,13 @@ export async function createBankAccount(
   return data;
 }
 
-export async function listBankAccounts(userId: string): Promise<BlindPayBankAccountRecord[]> {
-  const { data } = await apiClient.get('/ramp/receiver/bank-accounts');
+export async function listBankAccounts(
+  userId: string,
+  country?: string,
+): Promise<BlindPayBankAccountRecord[]> {
+  const { data } = await apiClient.get('/ramp/receiver/bank-accounts', {
+    params: country ? { country } : undefined,
+  });
   return data;
 }
 

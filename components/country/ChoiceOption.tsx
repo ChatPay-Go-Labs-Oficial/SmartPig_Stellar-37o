@@ -2,7 +2,27 @@ import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { V2Icon } from '@/components/v2';
 import { V2Colors, V2Font, V2Radius } from '@/constants/theme-v2';
-import { useAccent } from '@/hooks/use-accent';
+import { useAccent, type Accent } from '@/hooks/use-accent';
+
+/**
+ * Cor da etiqueta: `neutral` para "Em breve" (48e); as outras, a situação do
+ * cadastro no país (53a): verde aprovado, cor do app em andamento, vermelho
+ * quando falta a pessoa agir.
+ */
+export type ChoiceBadgeTone = 'neutral' | 'success' | 'accent' | 'error';
+
+function badgeColors(tone: ChoiceBadgeTone, accent: Accent): { bg: string; fg: string } {
+  switch (tone) {
+    case 'success':
+      return { bg: 'rgba(61,224,138,0.14)', fg: V2Colors.success };
+    case 'accent':
+      return { bg: accent.alpha(0.14), fg: accent.light };
+    case 'error':
+      return { bg: 'rgba(255,90,127,0.14)', fg: V2Colors.error };
+    default:
+      return { bg: 'rgba(255,255,255,0.08)', fg: V2Colors.textSecondary };
+  }
+}
 
 interface ChoiceOptionProps {
   title: string;
@@ -13,6 +33,7 @@ interface ChoiceOptionProps {
   leading?: ReactNode;
   /** Etiqueta ao lado do título ("Em breve", 48e). */
   badge?: string;
+  badgeTone?: ChoiceBadgeTone;
   selected: boolean;
   /** Apagada e sem toque (país não liberado, 48e). */
   disabled?: boolean;
@@ -29,11 +50,13 @@ function ChoiceOptionView({
   subtitleHighlight,
   leading,
   badge,
+  badgeTone = 'neutral',
   selected,
   disabled,
   onPress,
 }: ChoiceOptionProps) {
   const accent = useAccent();
+  const badgeColor = badgeColors(badgeTone, accent);
   return (
     <Pressable
       onPress={onPress}
@@ -55,8 +78,15 @@ function ChoiceOptionView({
         <View style={styles.titleRow}>
           <Text style={styles.title}>{title}</Text>
           {badge ? (
-            <View style={styles.badge}>
-              <Text style={styles.badgeLabel}>{badge}</Text>
+            <View style={[styles.badge, { backgroundColor: badgeColor.bg }]}>
+              <Text
+                style={[
+                  badgeTone === 'neutral' ? styles.badgeLabel : styles.badgeSituation,
+                  { color: badgeColor.fg },
+                ]}
+              >
+                {badge}
+              </Text>
             </View>
           ) : null}
         </View>
@@ -120,12 +150,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: V2Radius.full,
-    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   badgeLabel: {
     fontFamily: V2Font.bold,
     fontSize: 11,
-    color: V2Colors.textSecondary,
+  },
+  // 53a: semibold 11, altura de linha 14.
+  badgeSituation: {
+    fontFamily: V2Font.semiBold,
+    fontSize: 11,
+    lineHeight: 14,
   },
   subtitle: {
     fontFamily: V2Font.medium,

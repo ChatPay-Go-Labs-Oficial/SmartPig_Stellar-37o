@@ -304,6 +304,12 @@ export const ramp = {
         caption: 'O saque não foi confirmado em 24 horas. Nada saiu da sua carteira.',
         cta: 'Fazer outro saque',
       },
+      // Fora do Figma: o saque aberto pelo Histórico (25k) que parou antes da
+      // assinatura e ainda não venceu.
+      unconfirmed: {
+        title: 'Saque não confirmado',
+        caption: 'Se não for confirmado em 24 horas, ele é cancelado. Nada saiu da sua carteira.',
+      },
       noAccount: {
         title: 'Falta a conta para receber',
         caption: 'Para sacar, cadastre a chave Pix que vai receber o dinheiro.',
@@ -340,6 +346,50 @@ export const ramp = {
       approved: 'Aprovado',
       transfer: 'Transferir para outra carteira',
       transferDescription: 'Envie USDC para outro endereço da rede',
+    },
+  },
+
+  // Histórico (25j): a forma de cada depósito e saque e o filtro do país. O
+  // resto da tela segue em português até o app inteiro em espanhol.
+  history: {
+    deposit: 'Depósito via Pix',
+    deposit_spei: 'Depósito via SPEI',
+    deposit_transfers: 'Depósito por transferência',
+    deposit_pse: 'Depósito via PSE',
+    withdraw: 'Saque via Pix',
+    withdraw_spei: 'Saque via SPEI',
+    withdraw_transfers: 'Saque por transferência',
+    withdraw_ach_cop: 'Saque por transferência',
+    // Fora do Figma: o modo Pro, como o "On-ramp via Pix" de antes.
+    depositPro: 'On-ramp via Pix',
+    depositPro_spei: 'On-ramp via SPEI',
+    depositPro_transfers: 'On-ramp por transferência',
+    depositPro_pse: 'On-ramp via PSE',
+    withdrawPro: 'Off-ramp via Pix',
+    withdrawPro_spei: 'Off-ramp via SPEI',
+    withdrawPro_transfers: 'Off-ramp por transferência',
+    withdrawPro_ach_cop: 'Off-ramp por transferência',
+    // O filtro, pela forma de depósito do país.
+    filter: 'Pix',
+    filter_spei: 'SPEI',
+    filter_transfers: 'Depósitos e saques',
+    filter_pse: 'Depósitos e saques',
+    // Fora do Figma, menos o do Pix (o de antes).
+    empty: 'Você ainda não depositou nem sacou via Pix.',
+    empty_spei: 'Você ainda não depositou nem sacou via SPEI.',
+    empty_transfers: 'Você ainda não depositou nem sacou.',
+    empty_pse: 'Você ainda não depositou nem sacou.',
+    processing: 'Processando',
+    // Fora do Figma: as outras situações da linha.
+    waiting: 'Esperando o pagamento',
+    unconfirmed: 'Não confirmado',
+    failed: 'Falhou',
+    refunded: 'Devolvido',
+    // Fora do Figma: a operação aberta pelo Histórico enquanto os detalhes chegam.
+    loading: 'Carregando…',
+    loadError: {
+      title: 'Não foi possível carregar',
+      caption: 'Tente de novo em instantes.',
     },
   },
 };

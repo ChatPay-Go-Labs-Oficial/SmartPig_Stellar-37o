@@ -38,19 +38,13 @@ import { rampKeys, useWithdrawalOrder, useWithdrawalQuote } from '@/lib/queries/
 import { walletKeys } from '@/lib/queries/wallets.queries';
 import { classifyDepositError } from '@/lib/ramp/deposit-errors';
 import { arrivalOf, formatClock, formatFiat, formatRate, formatUsdShort } from '@/lib/ramp/format';
+import { PAYOUT_METHOD_BY_COUNTRY } from '@/lib/ramp/country';
 import { latestPayoutAccount, payoutAccountOf, type PayoutAccount } from '@/lib/ramp/payout-account';
 import { authenticateWithDeviceBiometrics } from '@/lib/security/biometrics';
 import { useAuthStore } from '@/lib/stores/auth.store';
+import type { RampTrackPreview } from '@/lib/wallet/history';
 import { hasSupport, openSupport } from '@/lib/support';
 import { formatUsdV2 } from '@/lib/utils/format';
-
-/** A forma de cada país, enquanto a configuração ainda não chegou. */
-const METHOD_BY_COUNTRY: Record<RampCountry, PayoutMethod> = {
-  BR: 'pix',
-  MX: 'spei',
-  AR: 'transfers',
-  CO: 'ach_cop',
-};
 
 /** Atalhos do Figma (51a); só os que cabem na faixa da configuração. */
 const QUICK_USD = [10, 15, 20];
@@ -96,6 +90,13 @@ interface WithdrawSheetProps {
   onAddAccount: () => void;
   /** O banco recusou a transferência (51i): a conta do cadastro. */
   onCheckAccount: () => void;
+  /**
+   * Um saque que já existe, aberto pelo Histórico (25k): a janela mostra só o
+   * acompanhamento dele e termina em "Fechar".
+   */
+  track?: string | null;
+  /** O que a linha do Histórico já sabe: aparece enquanto os detalhes chegam. */
+  trackPreview?: RampTrackPreview | null;
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -120,6 +121,8 @@ export function WithdrawSheet({
   onNeedsKyc,
   onAddAccount,
   onCheckAccount,
+  track = null,
+  trackPreview = null,
 }: WithdrawSheetProps) {
   const { t } = useTranslation('ramp');
   const queryClient = useQueryClient();
@@ -127,11 +130,12 @@ export function WithdrawSheet({
   const walletAddress = useAuthStore((s) => s.walletAddress);
   const quoteMutation = useWithdrawalQuote();
   // O cadastro do país do saque: a conta pode ter cadastro em mais de um.
-  const receiverQuery = useBlindPayReceiver(visible ? contractId : null, country);
+  const tracking = track !== null;
+  const receiverQuery = useBlindPayReceiver(visible && !tracking ? contractId : null, country);
 
   const route =
     capabilities === undefined ? undefined : (capabilities?.withdraw.find((r) => r.available) ?? null);
-  const method = (route?.method as PayoutMethod | undefined) ?? METHOD_BY_COUNTRY[country];
+  const method = (route?.method as PayoutMethod | undefined) ?? PAYOUT_METHOD_BY_COUNTRY[country];
   // Contexto dos textos: a chave sem sufixo é a do Pix.
   const context = method === 'pix' ? undefined : method;
   const wholeUnitOnly = capabilities?.wholeUnitOnly ?? country !== 'BR';
@@ -161,16 +165,16 @@ export function WithdrawSheet({
   useLayoutEffect(() => {
     session.current += 1;
     if (!visible) return;
-    setStep('amount');
+    setStep(track ? 'order' : 'amount');
     setAmount('');
     setChip(null);
     setAmountError(null);
     setQuote(null);
     setExpired(false);
     setConfirmError(null);
-    setOrderId(null);
+    setOrderId(track);
     lastStatus.current = null;
-  }, [visible]);
+  }, [visible, track]);
 
   const orderQuery = useWithdrawalOrder(visible && step === 'order' ? orderId : null);
   const order = orderQuery.data ?? null;
@@ -592,7 +596,7 @@ export function WithdrawSheet({
   function renderPreparing() {
     return (
       <>
-        {steps(3, 'authorize')}
+        {tracking ? null : steps(3, 'authorize')}
         <SheetProgress title={t('withdraw.preparing')} />
       </>
     );
@@ -600,12 +604,14 @@ export function WithdrawSheet({
 
   function renderOrder() {
     if (!order) {
+      if (tracking) return renderTrackPreview();
       return orderQuery.isError ? renderFailed() : renderPreparing();
     }
     switch (order.status) {
       case 'awaiting_payment':
       case 'awaiting_signature':
-        return renderPreparing();
+        // Pelo Histórico: o saque parou antes da assinatura e vence em 24 horas.
+        return tracking ? renderUnconfirmed() : renderPreparing();
       case 'processing':
         return (
           <DepositStatus
@@ -626,28 +632,9 @@ export function WithdrawSheet({
           />
         );
       case 'completed':
-        return (
-          <DepositStatus
-            tone="success"
-            icon="check"
-            title={t('withdraw.status.completed.title')}
-            caption={t('withdraw.status.completed.caption', {
-              amount: fiat(order.fiatAmount ?? quote?.fiatAmount, order.fiatCurrency),
-            })}
-          />
-        );
+        return renderCompleted(fiat(order.fiatAmount ?? quote?.fiatAmount, order.fiatCurrency));
       case 'refunded':
-        return (
-          <DepositStatus
-            tone="warning"
-            icon="refresh-cw"
-            title={t('withdraw.status.refunded.title')}
-            caption={t('withdraw.status.refunded.caption', {
-              amount: formatUsdV2(order.usdAmount ?? quote?.usdAmount ?? '0'),
-            })}
-            action={closeAction}
-          />
-        );
+        return renderRefunded(order.usdAmount ?? quote?.usdAmount ?? '0');
       case 'expired':
         return (
           <DepositStatus
@@ -655,7 +642,7 @@ export function WithdrawSheet({
             icon="clock"
             title={t('withdraw.status.expired.title')}
             caption={t('withdraw.status.expired.caption')}
-            action={{ label: t('withdraw.status.expired.cta'), onPress: startOver }}
+            action={tracking ? closeAction : { label: t('withdraw.status.expired.cta'), onPress: startOver }}
           />
         );
       case 'failed':
@@ -671,6 +658,65 @@ export function WithdrawSheet({
           renderFailed()
         );
     }
+  }
+
+  /**
+   * Aberto pelo Histórico, antes de os detalhes chegarem: o concluído, o
+   * devolvido e o não confirmado já aparecem como são; o resto espera, sem
+   * parecer que o saque está sendo feito agora.
+   */
+  function renderTrackPreview() {
+    const preview = trackPreview;
+    const fiatText = preview ? fiat(preview.fiatAmount, preview.fiatCurrency ?? undefined) : '';
+    if (preview?.status === 'done' && fiatText) return renderCompleted(fiatText);
+    if (preview?.status === 'refunded') return renderRefunded(preview.usdAmount);
+    if (preview?.status === 'unconfirmed') return renderUnconfirmed();
+    return orderQuery.isError ? (
+      <DepositStatus
+        tone="warning"
+        icon="alert"
+        title={t('history.loadError.title')}
+        caption={t('history.loadError.caption')}
+        action={closeAction}
+      />
+    ) : (
+      <SheetProgress title={t('history.loading')} />
+    );
+  }
+
+  function renderUnconfirmed() {
+    return (
+      <DepositStatus
+        tone="accent"
+        icon="clock"
+        title={t('withdraw.status.unconfirmed.title')}
+        caption={t('withdraw.status.unconfirmed.caption')}
+        action={closeAction}
+      />
+    );
+  }
+
+  function renderCompleted(fiatText: string) {
+    return (
+      <DepositStatus
+        tone="success"
+        icon="check"
+        title={t('withdraw.status.completed.title')}
+        caption={t('withdraw.status.completed.caption', { amount: fiatText })}
+      />
+    );
+  }
+
+  function renderRefunded(usdAmount: string) {
+    return (
+      <DepositStatus
+        tone="warning"
+        icon="refresh-cw"
+        title={t('withdraw.status.refunded.title')}
+        caption={t('withdraw.status.refunded.caption', { amount: formatUsdV2(usdAmount) })}
+        action={closeAction}
+      />
+    );
   }
 
   function renderFailed() {
@@ -698,6 +744,8 @@ export function WithdrawSheet({
   }
 
   function renderBody() {
+    // Aberto pelo Histórico: o saque já existe, seja qual for a forma hoje.
+    if (tracking) return renderOrder();
     if (route === undefined || (receiverQuery.isLoading && step === 'amount')) {
       return (
         <View style={styles.loading}>

@@ -1,8 +1,13 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getKycStatus, getReceiver, getRfi } from '@/lib/api/blindpay';
+import type { KycCountry } from '@/lib/kyc/country';
 import { clearApprovedKycDraft } from '@/lib/stores/kyc-draft.store';
 
+/**
+ * As chaves da conta servem de prefixo: as consultas de cada país acrescentam
+ * o país, e invalidar pela chave da conta atinge todos os países.
+ */
 export const blindpayKeys = {
   receiver: (userId: string) => ['blindpay-receiver', userId] as const,
   bankAccounts: (userId: string) => ['blindpay-bank-accounts', userId] as const,
@@ -19,13 +24,15 @@ const KYC_POLL_MS = 10_000;
  * O webhook `customer.update` é o aviso principal, mas ele chega no backend —
  * o app só descobre olhando. Enquanto o status é terminal (aprovado ou
  * rejeitado) o poll para, porque não há mais o que esperar.
+ *
+ * Do cadastro do país escolhido: a conta tem um por país.
  */
-export function useKycStatus(userId: string | null) {
+export function useKycStatus(userId: string | null, country: KycCountry) {
   const query = useQuery({
-    queryKey: blindpayKeys.kycStatus(userId ?? ''),
+    queryKey: [...blindpayKeys.kycStatus(userId ?? ''), country],
     queryFn: async () => {
       try {
-        return await getKycStatus();
+        return await getKycStatus(country);
       } catch (err: any) {
         // 404 = ainda não existe receiver. É estado normal de quem não começou
         // o onboarding, não erro — devolver null deixa a UI decidir.
@@ -45,14 +52,14 @@ export function useKycStatus(userId: string | null) {
     meta: { skipErrorToast: true },
   });
 
-  // Aprovado: o rascunho do cadastro Pix (app/kyc) não serve mais. Vale em
-  // qualquer tela que consulte a situação.
+  // Aprovado: o rascunho do cadastro deste país (app/kyc) não serve mais. Vale
+  // em qualquer tela que consulte a situação.
   const status = query.data?.kycStatus;
   useEffect(() => {
     if (userId && (status === 'APPROVED' || status === 'APPROVED_RFI')) {
-      clearApprovedKycDraft(userId);
+      clearApprovedKycDraft(userId, country);
     }
-  }, [userId, status]);
+  }, [userId, country, status]);
 
   return query;
 }
@@ -61,12 +68,12 @@ export function useKycStatus(userId: string | null) {
  * O pedido de informação aberto, lido de novo a cada abertura da resposta
  * (43h): o da situação pode ter ficado para trás. null sem pedido aberto.
  */
-export function useKycRfi(userId: string | null) {
+export function useKycRfi(userId: string | null, country: KycCountry) {
   return useQuery({
-    queryKey: blindpayKeys.rfi(userId ?? ''),
+    queryKey: [...blindpayKeys.rfi(userId ?? ''), country],
     queryFn: async () => {
       try {
-        return await getRfi();
+        return await getRfi(country);
       } catch (err: any) {
         if (err?.response?.status === 404) return null;
         throw err;

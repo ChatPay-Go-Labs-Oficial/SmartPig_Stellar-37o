@@ -41,8 +41,10 @@ import {
   formatRate,
   formatUsdShort,
 } from '@/lib/ramp/format';
+import { PAYIN_METHOD_BY_COUNTRY } from '@/lib/ramp/country';
 import { coPhoneDigits, coPhoneE164, CO_PHONE_DIGITS, formatCoPhone, psePayerBankCode } from '@/lib/ramp/pse';
 import { useAuthStore } from '@/lib/stores/auth.store';
+import type { RampTrackPreview } from '@/lib/wallet/history';
 import { hasSupport, openSupport } from '@/lib/support';
 import { formatUsdV2 } from '@/lib/utils/format';
 import { BankPageModal } from './BankPageModal';
@@ -57,13 +59,6 @@ import {
 } from './DepositParts';
 
 /** A forma de cada país, enquanto a configuração ainda não chegou. */
-const METHOD_BY_COUNTRY: Record<RampCountry, PayinMethod> = {
-  BR: 'pix',
-  MX: 'spei',
-  AR: 'transfers',
-  CO: 'pse',
-};
-
 /** Atalhos do Figma (50b); só os que cabem na faixa da configuração. */
 const QUICK_USD = [10, 15, 20];
 
@@ -92,6 +87,13 @@ interface DepositSheetProps {
   capabilities: RampCountryCapabilities | null | undefined;
   /** O cadastro deixou de estar aprovado: a Sua verificação. */
   onNeedsKyc: () => void;
+  /**
+   * Um depósito que já existe, aberto pelo Histórico (25k): a janela mostra só
+   * o acompanhamento dele e termina em "Fechar".
+   */
+  track?: string | null;
+  /** O que a linha do Histórico já sabe: aparece enquanto os detalhes chegam. */
+  trackPreview?: RampTrackPreview | null;
 }
 
 /**
@@ -104,15 +106,24 @@ interface DepositSheetProps {
  * Por ora, a primeira forma liberada do país. A escolha entre duas formas
  * (México) é a parte 4 da PR.
  */
-export function DepositSheet({ visible, onClose, country, capabilities, onNeedsKyc }: DepositSheetProps) {
+export function DepositSheet({
+  visible,
+  onClose,
+  country,
+  capabilities,
+  onNeedsKyc,
+  track = null,
+  trackPreview = null,
+}: DepositSheetProps) {
   const { t } = useTranslation('ramp');
   const queryClient = useQueryClient();
   const walletAddress = useAuthStore((s) => s.walletAddress);
   const quoteMutation = useDepositQuote();
   const createMutation = useCreateDeposit();
 
+  const tracking = track !== null;
   const route = capabilities === undefined ? undefined : (capabilities?.deposit.find((r) => r.available) ?? null);
-  const method = (route?.method as PayinMethod | undefined) ?? METHOD_BY_COUNTRY[country];
+  const method = (route?.method as PayinMethod | undefined) ?? PAYIN_METHOD_BY_COUNTRY[country];
   // Contexto dos textos: a chave sem sufixo é a do Pix.
   const context = method === 'pix' ? undefined : method;
   const withPayer = method === 'pse';
@@ -143,7 +154,7 @@ export function DepositSheet({ visible, onClose, country, capabilities, onNeedsK
   useLayoutEffect(() => {
     session.current += 1;
     if (!visible) return;
-    setStep('amount');
+    setStep(track ? 'order' : 'amount');
     setAmount('');
     setChip(null);
     setAmountError(null);
@@ -152,10 +163,10 @@ export function DepositSheet({ visible, onClose, country, capabilities, onNeedsK
     setQuote(null);
     setExpired(false);
     setConfirmError(false);
-    setOrderId(null);
+    setOrderId(track);
     setBankPageOpen(false);
     refreshed.current = false;
-  }, [visible]);
+  }, [visible, track]);
 
   const orderQuery = useDepositOrder(visible ? orderId : null);
   const order = orderQuery.data ?? null;
@@ -566,7 +577,7 @@ export function DepositSheet({ visible, onClose, country, capabilities, onNeedsK
   function renderPreparing() {
     return (
       <>
-        {steps(totalSteps, 'pay')}
+        {tracking ? null : steps(totalSteps, 'pay')}
         <SheetProgress title={t('deposit.preparing', { context })} />
       </>
     );
@@ -624,7 +635,7 @@ export function DepositSheet({ visible, onClose, country, capabilities, onNeedsK
     const rows = payRows(instructions, o);
     return (
       <>
-        {steps(totalSteps, 'pay')}
+        {tracking ? null : steps(totalSteps, 'pay')}
         <Text style={styles.intro}>{t('deposit.pay.instruction', { context })}</Text>
         <FieldLabel>{t('deposit.pay.title', { context })}</FieldLabel>
         {instructions.method === 'pix' ? <PixPayment pixCode={instructions.pixCode} /> : null}
@@ -640,6 +651,7 @@ export function DepositSheet({ visible, onClose, country, capabilities, onNeedsK
 
   function renderOrder() {
     if (!order) {
+      if (tracking) return renderTrackPreview();
       return orderQuery.isError ? renderFailed() : renderPreparing();
     }
     switch (order.status) {
@@ -666,31 +678,65 @@ export function DepositSheet({ visible, onClose, country, capabilities, onNeedsK
           />
         );
       case 'completed':
-        return (
-          <DepositStatus
-            tone="success"
-            icon="check"
-            title={t('deposit.status.completed.title')}
-            caption={t('deposit.status.completed.caption', {
-              amount: formatUsdV2(order.usdAmount ?? quote?.usdAmount ?? '0'),
-            })}
-          />
-        );
+        return renderCompleted(order.usdAmount ?? quote?.usdAmount ?? '0');
       case 'refunded':
-        return (
-          <DepositStatus
-            tone="warning"
-            icon="refresh-cw"
-            title={t('deposit.status.refunded.title')}
-            caption={t('deposit.status.refunded.caption')}
-            action={closeAction}
-          />
-        );
+        return renderRefunded();
       case 'expired':
         return renderNotReceived();
       case 'failed':
         return order.failure?.code === 'PAYMENT_NOT_RECEIVED' ? renderNotReceived() : renderFailed();
     }
+  }
+
+  /**
+   * Aberto pelo Histórico, antes de os detalhes chegarem: o concluído e o
+   * devolvido já aparecem como são; o resto espera, sem parecer que o
+   * depósito está sendo feito agora.
+   */
+  function renderTrackPreview() {
+    switch (trackPreview?.status) {
+      case 'done':
+        return renderCompleted(trackPreview.usdAmount);
+      case 'refunded':
+        return renderRefunded();
+      default:
+        return orderQuery.isError ? renderLoadError() : <SheetProgress title={t('history.loading')} />;
+    }
+  }
+
+  function renderLoadError() {
+    return (
+      <DepositStatus
+        tone="warning"
+        icon="alert"
+        title={t('history.loadError.title')}
+        caption={t('history.loadError.caption')}
+        action={closeAction}
+      />
+    );
+  }
+
+  function renderCompleted(usdAmount: string) {
+    return (
+      <DepositStatus
+        tone="success"
+        icon="check"
+        title={t('deposit.status.completed.title')}
+        caption={t('deposit.status.completed.caption', { amount: formatUsdV2(usdAmount) })}
+      />
+    );
+  }
+
+  function renderRefunded() {
+    return (
+      <DepositStatus
+        tone="warning"
+        icon="refresh-cw"
+        title={t('deposit.status.refunded.title')}
+        caption={t('deposit.status.refunded.caption')}
+        action={closeAction}
+      />
+    );
   }
 
   function renderNotReceived() {
@@ -700,7 +746,7 @@ export function DepositSheet({ visible, onClose, country, capabilities, onNeedsK
         icon="clock"
         title={t('deposit.status.notReceived.title')}
         caption={t('deposit.status.notReceived.caption', { context })}
-        action={{ label: t('deposit.status.notReceived.cta'), onPress: startOver }}
+        action={tracking ? closeAction : { label: t('deposit.status.notReceived.cta'), onPress: startOver }}
       />
     );
   }
@@ -718,6 +764,8 @@ export function DepositSheet({ visible, onClose, country, capabilities, onNeedsK
   }
 
   function renderBody() {
+    // Aberto pelo Histórico: o depósito já existe, seja qual for a forma hoje.
+    if (tracking) return renderOrder();
     if (route === undefined) {
       return (
         <View style={styles.loading}>

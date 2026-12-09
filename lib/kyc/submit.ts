@@ -18,6 +18,7 @@ import {
   sameStoredCoAccount,
 } from '@/lib/kyc/bank-account';
 import { findCepByAddress } from '@/lib/kyc/cep';
+import type { KycCountry } from '@/lib/kyc/country';
 import { blindPayDocType, documentsReady, isKycDocType } from '@/lib/kyc/documents';
 import { isPixKeyType, pixKeyForSubmit } from '@/lib/kyc/pix-key';
 import { proofsReady } from '@/lib/kyc/proofs';
@@ -31,7 +32,7 @@ import {
 } from '@/lib/kyc/validation';
 import { signBlindPayXdr } from '@/lib/queries/blindpay-ramp.queries';
 import { draftCountry, useKycDraftStore, type KycDraft } from '@/lib/stores/kyc-draft.store';
-import { useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
+import { kycNoticeKey, useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
 import { sentKycSnapshot } from '@/lib/kyc/sent';
 
 /**
@@ -191,10 +192,13 @@ async function postalCodeFor(draft: KycDraft): Promise<string> {
   throw new KycSubmitError(found.status === 'not_found' ? 'address' : 'server');
 }
 
-/** Sem cadastro na BlindPay, o backend responde 404. */
-async function findReceiver(userId: string): Promise<BlindPayReceiverRecord | null> {
+/** O cadastro do país; sem ele na BlindPay, o backend responde 404. */
+async function findReceiver(
+  userId: string,
+  country: KycCountry,
+): Promise<BlindPayReceiverRecord | null> {
   try {
-    return await getReceiver(userId);
+    return await getReceiver(userId, country);
   } catch (error) {
     if (isAxiosError(error) && error.response?.status === 404) return null;
     throw error;
@@ -232,10 +236,10 @@ export async function submitKycDraft({
   };
 
   try {
-    let receiver = await findReceiver(userId);
+    const country = draftCountry(store().draft);
+    let receiver = await findReceiver(userId, country);
     ensureOwner();
     const draft = store().draft;
-    const country = draftCountry(draft);
     const pixKey =
       country === 'BR' && isPixKeyType(draft.pixKeyType)
         ? pixKeyForSubmit(draft.pixKeyType, draft.pixKey, draft.taxId)
@@ -256,9 +260,11 @@ export async function submitKycDraft({
         sentDraft: sentKycSnapshot(draft),
       });
       // O servidor mantém a data do primeiro envio: a do reenvio fica no aparelho.
-      useKycNoticeStore.getState().markSent(userId, new Date().toISOString());
+      useKycNoticeStore
+        .getState()
+        .markSent(kycNoticeKey(userId, country), new Date().toISOString());
       // Com as contas e as carteiras de agora (o resubmit recria as de antes).
-      receiver = await findReceiver(userId);
+      receiver = await findReceiver(userId, country);
       ensureOwner();
       if (!receiver) throw new KycSubmitError('server');
     }
@@ -266,7 +272,7 @@ export async function submitKycDraft({
     const accounts = receiver.bankAccounts ?? [];
     if (country === 'BR') {
       if (pixKey && !accounts.some((account) => account.pixKey === pixKey)) {
-        await createBankAccount({ userId, name: BANK_ACCOUNT_NAME.BR, pixKey });
+        await createBankAccount({ userId, country, name: BANK_ACCOUNT_NAME.BR, pixKey });
         ensureOwner();
       }
     } else if (country === 'CO') {
@@ -278,6 +284,7 @@ export async function submitKycDraft({
         // O titular é a pessoa do cadastro, com a cédula de Seus dados.
         await createBankAccount({
           userId,
+          country,
           name: BANK_ACCOUNT_NAME.CO,
           ...coAccountDetails({
             firstName: cleanName(draft.firstName),
@@ -299,6 +306,7 @@ export async function submitKycDraft({
       const holder = `${cleanName(draft.firstName)} ${cleanName(draft.lastName)}`;
       await createBankAccount({
         userId,
+        country,
         name: BANK_ACCOUNT_NAME[country],
         ...bankAccountDetails(country, draft.account, holder),
       });
@@ -306,7 +314,11 @@ export async function submitKycDraft({
     }
 
     if (!(receiver.blockchainWallets ?? []).some((wallet) => wallet.address === walletAddress)) {
-      const wallet = await createBlockchainWallet({ userId, stellarAddress: walletAddress });
+      const wallet = await createBlockchainWallet({
+        userId,
+        country,
+        stellarAddress: walletAddress,
+      });
       ensureOwner();
       if (wallet.trustlineXdr) store().update({ trustlineXdr: wallet.trustlineXdr });
     }

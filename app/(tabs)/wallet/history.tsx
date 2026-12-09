@@ -9,9 +9,11 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Layout, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useAppMode } from '@/hooks/use-app-mode';
+import { useKycCountry } from '@/hooks/use-kyc-country';
 import { useTerms } from '@/hooks/use-terms';
 import { useTransitionReady } from '@/hooks/use-transition-ready';
 import { useScreenInsets } from '@/hooks/use-screen-insets';
@@ -22,32 +24,56 @@ import { useUsdcTransfers } from '@/lib/queries/wallets.queries';
 import { useGifts } from '@/lib/queries/gifts.queries';
 import { useVaults } from '@/lib/queries/vaults.queries';
 import { useRampTransactions } from '@/lib/queries/blindpay-ramp.queries';
+import { useRampCapabilities } from '@/lib/queries/ramp.queries';
+import { PAYIN_METHOD_BY_COUNTRY } from '@/lib/ramp/country';
+import type { RampCountry } from '@/lib/api/ramp';
 import { formatVaultNameForMode } from '@/lib/utils/format';
 import {
   buildHistory,
   filterHistory,
   groupByMonth,
   type HistoryFilter,
+  type HistoryItem,
+  rampTrackPreview,
+  type RampTrackPreview,
 } from '@/lib/wallet/history';
 import { FilterChip, ListCard, ScreenGlow, V2Icon } from '@/components/v2';
 import { HistoryRow } from '@/components/wallet/HistoryRow';
+import { DepositSheet } from '@/components/wallet/deposit/DepositSheet';
+import { WithdrawSheet } from '@/components/wallet/withdraw/WithdrawSheet';
 
 // Trocas ainda ficam de fora até o backend expor uma listagem de conversões.
-const EMPTY_FILTER_TEXT: Record<Exclude<HistoryFilter, 'all'>, string> = {
-  pix: 'Você ainda não depositou nem sacou via Pix.',
+// O texto dos depósitos e saques vem do `ramp`, pela forma do país.
+const EMPTY_FILTER_TEXT: Record<Exclude<HistoryFilter, 'all' | 'ramp'>, string> = {
   vaults: 'Você ainda não movimentou seus porquinhos.',
   transfers: 'Você ainda não enviou nem recebeu dinheiro.',
 };
+
+/** O depósito ou saque aberto pelo Histórico (25k). */
+interface OpenedOperation {
+  kind: 'deposit' | 'withdraw';
+  id: string;
+  country: RampCountry;
+  preview: RampTrackPreview;
+}
 
 export default function WalletHistoryScreen() {
   const screenInsets = useScreenInsets();
   const accent = useAccent();
   const mode = useAppMode();
   const { t } = useTerms();
+  const { t: tRamp } = useTranslation('ramp');
+  const country = useKycCountry();
   const contractId = useAuthStore((s) => s.contractId);
   const walletAddress = useAuthStore((s) => s.walletAddress);
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
+  const [opened, setOpened] = useState<OpenedOperation | null>(null);
+  // O que o país da operação oferece: o prazo de chegada do saque.
+  const capabilities = useRampCapabilities(opened !== null);
+  const openedCapabilities = opened
+    ? (capabilities.data?.find((c) => c.country === opened.country) ?? null)
+    : null;
 
   const deposits = useDeposits();
   const withdrawals = useWithdrawals();
@@ -82,7 +108,10 @@ export default function WalletHistoryScreen() {
       vaultAssetById,
     ],
   );
-  const groups = useMemo(() => groupByMonth(filterHistory(items, filter)), [items, filter]);
+  const groups = useMemo(
+    () => groupByMonth(filterHistory(items, filter, country)),
+    [items, filter, country],
+  );
 
   const vaultNames = useMemo(() => {
     const map = new Map<string, string>();
@@ -104,9 +133,28 @@ export default function WalletHistoryScreen() {
     setRefreshing(false);
   }
 
+  // Contexto dos textos pela forma de depósito do país; sem sufixo, o Pix.
+  const payin = PAYIN_METHOD_BY_COUNTRY[country];
+  const rampContext = payin === 'pix' ? undefined : payin;
+
+  function openOperation(item: HistoryItem) {
+    if (!item.rampId) return;
+    setOpened({
+      kind: item.kind === 'ramp-deposit' ? 'deposit' : 'withdraw',
+      id: item.rampId,
+      country: item.country ?? 'BR',
+      preview: rampTrackPreview(item),
+    });
+  }
+
+  function goTo(path: '/verification' | '/kyc') {
+    setOpened(null);
+    router.push(path);
+  }
+
   const filters: { id: HistoryFilter; label: string }[] = [
     { id: 'all', label: 'Tudo' },
-    { id: 'pix', label: 'Pix' },
+    { id: 'ramp', label: tRamp('history.filter', { context: rampContext }) },
     { id: 'vaults', label: t('history.filter.vaults') },
     { id: 'transfers', label: 'Transferências' },
   ];
@@ -184,7 +232,9 @@ export default function WalletHistoryScreen() {
         ) : groups.length === 0 ? (
           <View style={styles.messageCard}>
             <Text style={styles.mutedText}>
-              {EMPTY_FILTER_TEXT[filter as Exclude<HistoryFilter, 'all'>]}
+              {filter === 'ramp'
+                ? tRamp('history.empty', { context: rampContext })
+                : EMPTY_FILTER_TEXT[filter as Exclude<HistoryFilter, 'all' | 'ramp'>]}
             </Text>
           </View>
         ) : (
@@ -197,6 +247,7 @@ export default function WalletHistoryScreen() {
                     key={item.key}
                     item={item}
                     vaultName={item.vaultId ? vaultNames.get(item.vaultId) : undefined}
+                    onPress={item.rampId ? openOperation : undefined}
                   />
                 ))}
               </ListCard>
@@ -204,6 +255,29 @@ export default function WalletHistoryScreen() {
           ))
         )}
       </ScrollView>
+
+      {/* 25k: a operação abre por cima do Histórico, na janela do Depositar ou do Sacar. */}
+      <DepositSheet
+        visible={opened?.kind === 'deposit'}
+        onClose={() => setOpened(null)}
+        country={opened?.country ?? country}
+        capabilities={openedCapabilities}
+        onNeedsKyc={() => goTo('/verification')}
+        track={opened?.kind === 'deposit' ? opened.id : null}
+        trackPreview={opened?.preview}
+      />
+      <WithdrawSheet
+        visible={opened?.kind === 'withdraw'}
+        onClose={() => setOpened(null)}
+        country={opened?.country ?? country}
+        capabilities={openedCapabilities}
+        balance={0}
+        onNeedsKyc={() => goTo('/verification')}
+        onAddAccount={() => goTo('/kyc')}
+        onCheckAccount={() => goTo('/verification')}
+        track={opened?.kind === 'withdraw' ? opened.id : null}
+        trackPreview={opened?.preview}
+      />
     </View>
   );
 }

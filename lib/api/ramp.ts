@@ -48,6 +48,33 @@ export async function getRampCapabilities(): Promise<RampCountryCapabilities[]> 
   return data;
 }
 
+// ─── Cadastro ────────────────────────────────────────────────────────────────
+
+/** Situação de um cadastro, só em código: os textos ficam no app. */
+export type RampKycStatus =
+  | 'not_started'
+  | 'incomplete'
+  | 'in_review'
+  | 'approved'
+  | 'rejected'
+  | 'info_requested';
+
+export interface RampKycSituation {
+  country: RampCountry;
+  status: RampKycStatus;
+  /** Quem faz o cadastro no país; `null` sem cadastro. */
+  provider: RampProvider | null;
+}
+
+/**
+ * Os cadastros da conta em todos os países (`GET /ramp/kyc`), pela última
+ * situação guardada, sem consultar o parceiro: é o que a troca de país mostra.
+ */
+export async function listKycSituations(): Promise<RampKycSituation[]> {
+  const { data } = await apiClient.get<RampKycSituation[]>('/ramp/kyc');
+  return data;
+}
+
 // ─── Cotação ─────────────────────────────────────────────────────────────────
 
 export interface RampQuote {

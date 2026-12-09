@@ -14,7 +14,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { V2Colors, V2Font, V2Layout, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useTerms } from '@/hooks/use-terms';
-import { useApprovedNotice, useKycSituation } from '@/hooks/use-kyc-situation';
+import { useApprovedNotice, useBackNotice, useKycSituation } from '@/hooks/use-kyc-situation';
 import { useScreenInsets } from '@/hooks/use-screen-insets';
 import { useAuthStore } from '@/lib/stores/auth.store';
 import { useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
@@ -32,12 +32,14 @@ import { SwapSoonSheet } from '@/components/wallet/SwapSoonSheet';
 import { MyGiftsSheet } from '@/components/wallet/MyGiftsSheet';
 import { PixRampSheet } from '@/components/wallet/PixRampSheet';
 import { KycSituationCard, noticeSituation } from '@/components/kyc/KycSituationCard';
+import { BackNotice } from '@/components/country/BackNotice';
 import { TransferModal } from '@/components/ui';
 import { DepositSheet } from '@/components/wallet/deposit/DepositSheet';
 import { WithdrawMethodSheet } from '@/components/wallet/withdraw/WithdrawMethodSheet';
 import { WithdrawSheet } from '@/components/wallet/withdraw/WithdrawSheet';
 import type { PayoutMethod } from '@/lib/api/ramp';
 import { useRampCapabilities } from '@/lib/queries/ramp.queries';
+import { PAYOUT_METHOD_BY_COUNTRY } from '@/lib/ramp/country';
 import { SendSheet } from '@/components/wallet/SendSheet';
 import { UsernameSheet } from '@/components/profile/UsernameSheet';
 import { useCurrentUser } from '@/lib/queries/users.queries';
@@ -46,17 +48,8 @@ import { useGiftEligibility } from '@/lib/queries/gifts.queries';
 import { attemptActivation } from '@/lib/api/wallets';
 import { lessonLockOf, type LessonLock } from '@/lib/utils/vault-access';
 import { startResend } from '@/lib/kyc/resend';
-import type { KycCountry } from '@/lib/kyc/country';
 
 type PixAction = 'deposit' | 'withdraw';
-
-/** A forma do saque de cada país, enquanto a configuração ainda não chegou. */
-const PAYOUT_METHOD_BY_COUNTRY: Record<KycCountry, PayoutMethod> = {
-  BR: 'pix',
-  MX: 'spei',
-  AR: 'transfers',
-  CO: 'ach_cop',
-};
 
 type WalletSegment = 'coins' | 'piggies';
 
@@ -171,8 +164,10 @@ export default function WalletScreen() {
   const payoutMethod = countryCapabilities?.withdraw.find((r) => r.available)?.method as
     | PayoutMethod
     | undefined;
-  const showApproved = useApprovedNotice(kyc.situation, kyc.accountId);
-  const kycNotice = noticeSituation(kyc.situation, showApproved);
+  const showApproved = useApprovedNotice(kyc.situation, kyc.accountId, kyc.country);
+  // De volta a um país aprovado: "De volta" no lugar do aviso de aprovado (53e).
+  const showBack = useBackNotice(kyc.situation, kyc.accountId, kyc.country);
+  const kycNotice = noticeSituation(kyc.situation, showApproved && !showBack);
 
   // Com o cadastro aprovado, Depositar e Sacar abrem direto a forma do país;
   // no Pro, Sacar abre antes a escolha entre ela e outra carteira (51o).
@@ -294,7 +289,11 @@ export default function WalletScreen() {
           )}
         </View>
 
-        {kycNotice ? <KycSituationCard situation={kycNotice} country={kyc.country} /> : null}
+        {showBack ? (
+          <BackNotice country={kyc.country} />
+        ) : kycNotice ? (
+          <KycSituationCard situation={kycNotice} country={kyc.country} />
+        ) : null}
 
         {showLoading ? (
           <View style={styles.state}>

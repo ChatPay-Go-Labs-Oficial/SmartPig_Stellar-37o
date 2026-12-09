@@ -10,6 +10,7 @@ import {
 
 export const rampKeys = {
   capabilities: ['ramp', 'capabilities'] as const,
+  kycSituations: (accountId: string) => ['ramp', 'kyc', accountId] as const,
   deposit: (id: string) => ['ramp', 'deposit', id] as const,
   withdrawal: (id: string) => ['ramp', 'withdrawal', id] as const,
 };
@@ -33,6 +34,21 @@ export function useRampCapabilities(enabled = true) {
     enabled,
     staleTime: 60_000,
     retry: retryUnlessClientError,
+  });
+}
+
+/**
+ * Os cadastros da conta em todos os países (53a). Lidos de novo a cada
+ * abertura: a situação do país atual pode ter mudado há pouco.
+ */
+export function useKycSituations(accountId: string | null) {
+  return useQuery({
+    queryKey: rampKeys.kycSituations(accountId ?? ''),
+    queryFn: rampApi.listKycSituations,
+    enabled: !!accountId,
+    staleTime: 0,
+    retry: retryUnlessClientError,
+    meta: { skipErrorToast: true },
   });
 }
 

@@ -38,7 +38,7 @@ import {
 } from '@/lib/kyc/rfi';
 import { formatKycDay } from '@/lib/kyc/situation';
 import { blindpayKeys, useKycRfi } from '@/lib/queries/blindpay.queries';
-import { useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
+import { kycNoticeKey, useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
 
 type FieldError = 'format' | 'invalid';
 
@@ -74,7 +74,7 @@ function InfoRequestContent() {
   const { situation, country, accountId } = useKycSituation();
   const { t } = useKycTranslation(country);
   const texts = useRfiTexts(country);
-  const fresh = useKycRfi(accountId);
+  const fresh = useKycRfi(accountId, country);
 
   // O pedido lido agora; até ele chegar (ou se a leitura falhar), o da
   // situação. Fica guardado na tela: o que a pessoa preencheu não some se a
@@ -195,8 +195,10 @@ function InfoRequestContent() {
     }
     setSubmitting(true);
     try {
-      await submitRfi({ userId: accountId, responses: rfiResponses(request, answers) });
-      useKycNoticeStore.getState().markAnswered(accountId, new Date().toISOString());
+      await submitRfi({ userId: accountId, country, responses: rfiResponses(request, answers) });
+      useKycNoticeStore
+        .getState()
+        .markAnswered(kycNoticeKey(accountId, country), new Date().toISOString());
       void queryClient.invalidateQueries({ queryKey: blindpayKeys.kycStatus(accountId) });
       if (!mounted.current) return;
       // As respostas em análise (43u), na Sua verificação.
