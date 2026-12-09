@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Modal, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { Confetti, type ConfettiPiece } from '@/components/home/Confetti';
 import { levelFraction } from '@/constants/experience-tiers';
 import { levelProgress, type PigLevel } from '@/constants/pig-levels';
@@ -67,6 +68,7 @@ interface LevelUpSceneProps {
  */
 function LevelUpSceneView({ level, pig, onContinue, onSeeLevel }: LevelUpSceneProps) {
   const accent = useAccent();
+  const { t } = useTranslation('home');
   const { playLevelUp, muted } = useSound();
   const cardIn = useRef(new Animated.Value(0)).current;
   const [celebrate, setCelebrate] = useState(false);
@@ -110,10 +112,10 @@ function LevelUpSceneView({ level, pig, onContinue, onSeeLevel }: LevelUpScenePr
         <View style={styles.scene}>
           <View style={[styles.seal, { backgroundColor: accent.alpha(0.14), borderColor: accent.alpha(0.32) }]}>
             <V2Icon name="sparkles" size={12} color={accent.base} />
-            <Text style={[styles.sealText, { color: accent.base }]}>Novo nível</Text>
+            <Text style={[styles.sealText, { color: accent.base }]}>{t('levelUp.seal')}</Text>
           </View>
           <Text style={styles.title} accessibilityRole="header">
-            Nível {level.level}!
+            {t('levelUp.title', { level: level.level })}
           </Text>
           <LevelAvatar
             level={level.level}
@@ -134,18 +136,18 @@ function LevelUpSceneView({ level, pig, onContinue, onSeeLevel }: LevelUpScenePr
             ]}
           >
             <Text style={styles.message}>
-              {'Você chegou ao '}
-              <Text style={styles.messageStrong}>Nível {level.level}</Text>
-              {' e sua moldura ganhou um ponto de luz.'}
+              {t('levelUp.start')}
+              <Text style={styles.messageStrong}>{t('levelUp.strong', { level: level.level })}</Text>
+              {t('levelUp.end')}
             </Text>
             {level.xpToNextLevel !== null ? (
               <Text style={styles.remaining}>
-                Faltam {level.xpToNextLevel} XP para o Nível {level.level + 1}.
+                {t('levelUp.remaining', { xp: level.xpToNextLevel, next: level.level + 1 })}
               </Text>
             ) : null}
             <View style={styles.actions}>
-              <Button3D label="Continuar" size="card" icon="sparkles" onPress={onContinue} />
-              <Button3D label="Ver meu nível" size="card" variant="glass" onPress={onSeeLevel} />
+              <Button3D label={t('levelUp.continue')} size="card" icon="sparkles" onPress={onContinue} />
+              <Button3D label={t('levelUp.seeLevel')} size="card" variant="glass" onPress={onSeeLevel} />
             </View>
           </Animated.View>
         </View>

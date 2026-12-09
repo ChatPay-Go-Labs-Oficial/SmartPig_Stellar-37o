@@ -27,6 +27,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useTranslation } from "react-i18next";
 
 /** Quanto a pré-tela de notificações espera a Evolução! ser decidida, no máximo. */
 const LEVEL_DECISION_TIMEOUT_MS = 8000;
@@ -65,6 +66,7 @@ function countingBalanceParts(value: number, estimated: boolean): HeroAmount {
 export default function HomeScreen() {
   const accent = useAccent();
   const { t } = useTerms();
+  const { t: tHome } = useTranslation("home");
   const screenInsets = useScreenInsets();
   const { canAccessVaultAsset } = useVaultAccess();
   const invested = useInvestedTotal();
@@ -310,12 +312,12 @@ export default function HomeScreen() {
     if (growing) heroAmount = liveBalanceParts(liveInvested, usesMarketPricing);
     else heroAmount = countingBalanceParts(displayBalance, usesMarketPricing);
   }
-  const wholeTotal = groupThousands(Math.trunc(totalInvested).toString());
+  const wholeTotal = `$${groupThousands(Math.trunc(totalInvested).toString())}`;
   const legend = valuationUnavailable
-    ? "valor indisponível"
+    ? tHome("hero.legendUnavailable")
     : usesMarketPricing
-      ? `≈ $${wholeTotal} · estimativa`
-      : `$${wholeTotal} guardados`;
+      ? tHome("hero.legendEstimated", { amount: wholeTotal })
+      : tHome("hero.legendSaved", { amount: wholeTotal });
 
   return (
     <View style={styles.screen}>

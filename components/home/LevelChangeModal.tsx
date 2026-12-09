@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Dimensions, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Radius, withAlpha } from '@/constants/theme-v2';
 import { mascotBox, type PigLevel } from '@/constants/pig-levels';
 import { useAccent } from '@/hooks/use-accent';
@@ -28,6 +29,7 @@ interface LevelChangeModalProps {
  */
 function LevelChangeModalView({ visible, from, to, direction, onClose, onDeposit }: LevelChangeModalProps) {
   const accent = useAccent();
+  const { t } = useTranslation('home');
   const { playLevelUp, playQuedaPersonagem } = useSound();
   const down = direction === 'down';
   const tone = down ? V2Colors.error : accent.base;
@@ -109,9 +111,9 @@ function LevelChangeModalView({ visible, from, to, direction, onClose, onDeposit
             ]}
           >
             {!down && <V2Icon name="sparkles" size={12} color={tone} />}
-            <Text style={[styles.sealText, { color: tone }]}>{down ? 'Nível anterior' : 'Novo nível'}</Text>
+            <Text style={[styles.sealText, { color: tone }]}>{down ? t('levelChange.sealDown') : t('levelChange.sealUp')}</Text>
           </View>
-          <Text style={styles.title}>{down ? 'Ops…' : 'Evolução!'}</Text>
+          <Text style={styles.title}>{down ? t('levelChange.titleDown') : t('levelChange.titleUp')}</Text>
 
           <View style={styles.stages}>
             <Animated.View style={[styles.stage, { opacity: oldIn, transform: [{ scale: oldIn }] }]}>
@@ -152,22 +154,22 @@ function LevelChangeModalView({ visible, from, to, direction, onClose, onDeposit
             <Text style={styles.message}>
               {down ? (
                 <>
-                  {'Seu porquinho voltou de nível. '}
-                  <Text style={styles.messageStrong}>Deposite</Text>
-                  {' para evoluir de novo!'}
+                  {t('levelChange.downStart')}
+                  <Text style={styles.messageStrong}>{t('levelChange.downStrong')}</Text>
+                  {t('levelChange.downEnd')}
                 </>
               ) : (
                 <>
-                  {'Seu porquinho evoluiu para '}
+                  {t('levelChange.upStart')}
                   <Text style={styles.messageStrong}>{to.label}</Text>
-                  {'! Continue poupando.'}
+                  {t('levelChange.upEnd')}
                 </>
               )}
             </Text>
             {down ? (
               <>
                 <Button3D
-                  label="Depositar agora"
+                  label={t('levelChange.deposit')}
                   icon="plus"
                   size="card"
                   onPress={() => {
@@ -176,11 +178,11 @@ function LevelChangeModalView({ visible, from, to, direction, onClose, onDeposit
                   }}
                 />
                 <Pressable onPress={onClose} hitSlop={8} style={styles.later} accessibilityRole="button">
-                  <Text style={styles.laterText}>Agora não</Text>
+                  <Text style={styles.laterText}>{t('levelChange.later')}</Text>
                 </Pressable>
               </>
             ) : (
-              <Button3D label="Que legal!" icon="sparkles" size="card" onPress={onClose} />
+              <Button3D label={t('levelChange.ok')} icon="sparkles" size="card" onPress={onClose} />
             )}
           </Animated.View>
         </View>

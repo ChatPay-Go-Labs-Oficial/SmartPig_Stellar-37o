@@ -38,12 +38,13 @@ const ICON: Record<HistoryKind, V2IconName> = {
   'gift-received': 'gift',
 };
 
-const STATUS_LABEL: Partial<Record<HistoryStatus, string>> = {
-  pending: 'Pendente',
-  failed: 'Falhou',
-  refunded: 'Devolvido',
-  expired: 'Expirado',
-};
+/** Situações das outras movimentações, em `wallet.history.status`. */
+const STATUS_KEY = {
+  pending: 'history.status.pending',
+  failed: 'history.status.failed',
+  refunded: 'history.status.refunded',
+  expired: 'history.status.expired',
+} as const satisfies Partial<Record<HistoryStatus, string>>;
 
 type RampStatusKey =
   | 'history.processing'
@@ -111,6 +112,7 @@ function HistoryRowView({ item, vaultName, onPress, statusOnly }: HistoryRowProp
   const accent = useAccent();
   const { t, isPro } = useTerms();
   const { t: tRamp } = useTranslation('ramp');
+  const { t: tw } = useTranslation('wallet');
 
   const sign = isPositiveHistoryAmount(item.kind) ? '+' : '-';
   const amount = isPro
@@ -129,7 +131,12 @@ function HistoryRowView({ item, vaultName, onPress, statusOnly }: HistoryRowProp
   ].filter(Boolean);
   const ramp = isRamp(item.kind);
   const rampStatusKey = ramp ? RAMP_STATUS_KEY[item.status] : undefined;
-  const statusLabel = rampStatusKey ? tRamp(rampStatusKey) : ramp ? undefined : STATUS_LABEL[item.status];
+  const statusKey = item.status in STATUS_KEY ? STATUS_KEY[item.status as keyof typeof STATUS_KEY] : undefined;
+  const statusLabel = rampStatusKey
+    ? tRamp(rampStatusKey)
+    : ramp || !statusKey
+      ? undefined
+      : tw(statusKey);
   const icon = iconColors(item, accent);
   const country = item.country ?? 'BR';
   const iconName: V2IconName = ramp && country !== 'BR' ? 'landmark' : ICON[item.kind];

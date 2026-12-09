@@ -2,10 +2,12 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useFirstName } from '@/hooks/use-first-name';
 import { RADIAL_MASK, V2Icon } from '@/components/v2';
+import { FitText } from '@/components/v2/FitText';
 import { groupThousands, type LevelProgress } from '@/constants/pig-levels';
 
 /** Valor do topo em dois trechos: "$250" + ".0482137", ou "≈ $296" + ".5512304". */
@@ -59,6 +61,7 @@ function HomeHeroView({
 }: HomeHeroProps) {
   const firstName = useFirstName();
   const accent = useAccent();
+  const { t } = useTranslation('home');
   const sizes = amountSizes(amount?.integer ?? '');
   const mascot = level.current.hero;
 
@@ -81,14 +84,14 @@ function HomeHeroView({
 
         <View style={styles.top}>
           <Text style={styles.greeting} numberOfLines={1}>
-            {firstName ? `Oi, ${firstName}` : 'Oi!'}
+            {firstName ? t('greeting', { name: firstName }) : t('greetingNoName')}
           </Text>
           <View style={styles.divider} />
           <Pressable
             onPress={onToggleMute}
             hitSlop={12}
             accessibilityRole="button"
-            accessibilityLabel={muted ? 'Ligar o som' : 'Desligar o som'}
+            accessibilityLabel={muted ? t('sound.on') : t('sound.off')}
           >
             <V2Icon name={muted ? 'volume-off' : 'volume'} size={16} color="#ffffff" />
           </Pressable>
@@ -98,9 +101,9 @@ function HomeHeroView({
           <View style={styles.info}>
             <View style={styles.labelRow}>
               <V2Icon name="piggy" size={13} color="#ffffff" />
-              <Text style={styles.label} numberOfLines={1}>
+              <FitText style={styles.label} containerStyle={styles.labelBox}>
                 {label.toUpperCase()}
-              </Text>
+              </FitText>
             </View>
 
             <Text
@@ -108,7 +111,7 @@ function HomeHeroView({
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.6}
-              accessibilityLabel={amount ? `${amount.integer}${amount.fraction}` : 'Valor indisponível'}
+              accessibilityLabel={amount ? `${amount.integer}${amount.fraction}` : t('hero.unavailable')}
             >
               <Text
                 style={[
@@ -129,15 +132,15 @@ function HomeHeroView({
               </Text>
               <Text style={styles.levelGoal}>
                 {!amount ? (
-                  'Cotação temporariamente indisponível'
+                  t('hero.quoteUnavailable')
                 ) : level.next ? (
                   <>
-                    {'Faltam '}
+                    {t('hero.remainingStart')}
                     <Text style={styles.levelGoalStrong}>${groupThousands(level.remaining)}</Text>
-                    {` pra virar ${level.next.label}`}
+                    {t('hero.remainingEnd', { level: level.next.label })}
                   </>
                 ) : (
-                  'Nível máximo do porquinho'
+                  t('hero.maxLevel')
                 )}
               </Text>
             </View>
@@ -160,7 +163,9 @@ function HomeHeroView({
                 {legend}
               </Text>
               <Text style={styles.legendText} numberOfLines={1}>
-                {level.next ? `meta $${groupThousands(level.next.minBalance)}` : 'meta máxima'}
+                {level.next
+                  ? t('hero.goal', { amount: `$${groupThousands(level.next.minBalance)}` })
+                  : t('hero.goalMax')}
               </Text>
             </View>
           </View>
@@ -169,7 +174,7 @@ function HomeHeroView({
             onPress={onPressMascot}
             style={styles.mascotSlot}
             accessibilityRole="button"
-            accessibilityLabel={`${level.current.label}. Ver a evolução do porquinho`}
+            accessibilityLabel={t('hero.mascotA11y', { level: level.current.label })}
           >
             <Image
               source={level.current.art}
@@ -241,8 +246,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  labelBox: {
+    flex: 1,
+    minWidth: 0,
+  },
   label: {
-    flexShrink: 1,
     fontFamily: V2Font.extraBold,
     fontSize: 10.5,
     letterSpacing: 1.26,

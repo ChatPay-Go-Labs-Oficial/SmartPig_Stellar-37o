@@ -1,4 +1,7 @@
 import { common } from './locales/pt-BR/common';
+import { entry } from './locales/pt-BR/entry';
+import { home } from './locales/pt-BR/home';
+import { levels } from './locales/pt-BR/levels';
 import { extraStep } from './locales/pt-BR/extra-step';
 import { kyc } from './locales/pt-BR/kyc';
 import { kycAR } from './locales/pt-BR/kyc-ar';
@@ -6,7 +9,11 @@ import { kycCO } from './locales/pt-BR/kyc-co';
 import { kycMX } from './locales/pt-BR/kyc-mx';
 import { locale } from './locales/pt-BR/locale';
 import { ramp } from './locales/pt-BR/ramp';
+import { wallet } from './locales/pt-BR/wallet';
 import { common as commonEs } from './locales/es/common';
+import { entry as entryEs } from './locales/es/entry';
+import { home as homeEs } from './locales/es/home';
+import { levels as levelsEs } from './locales/es/levels';
 import { extraStep as extraStepEs } from './locales/es/extra-step';
 import { kyc as kycEs } from './locales/es/kyc';
 import { kycAR as kycAREs } from './locales/es/kyc-ar';
@@ -14,6 +21,7 @@ import { kycCO as kycCOEs } from './locales/es/kyc-co';
 import { kycMX as kycMXEs } from './locales/es/kyc-mx';
 import { locale as localeEs } from './locales/es/locale';
 import { ramp as rampEs } from './locales/es/ramp';
+import { wallet as walletEs } from './locales/es/wallet';
 
 /** Namespace de `t()` quando a tela não diz outro. */
 export const defaultNS = 'common';
@@ -29,9 +37,12 @@ export const defaultNS = 'common';
  * useKycTranslation.
  */
 export const resources = {
-  'pt-BR': { common, kyc, kycMX, kycAR, kycCO, locale, ramp, extraStep },
+  'pt-BR': { common, entry, home, levels, kyc, kycMX, kycAR, kycCO, locale, ramp, extraStep, wallet },
   es: {
     common: commonEs,
+    entry: entryEs,
+    home: homeEs,
+    levels: levelsEs,
     kyc: kycEs,
     kycMX: kycMXEs,
     kycAR: kycAREs,
@@ -39,5 +50,6 @@ export const resources = {
     locale: localeEs,
     ramp: rampEs,
     extraStep: extraStepEs,
+    wallet: walletEs,
   },
 } as const;

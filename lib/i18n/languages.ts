@@ -1,3 +1,5 @@
+import i18next from 'i18next';
+
 /** Idiomas do app. O português é o padrão e o que cobre texto que falte no outro. */
 export const APP_LANGUAGES = ['pt-BR', 'es'] as const;
 
@@ -13,6 +15,12 @@ export const LANGUAGE_NAMES: Record<AppLanguage, string> = {
 
 export function isAppLanguage(value: unknown): value is AppLanguage {
   return typeof value === 'string' && (APP_LANGUAGES as readonly string[]).includes(value);
+}
+
+/** Idioma em que o app está agora, fora de componentes (nos componentes, useLanguage). */
+export function currentLanguage(): AppLanguage {
+  const language = i18next.resolvedLanguage ?? i18next.language;
+  return isAppLanguage(language) ? language : DEFAULT_LANGUAGE;
 }
 
 /**

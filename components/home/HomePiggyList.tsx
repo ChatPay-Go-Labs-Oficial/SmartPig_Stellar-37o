@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2PiggyTint, V2Radius, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useLessonLockCopy } from '@/hooks/use-lesson-lock-copy';
@@ -32,6 +33,7 @@ interface HomePiggyListProps {
 function HomePiggyListView({ piggies, isError, onRetry, onSeeAll, onOpenPiggy }: HomePiggyListProps) {
   const accent = useAccent();
   const { t } = useTerms();
+  const { t: tHome } = useTranslation('home');
 
   return (
     <View style={styles.section}>
@@ -55,9 +57,9 @@ function HomePiggyListView({ piggies, isError, onRetry, onSeeAll, onOpenPiggy }:
         <ListCard style={[styles.list, styles.state]}>
           {isError ? (
             <>
-              <Text style={styles.stateText}>Não foi possível carregar os porquinhos.</Text>
+              <Text style={styles.stateText}>{tHome('piggies.error')}</Text>
               <Pressable onPress={onRetry} hitSlop={8} accessibilityRole="button">
-                <Text style={[styles.retry, { color: accent.base }]}>Tentar novamente</Text>
+                <Text style={[styles.retry, { color: accent.base }]}>{tHome('piggies.retry')}</Text>
               </Pressable>
             </>
           ) : (
@@ -85,6 +87,7 @@ interface PiggyRowProps {
  */
 const PiggyRow = memo(function PiggyRow({ piggy, tint, onPress }: PiggyRowProps) {
   const { t, isPro, mode } = useTerms();
+  const { t: tHome } = useTranslation('home');
   const lockCopy = useLessonLockCopy();
   const lock = piggy.lessonLock;
   const name = piggy.asset
@@ -115,7 +118,7 @@ const PiggyRow = memo(function PiggyRow({ piggy, tint, onPress }: PiggyRowProps)
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       accessibilityRole="button"
       accessibilityLabel={`${name}, ${coin}, ${spoken}${
-        lockPill ? `, ${lockPill}` : apy ? `, rende ${apy} ao ano` : ''
+        lockPill ? `, ${lockPill}` : apy ? `, ${tHome('piggies.apyA11y', { apy })}` : ''
       }`}
     >
       <View>

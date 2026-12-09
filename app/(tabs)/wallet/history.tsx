@@ -44,10 +44,10 @@ import { WithdrawSheet } from '@/components/wallet/withdraw/WithdrawSheet';
 
 // Trocas ainda ficam de fora até o backend expor uma listagem de conversões.
 // O texto dos depósitos e saques vem do `ramp`, pela forma do país.
-const EMPTY_FILTER_TEXT: Record<Exclude<HistoryFilter, 'all' | 'ramp'>, string> = {
-  vaults: 'Você ainda não movimentou seus porquinhos.',
-  transfers: 'Você ainda não enviou nem recebeu dinheiro.',
-};
+const EMPTY_FILTER_KEY = {
+  vaults: 'history.emptyVaults',
+  transfers: 'history.emptyTransfers',
+} as const satisfies Record<Exclude<HistoryFilter, 'all' | 'ramp'>, string>;
 
 /** O depósito ou saque aberto pelo Histórico (25k). */
 interface OpenedOperation {
@@ -63,6 +63,8 @@ export default function WalletHistoryScreen() {
   const mode = useAppMode();
   const { t } = useTerms();
   const { t: tRamp } = useTranslation('ramp');
+  const { t: tw } = useTranslation('wallet');
+  const { t: tc } = useTranslation();
   const country = useKycCountry();
   const contractId = useAuthStore((s) => s.contractId);
   const walletAddress = useAuthStore((s) => s.walletAddress);
@@ -153,10 +155,10 @@ export default function WalletHistoryScreen() {
   }
 
   const filters: { id: HistoryFilter; label: string }[] = [
-    { id: 'all', label: 'Tudo' },
+    { id: 'all', label: tw('history.filterAll') },
     { id: 'ramp', label: tRamp('history.filter', { context: rampContext }) },
     { id: 'vaults', label: t('history.filter.vaults') },
-    { id: 'transfers', label: 'Transferências' },
+    { id: 'transfers', label: tw('history.filterTransfers') },
   ];
 
   return (
@@ -185,12 +187,12 @@ export default function WalletHistoryScreen() {
             onPress={() => router.back()}
             style={styles.back}
             accessibilityRole="button"
-            accessibilityLabel="Voltar"
+            accessibilityLabel={tc('actions.back')}
             hitSlop={8}
           >
             <V2Icon name="chevron-left" size={22} color={V2Colors.text} />
           </Pressable>
-          <Text style={styles.title} numberOfLines={1}>Histórico</Text>
+          <Text style={styles.title} numberOfLines={1}>{tw('history.title')}</Text>
         </View>
 
         <ScrollView
@@ -212,13 +214,13 @@ export default function WalletHistoryScreen() {
         {isLoading ? (
           <View style={styles.loading}>
             <ActivityIndicator color={accent.base} />
-            <Text style={styles.mutedText}>Carregando transações...</Text>
+            <Text style={styles.mutedText}>{tw('history.loading')}</Text>
           </View>
         ) : allFailed ? (
           <View style={styles.messageCard}>
-            <Text style={styles.mutedText}>Não foi possível carregar o histórico.</Text>
+            <Text style={styles.mutedText}>{tw('history.error')}</Text>
             <Pressable onPress={handleRefresh} accessibilityRole="button" hitSlop={8}>
-              <Text style={[styles.retry, { color: accent.base }]}>Tentar novamente</Text>
+              <Text style={[styles.retry, { color: accent.base }]}>{tw('history.retry')}</Text>
             </Pressable>
           </View>
         ) : items.length === 0 ? (
@@ -226,15 +228,15 @@ export default function WalletHistoryScreen() {
             <View style={[styles.emptyIcon, { backgroundColor: accent.alpha(0.14) }]}>
               <V2Icon name="history" size={18} color={accent.base} />
             </View>
-            <Text style={styles.emptyTitle}>Nenhuma transação ainda</Text>
-            <Text style={styles.emptyText}>Faça seu primeiro depósito!</Text>
+            <Text style={styles.emptyTitle}>{tw('history.emptyTitle')}</Text>
+            <Text style={styles.emptyText}>{tw('history.emptyText')}</Text>
           </View>
         ) : groups.length === 0 ? (
           <View style={styles.messageCard}>
             <Text style={styles.mutedText}>
               {filter === 'ramp'
                 ? tRamp('history.empty', { context: rampContext })
-                : EMPTY_FILTER_TEXT[filter as Exclude<HistoryFilter, 'all' | 'ramp'>]}
+                : tw(EMPTY_FILTER_KEY[filter as Exclude<HistoryFilter, 'all' | 'ramp'>])}
             </Text>
           </View>
         ) : (

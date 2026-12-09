@@ -1,3 +1,4 @@
+import i18next from '@/lib/i18n';
 import type { ImageSourcePropType } from 'react-native';
 
 /**
@@ -14,7 +15,8 @@ export interface PigLevel {
    * nomes podem mudar (o 4º e o 5º já mudaram); o id não muda.
    */
   id: 'bebe' | 'esperto' | 'forte' | 'rei' | 'rei-dourado';
-  label: string;
+  /** Nome no idioma do app (lib/i18n/locales/<idioma>/levels.ts). */
+  readonly label: string;
   minBalance: number;
   art: ImageSourcePropType;
   /**
@@ -28,12 +30,16 @@ export interface PigLevel {
 }
 
 const TALL = 0.673;
+
+const pigLabel = (id: PigLevel['id']): string => i18next.t(`pig.${id}`, { ns: 'levels' });
 const KING_HERO = { width: 123, height: 184 };
 
 export const PIG_LEVELS: readonly PigLevel[] = [
   {
     id: 'bebe',
-    label: 'Porquinho Bebê',
+    get label() {
+      return pigLabel('bebe');
+    },
     minBalance: 0,
     art: require('@/assets/images/v2/mascote-baby-pig.png'),
     aspect: 1,
@@ -41,7 +47,9 @@ export const PIG_LEVELS: readonly PigLevel[] = [
   },
   {
     id: 'esperto',
-    label: 'Porquinho Esperto',
+    get label() {
+      return pigLabel('esperto');
+    },
     minBalance: 100,
     art: require('@/assets/images/v2/mascote-smart-pig.png'),
     aspect: 0.553,
@@ -49,7 +57,9 @@ export const PIG_LEVELS: readonly PigLevel[] = [
   },
   {
     id: 'forte',
-    label: 'Porquinho Forte',
+    get label() {
+      return pigLabel('forte');
+    },
     minBalance: 500,
     art: require('@/assets/images/v2/mascote-strong-pig.png'),
     aspect: TALL,
@@ -57,7 +67,9 @@ export const PIG_LEVELS: readonly PigLevel[] = [
   },
   {
     id: 'rei',
-    label: 'Porquinho Rei',
+    get label() {
+      return pigLabel('rei');
+    },
     minBalance: 1000,
     art: require('@/assets/images/v2/mascote-gold-king-pig.png'),
     aspect: TALL,
@@ -65,7 +77,9 @@ export const PIG_LEVELS: readonly PigLevel[] = [
   },
   {
     id: 'rei-dourado',
-    label: 'Porquinho Rei Dourado',
+    get label() {
+      return pigLabel('rei-dourado');
+    },
     minBalance: 5000,
     art: require('@/assets/images/v2/mascote-king-pig.png'),
     aspect: TALL,

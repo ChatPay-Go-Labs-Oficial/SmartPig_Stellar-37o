@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
@@ -13,6 +14,7 @@ interface XpGainPillProps {
 /** "+3 XP" ao lado do XP depois que a recompensa do dia foi recebida. */
 function XpGainPillView({ xp, size }: XpGainPillProps) {
   const accent = useAccent();
+  const { t } = useTranslation('home');
   const small = size === 'small';
   return (
     <View
@@ -21,7 +23,7 @@ function XpGainPillView({ xp, size }: XpGainPillProps) {
         small ? styles.small : styles.regular,
         { backgroundColor: accent.alpha(0.16), borderColor: accent.alpha(0.4) },
       ]}
-      accessibilityLabel={`Mais ${xp} XP de hoje`}
+      accessibilityLabel={t('levelCard.xpGainedA11y', { xp })}
     >
       <V2Icon name="sparkles" size={small ? 10 : 11} color={accent.light} />
       <Text style={[styles.label, { fontSize: small ? 10.5 : 11, color: accent.light }]}>

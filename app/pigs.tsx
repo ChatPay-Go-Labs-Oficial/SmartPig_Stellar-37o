@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { V2Colors, V2Font, V2Layout, V2Radius, withAlpha } from '@/constants/theme-v2';
 import {
@@ -34,6 +35,8 @@ import { Button3D, ListCard, RADIAL_MASK, ScreenGlow, V2Icon } from '@/component
  */
 export default function PigEvolutionScreen() {
   const accent = useAccent();
+  const { t } = useTranslation('home');
+  const { t: tc } = useTranslation();
   const screenInsets = useScreenInsets();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -86,15 +89,15 @@ export default function PigEvolutionScreen() {
             style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Voltar"
+            accessibilityLabel={tc('actions.back')}
           >
             <V2Icon name="chevron-left" size={20} color={V2Colors.text} />
           </Pressable>
           <View style={styles.titles}>
             <Text style={styles.title} accessibilityRole="header">
-              Evolução do porquinho
+              {t('pigs.title')}
             </Text>
-            <Text style={styles.subtitle}>Quanto mais você guarda, mais ele cresce</Text>
+            <Text style={styles.subtitle}>{t('pigs.subtitle')}</Text>
           </View>
         </View>
 
@@ -143,15 +146,15 @@ export default function PigEvolutionScreen() {
         )}
 
         <Text style={styles.sectionTitle} accessibilityRole="header">
-          Todos os níveis
+          {t('pigs.allLevels')}
         </Text>
         <ListCard style={styles.list}>
           {PIG_LEVELS.map((item, index) => (
             <LevelRow
-              key={item.label}
+              key={item.id}
               index={index}
               level={item}
-              caption={index === 0 ? 'Começa aqui' : `A partir de $${item.minBalance}`}
+              caption={index === 0 ? t('pigs.startsHere') : t('pigs.from', { amount: `$${groupThousands(item.minBalance)}` })}
               state={invested.ready ? stateOf(index) : 'locked'}
               selected={invested.ready && index === shown}
               onPress={invested.ready ? showLevel : undefined}
@@ -161,7 +164,7 @@ export default function PigEvolutionScreen() {
 
         <View style={styles.action}>
           <Button3D
-            label="Alimentar porquinho"
+            label={t('pigs.feed')}
             icon="piggy"
             // A Evolução fica por cima das abas: volta até elas e abre a
             // Guardar, em vez de empilhar outra cópia das abas.
@@ -200,6 +203,7 @@ const LevelCard = memo(function LevelCard({
   valuationUnavailable: boolean;
 }) {
   const accent = useAccent();
+  const { t } = useTranslation('home');
   const locked = state === 'locked';
   const total = `$${groupThousands(totalUsd)}`;
 
@@ -208,18 +212,22 @@ const LevelCard = memo(function LevelCard({
   if (state === 'current') {
     if (next) {
       progress = {
-        left: `Próximo: ${next.label}`,
-        right: valuationUnavailable ? '—' : `${total} de $${groupThousands(next.minBalance)}`,
+        left: t('pigs.next', { level: next.label }),
+        right: valuationUnavailable
+          ? '—'
+          : t('pigs.progress', { total, goal: `$${groupThousands(next.minBalance)}` }),
         value: (totalUsd - level.minBalance) / (next.minBalance - level.minBalance),
       };
-    } else note = 'Você chegou ao nível máximo';
+    } else note = t('pigs.maxReached');
   } else if (locked) {
     progress = {
-      left: `Faltam $${groupThousands(level.minBalance - totalUsd)} para desbloquear`,
-      right: valuationUnavailable ? '—' : `${total} de $${groupThousands(level.minBalance)}`,
+      left: t('pigs.toUnlock', { amount: `$${groupThousands(level.minBalance - totalUsd)}` }),
+      right: valuationUnavailable
+        ? '—'
+        : t('pigs.progress', { total, goal: `$${groupThousands(level.minBalance)}` }),
       value: totalUsd / level.minBalance,
     };
-  } else note = 'Você já passou por este nível';
+  } else note = t('pigs.passed');
 
   return (
     <View
@@ -239,7 +247,7 @@ const LevelCard = memo(function LevelCard({
           <Image source={level.art} contentFit="contain" style={mascotBox(level, 190)} />
         </View>
         <View style={styles.nameBlock}>
-          <StateBadge state={state} currentLabel="Seu nível atual" />
+          <StateBadge state={state} currentLabel={t('pigs.currentLevel')} />
           <Text
             style={styles.cardName}
             numberOfLines={1}
@@ -288,6 +296,7 @@ const LevelCard = memo(function LevelCard({
 /** Selo do estado do nível: atual (destaque), desbloqueado (verde), bloqueado. */
 function StateBadge({ state, currentLabel }: { state: LevelState; currentLabel: string }) {
   const accent = useAccent();
+  const { t } = useTranslation('home');
   if (state === 'current') {
     return (
       <View
@@ -301,7 +310,7 @@ function StateBadge({ state, currentLabel }: { state: LevelState; currentLabel: 
     return (
       <View style={[styles.badge, styles.badgeLocked]}>
         <V2Icon name="lock" size={12} color={V2Colors.textSecondary} />
-        <Text style={[styles.badgeText, { color: V2Colors.textSecondary }]}>Bloqueado</Text>
+        <Text style={[styles.badgeText, { color: V2Colors.textSecondary }]}>{t('pigs.locked')}</Text>
       </View>
     );
   }
@@ -316,7 +325,7 @@ function StateBadge({ state, currentLabel }: { state: LevelState; currentLabel: 
       ]}
     >
       <V2Icon name="check" size={12} color={V2Colors.success} />
-      <Text style={[styles.badgeText, { color: V2Colors.success }]}>Desbloqueado</Text>
+      <Text style={[styles.badgeText, { color: V2Colors.success }]}>{t('pigs.unlocked')}</Text>
     </View>
   );
 }
@@ -338,6 +347,7 @@ const LevelRow = memo(function LevelRow({
   onPress?: (index: number) => void;
 }) {
   const accent = useAccent();
+  const { t } = useTranslation('home');
   const locked = state === 'locked';
 
   return (
@@ -352,10 +362,8 @@ const LevelRow = memo(function LevelRow({
       ]}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${level.label}, ${caption}, ${
-        state === 'current' ? 'nível atual' : locked ? 'bloqueado' : 'desbloqueado'
-      }`}
-      accessibilityHint="Mostra o porquinho deste nível"
+      accessibilityLabel={`${level.label}, ${caption}, ${t(`pigs.stateA11y.${state}`)}`}
+      accessibilityHint={t('pigs.showHint')}
     >
       <View
         style={[
@@ -391,7 +399,7 @@ const LevelRow = memo(function LevelRow({
         </Text>
       </View>
 
-      <StateBadge state={state} currentLabel="Atual" />
+      <StateBadge state={state} currentLabel={t('pigs.current')} />
     </Pressable>
   );
 });

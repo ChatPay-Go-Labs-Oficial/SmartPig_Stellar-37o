@@ -1,14 +1,10 @@
 import { useMemo } from 'react';
 import { useAppMode } from './use-app-mode';
-import {
-  TERMS,
-  PHRASES,
-  type TermKey,
-  type PhraseKey,
-} from '@/lib/copy/terms';
+import { useLanguage } from './use-locale';
+import { phrase, term, type PhraseKey, type PhraseVars, type TermKey } from '@/lib/copy/terms';
 
 /**
- * Resolve os termos que mudam entre Lite e Pro.
+ * Resolve os termos que mudam entre Lite e Pro, no idioma do app.
  *
  * Uso:
  *   const { t, p, isPro } = useTerms();
@@ -17,19 +13,18 @@ import {
  */
 export function useTerms() {
   const mode = useAppMode();
+  const language = useLanguage();
 
   return useMemo(
     () => ({
       mode,
       isPro: mode === 'pro',
       /** Termo simples. */
-      t: (key: TermKey): string => TERMS[key][mode],
+      t: (key: TermKey): string => term(key, mode, language),
       /** Termo com interpolação. */
-      p: <K extends PhraseKey>(
-        key: K,
-        vars: Parameters<(typeof PHRASES)[K]['lite']>[0],
-      ): string => (PHRASES[key][mode] as (v: unknown) => string)(vars),
+      p: <K extends PhraseKey>(key: K, vars: PhraseVars[K]): string =>
+        phrase(key, mode, vars, language),
     }),
-    [mode],
+    [mode, language],
   );
 }

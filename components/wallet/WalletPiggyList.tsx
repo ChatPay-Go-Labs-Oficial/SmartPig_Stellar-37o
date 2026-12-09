@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -43,6 +44,7 @@ interface WalletPiggyListProps {
 function WalletPiggyListView({ vaults, summary, isLoading, isError, onRetry }: WalletPiggyListProps) {
   const accent = useAccent();
   const { t, isPro, mode } = useTerms();
+  const { t: tw } = useTranslation('wallet');
   const { canAccessVaultAsset } = useVaultAccess();
 
   const visible = useMemo(
@@ -66,9 +68,9 @@ function WalletPiggyListView({ vaults, summary, isLoading, isError, onRetry }: W
   if (!vaults && isError) {
     return (
       <ListCard style={styles.state}>
-        <Text style={styles.stateText}>Não foi possível carregar os porquinhos.</Text>
+        <Text style={styles.stateText}>{tw('piggies.error')}</Text>
         <Pressable onPress={onRetry} accessibilityRole="button" hitSlop={8}>
-          <Text style={[styles.retry, { color: accent.base }]}>Tentar novamente</Text>
+          <Text style={[styles.retry, { color: accent.base }]}>{tw('piggies.retry')}</Text>
         </Pressable>
       </ListCard>
     );
@@ -124,6 +126,7 @@ interface PiggyRowProps {
  */
 const PiggyRow = memo(function PiggyRow({ vault, asset, tint, assetName, position, isPro, name }: PiggyRowProps) {
   const lockCopy = useLessonLockCopy();
+  const { t: tw } = useTranslation('wallet');
   const lock = lessonLockOf(vault);
   const amount = position?.amountAsset ?? '0';
   const hasBalance = parseFloat(amount) > 0 && !!position;
@@ -143,13 +146,13 @@ const PiggyRow = memo(function PiggyRow({ vault, asset, tint, assetName, positio
   // quando há dinheiro rendendo.
   // Só taxa positiva (ver formatPositiveApy).
   const positiveApy = formatPositiveApy(vault.apy);
-  const yieldText = positiveApy ? `${positiveApy} ao ano` : null;
+  const yieldText = positiveApy ? tw('piggies.yield', { apy: positiveApy }) : null;
 
   const lockCaption = lock ? lockCopy.caption(lock) : null;
   const lockPill = dimmed && lock ? lockCopy.pill(lock) : null;
   const spoken = lockCaption
     ? `${lockCaption}${hasBalance ? `, ${value}` : ''}`
-    : `${value}${yieldText ? `, rende ${yieldText}` : ''}`;
+    : `${value}${positiveApy ? `, ${tw('piggies.yieldA11y', { apy: positiveApy })}` : ''}`;
 
   return (
     <Pressable

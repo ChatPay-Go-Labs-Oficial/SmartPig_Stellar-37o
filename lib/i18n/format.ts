@@ -1,6 +1,5 @@
-import i18next from 'i18next';
 import type { CountryCode } from '@/lib/locale/countries';
-import { DEFAULT_LANGUAGE, isAppLanguage, type AppLanguage } from './languages';
+import { currentLanguage, type AppLanguage } from './languages';
 
 /**
  * Números e datas no formato do idioma e do país.
@@ -29,11 +28,7 @@ export function setFormatCountry(country: CountryCode | null): void {
 
 /** Idioma em que o app está e o país da conta. */
 export function currentFormatLocale(): FormatLocale {
-  const language = i18next.resolvedLanguage ?? i18next.language;
-  return {
-    language: isAppLanguage(language) ? language : DEFAULT_LANGUAGE,
-    country: formatCountry,
-  };
+  return { language: currentLanguage(), country: formatCountry };
 }
 
 /** Vírgula no português e no espanhol; ponto no espanhol do México. */

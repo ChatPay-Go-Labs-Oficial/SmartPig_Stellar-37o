@@ -40,6 +40,7 @@ import { WithdrawSheet } from '@/components/wallet/withdraw/WithdrawSheet';
 import type { PayoutMethod } from '@/lib/api/ramp';
 import { useRampCapabilities } from '@/lib/queries/ramp.queries';
 import { PAYOUT_METHOD_BY_COUNTRY } from '@/lib/ramp/country';
+import { useTranslation } from 'react-i18next';
 import { SendSheet } from '@/components/wallet/SendSheet';
 import { UsernameSheet } from '@/components/profile/UsernameSheet';
 import { useCurrentUser } from '@/lib/queries/users.queries';
@@ -78,6 +79,7 @@ export default function WalletScreen() {
   const { compactHistory, keyLabelScale } = useWalletLayout();
   const accent = useAccent();
   const { t, isPro } = useTerms();
+  const { t: tw } = useTranslation('wallet');
   const isFocused = useIsFocused();
   const walletAddress = useAuthStore((s) => s.walletAddress);
   const walletAccountId = useAuthStore((s) => s.walletAccountId);
@@ -307,7 +309,7 @@ export default function WalletScreen() {
         }
       >
         <View style={styles.titleRow}>
-          <Text style={styles.title}>Carteira</Text>
+          <Text style={styles.title}>{tw('title')}</Text>
           {isPro && (
             <View style={styles.networkChip}>
               <Text style={styles.networkText}>
@@ -329,9 +331,9 @@ export default function WalletScreen() {
           </View>
         ) : showError ? (
           <View style={styles.state}>
-            <Text style={styles.stateText}>Não foi possível carregar a carteira.</Text>
+            <Text style={styles.stateText}>{tw('loadError')}</Text>
             <Pressable onPress={() => assetsQuery.refetch()} accessibilityRole="button" hitSlop={8}>
-              <Text style={[styles.stateAction, { color: accent.base }]}>Tentar novamente</Text>
+              <Text style={[styles.stateAction, { color: accent.base }]}>{tw('retry')}</Text>
             </Pressable>
           </View>
         ) : (
@@ -349,18 +351,18 @@ export default function WalletScreen() {
             <View style={styles.actions}>
               <ActionKey3D
                 icon="plus"
-                label="Depositar"
+                label={tw('actions.deposit')}
                 variant="primary"
                 labelMaxScale={keyLabelScale}
                 onPress={handleDeposit}
-                accessibilityHint="Depositar via Pix"
+                accessibilityHint={tw('actions.depositHint')}
               />
               <ActionKey3D
                 icon="arrow-up"
-                label="Sacar"
+                label={tw('actions.withdraw')}
                 labelMaxScale={keyLabelScale}
                 onPress={handleWithdraw}
-                accessibilityHint="Sacar via Pix"
+                accessibilityHint={tw('actions.withdrawHint')}
               />
               <ActionKey3D
                 icon="refresh-cw"
@@ -368,7 +370,7 @@ export default function WalletScreen() {
                 locked={!isPro}
                 labelMaxScale={keyLabelScale}
                 onPress={handleSwap}
-                accessibilityHint={isPro ? 'Trocar ativos da carteira' : 'Em breve'}
+                accessibilityHint={isPro ? tw('actions.swapHint') : tw('actions.soon')}
               />
               <ActionKey3D
                 icon="send"
@@ -391,11 +393,11 @@ export default function WalletScreen() {
                   />
                 </View>
                 <NavChip
-                  label="Histórico"
+                  label={tw('historyChip')}
                   icon="history"
                   iconOnly={compactHistory}
                   onPress={handleHistory}
-                  accessibilityLabel="Ver histórico"
+                  accessibilityLabel={tw('historyChipA11y')}
                 />
               </View>
 
