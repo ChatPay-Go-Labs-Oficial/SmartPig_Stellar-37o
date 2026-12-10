@@ -111,7 +111,7 @@ npx tsc --noEmit
 npm test
 ```
 
-The tests (`lib/**/__tests__`, with jest-expo) check the copy in both languages (same keys and variables, no empty Spanish copy, missing copy never showing the key), the per-language formatting and each country's risks.
+The tests (`lib/**/__tests__`, with jest-expo) check the copy in both languages (same keys and variables, no empty Spanish copy, missing copy never showing the key), the per-language formatting, each country's risks and Mexico's name checked against the CURP.
 
 Also validate changed flows manually on the relevant mobile target. Financial operations must be tested only on the configured testnet.
 

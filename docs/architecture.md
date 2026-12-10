@@ -24,7 +24,7 @@ This document describes the architecture implemented in the mobile application. 
 | Local state | `lib/stores` | Session, mode, preferences, ramp state and pending scenes |
 | Content | `constants`, `lib/copy` | Theme, flashcards, trail milestones, Lite/Pro terms, piggy risks and details, and the account-deletion blockers; what lives in `lib/copy` comes out in the app language |
 | Copy | `lib/i18n` | i18next: copy by language and namespace, in Brazilian Portuguese and Spanish (Portuguese covers whatever Spanish lacks), with keys typed from Portuguese. It covers the whole app except the Trail lessons and the flashcards. Percentages and dates follow the language and the country (`lib/i18n/format.ts`); Lite/Pro terms live in one file per language (`locales/<language>/terms.ts`), read by `lib/copy/terms.ts` |
-| Sign-up | `lib/kyc` | Sign-up in the 4 countries: validation, postal code (CEP), states and cities from official lists, document and proof files, withdrawal account and submission; sign-up status, rejection, resubmission and information request |
+| Sign-up | `lib/kyc` | Sign-up in the 4 countries: validation, Mexico's name checked against the CURP, postal code (CEP), states and cities from official lists, document and proof files, withdrawal account and submission; sign-up status, rejection, resubmission and information request |
 | Country | `lib/locale` | Served countries, suggested language for each and flags |
 | Deposit and withdraw | `lib/ramp`, `lib/extra-step` | Each country's methods and the choice between them, amounts in the country's format, the account that receives withdrawals, Colombia's PSE and the screens of Mexico's extra step |
 
@@ -56,7 +56,7 @@ The Privy token provider is registered in `lib/api/token.ts` and used by the HTT
 | Sign-up | `app/kyc` | BlindPay sign-up, over the tabs: personal data, document and selfie, proofs (Colombia only), withdrawal account, review and submit; also the resubmission screens |
 | Sua verificação | `app/verification.tsx`, `app/info-request.tsx` | Sign-up status and the answer to an information request, over the tabs |
 | Country and language | `app/country` | First-access choice and changes from Preferences, over the tabs |
-| Extra step | `app/extra-step` | Extra sign-up for Mexico's second method, over the tabs: tax details, proof of address, selfie on the partner's page and status |
+| Extra step | `app/extra-step` | Extra sign-up for Mexico's second method, over the tabs: tax details, proof of address, selfie on the partner's page, status and fixing a rejected name and RFC |
 | Content | `app/education.tsx`, `app/pigs.tsx` | Education and mascot evolution |
 
 ## State and persistence

@@ -111,7 +111,7 @@ npx tsc --noEmit
 npm test
 ```
 
-Os testes (`lib/**/__tests__`, com jest-expo) conferem os textos dos dois idiomas (as mesmas chaves e variaveis, espanhol sem texto vazio e texto que falta nunca mostrando a chave), a formatacao por idioma e os riscos de cada pais.
+Os testes (`lib/**/__tests__`, com jest-expo) conferem os textos dos dois idiomas (as mesmas chaves e variaveis, espanhol sem texto vazio e texto que falta nunca mostrando a chave), a formatacao por idioma, os riscos de cada pais e o nome do Mexico conferido com o CURP.
 
 Tambem valide manualmente os fluxos alterados no alvo mobile relevante. Operacoes financeiras devem ser testadas somente na testnet configurada.
 

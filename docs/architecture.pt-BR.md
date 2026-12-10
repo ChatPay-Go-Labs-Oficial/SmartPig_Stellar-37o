@@ -24,7 +24,7 @@ Este documento descreve a arquitetura observada no codigo da aplicacao mobile. O
 | Estado local | `lib/stores` | Sessao, modo, preferencias, estado de ramp e cenas pendentes |
 | Conteudo | `constants`, `lib/copy` | Tema, flashcards, marcos da trilha, termos de Lite e Pro, riscos e detalhes dos porquinhos e bloqueios da exclusao de conta; o que esta em `lib/copy` sai no idioma do app |
 | Textos | `lib/i18n` | i18next: textos por idioma e namespace, em portugues do Brasil e espanhol (o portugues cobre o que faltar no espanhol), com chaves tipadas a partir do portugues. Cobre o app inteiro, menos as licoes da Trilha e os flashcards. Porcentagens e datas no formato do idioma e do pais (`lib/i18n/format.ts`); os termos de Lite e Pro ficam num arquivo por idioma (`locales/<idioma>/terms.ts`), lido por `lib/copy/terms.ts` |
-| Cadastro | `lib/kyc` | Cadastro nos 4 paises: validacoes, CEP, estados e cidades das listas oficiais, arquivos do documento e dos comprovantes, conta dos saques e envio; a situacao do cadastro, a recusa, o reenvio e o pedido de informacao |
+| Cadastro | `lib/kyc` | Cadastro nos 4 paises: validacoes, o nome do Mexico conferido com o CURP, CEP, estados e cidades das listas oficiais, arquivos do documento e dos comprovantes, conta dos saques e envio; a situacao do cadastro, a recusa, o reenvio e o pedido de informacao |
 | Pais | `lib/locale` | Paises atendidos, idioma sugerido para cada um e bandeiras |
 | Depositar e sacar | `lib/ramp`, `lib/extra-step` | Formas de cada pais e a escolha entre elas, valores no formato do pais, conta que recebe o saque, PSE da Colombia e as telas do passo extra do Mexico |
 
@@ -56,7 +56,7 @@ O token Privy e registrado em `lib/api/token.ts` e anexado pelo cliente HTTP. A 
 | Cadastro | `app/kyc` | Cadastro na BlindPay, por cima das abas: Seus dados, documento e selfie, comprovantes (so na Colombia), conta dos saques, revisar e enviar; tambem as telas do reenvio |
 | Sua verificacao | `app/verification.tsx`, `app/info-request.tsx` | Situacao do cadastro e resposta ao pedido de informacao, por cima das abas |
 | Pais e idioma | `app/country` | Escolha do primeiro acesso e trocas pelas Preferencias, por cima das abas |
-| Passo extra | `app/extra-step` | Cadastro a mais da segunda forma do Mexico, por cima das abas: dados fiscais, comprovante, selfie na pagina do parceiro e situacao |
+| Passo extra | `app/extra-step` | Cadastro a mais da segunda forma do Mexico, por cima das abas: dados fiscais, comprovante, selfie na pagina do parceiro, situacao e a correcao do nome e do RFC recusados |
 | Conteudo | `app/education.tsx`, `app/pigs.tsx` | Educacao e evolucao do mascote |
 
 ## Estado e persistencia
