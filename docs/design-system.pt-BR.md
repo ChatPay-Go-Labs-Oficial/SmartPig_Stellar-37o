@@ -78,7 +78,7 @@ As telas novas usam `components/v2` (exportado por `components/v2/index.ts`), co
 
 Cenas de celebracao (`LevelUpScene`, `PiggyUnlockScene`) ficam montadas no layout das abas e sao pedidas por uma store em memoria; usam `Confetti` e ocupam a tela inteira (`Dimensions.get('screen')`) para o Modal nao saltar no Android.
 
-Texto que muda entre Lite e Pro sai de `lib/copy/terms.ts`; o Lite nao usa termo cripto. Textos novos vao pelo i18next (`useTranslation`, `lib/i18n/locales`), com chaves tipadas, em portugues do Brasil e em espanhol. No cadastro, o que muda por pais fica em `kyc-mx`, `kyc-ar` e `kyc-co`, lidos junto do `kyc` por `useKycTranslation`. Depositar e Sacar ficam em `ramp`, e o passo extra do Mexico em `extra-step`. Texto nunca e cortado: o que pode nao caber usa o `FitText`.
+Todo texto do app vai pelo i18next (`useTranslation`, `lib/i18n/locales`), com chaves tipadas, em portugues do Brasil e em espanhol; fora de componente, `i18next.t` com o namespace, lido na hora do uso. Texto que muda entre Lite e Pro sai de `lib/copy/terms.ts`, que le o arquivo do idioma; o Lite nao usa termo cripto. No cadastro, o que muda por pais fica em `kyc-mx`, `kyc-ar` e `kyc-co`, lidos junto do `kyc` por `useKycTranslation`. Depositar e Sacar ficam em `ramp`, e o passo extra do Mexico em `extra-step`. O dolar segue o Figma ("$1,234.56") em qualquer idioma; porcentagens e datas seguem o idioma e o pais (`lib/i18n/format.ts`), e o zero dos campos de valor, o separador do idioma ("0,00" ou "0.00"). O "Fechar" e o "Voltar" das janelas (`V2Sheet`), para o leitor de tela, seguem o idioma. Texto nunca e cortado: o que pode nao caber usa o `FitText`.
 
 ## Interacao e feedback
 

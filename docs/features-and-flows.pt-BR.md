@@ -27,6 +27,8 @@ No mesmo mes, o app passou a atender **Mexico, Argentina e Colombia**, alem do B
 
 Ainda em dezembro, entraram o **Depositar e o Sacar nos 4 paises**, no lugar das janelas antigas do Pix: valor em dolar, cotacao com cambio e taxas e a forma de cada pais (Pix, SPEI, transferencia na Argentina e PSE na Colombia). No Mexico, duas formas, com a comparacao e o passo extra da segunda. O Historico passou a mostrar a forma de cada operacao, cada pais da conta passou a ter o proprio cadastro, e sairam as telas antigas da Etherfuse.
 
+Tambem em dezembro, o **app inteiro** passou a existir em espanhol, menos as licoes da Trilha e os flashcards: entrada, Home, Carteira, porquinhos e riscos, Perfil, presentes, Seu nivel e as mensagens de erro. Porcentagens e datas seguem o idioma e o pais, os riscos falam da moeda e do fundo garantidor do pais escolhido, e o app ganhou os primeiros testes automaticos.
+
 ## Autenticacao e carteira
 
 1. O usuario autentica com Google, codigo enviado por e-mail ou passkey.
@@ -47,6 +49,7 @@ As telas antigas de criacao/conexao de carteira continuam no grupo de autenticac
 - XDRs retornados sao assinados no cliente sem compartilhar chave privada.
 - Operacoes intermediarias recebem polling enquanto aguardam confirmacao.
 - Saldos subjacentes sao convertidos de unidades atomicas Stellar; shares de saque permanecem brutas.
+- O backend manda os riscos de cada porquinho em codigos e numeros; o texto e do app, no idioma dele (`lib/copy/disclosures.ts`). O cambio e a garantia falam da moeda e do fundo garantidor do pais escolhido: reais e FGC no Brasil, pesos e IPAB no Mexico, SEDESA na Argentina e Fogafin na Colombia. O selo "Atualizado" compara os dados do backend, nao o texto: trocar o idioma nao marca risco nenhum como novo.
 
 ## Nome de usuario e envio por @
 
@@ -114,9 +117,9 @@ Push pelo `expo-notifications` e pelo Expo Push Service. O backend decide o que 
 - Avisos (Movimentacoes, Atualizacoes do app, Novidades) e Privacidade (Mostrar valores: desligado, o aviso nao mostra o valor nem quem enviou);
 - as escolhas sao da conta e valem em todos os aparelhos (`GET`/`PATCH /notifications/preferences`, atualizacao otimista que volta se der erro).
 
-**Canais do Android**, criados na abertura do app, antes do pedido de permissao: `movimentacoes` (alta), `conta` (alta), `chama-trilha` (padrao) e `novidades` (baixa). Push sem canal cai em `movimentacoes` (`defaultChannel` no app.json).
+**Canais do Android**, criados na abertura do app, antes do pedido de permissao: `movimentacoes` (alta), `conta` (alta), `chama-trilha` (padrao) e `novidades` (baixa). Push sem canal cai em `movimentacoes` (`defaultChannel` no app.json). Os nomes e as descricoes dos canais seguem o idioma do app.
 
-**Toque e botoes.** O toque e o botao da notificacao (categoria mandada pelo backend: "Ver carteira", "Ver no historico", "Resgatar"...) abrem a rota interna de `data.url`, so depois da sessao desbloqueada. Com o app aberto, o banner aparece e o push de transacao atualiza saldo e historico. O toque numa notificacao do cadastro abre a Sua verificacao; a de aprovado abre o Depositar ou o Sacar quando a pessoa tinha tentado um deles antes do cadastro (`lib/notifications/responses.ts`). Os botoes do cadastro ("Depositar", "Ver detalhes", "Responder") seguem o idioma do app, e o aparelho e registrado com o idioma, de novo a cada troca: os avisos do cadastro chegam no idioma escolhido.
+**Toque e botoes.** O toque e o botao da notificacao (categoria mandada pelo backend: "Ver carteira", "Ver no historico", "Resgatar"...) abrem a rota interna de `data.url`, so depois da sessao desbloqueada. Com o app aberto, o banner aparece e o push de transacao atualiza saldo e historico. O toque numa notificacao do cadastro abre a Sua verificacao; a de aprovado abre o Depositar ou o Sacar quando a pessoa tinha tentado um deles antes do cadastro (`lib/notifications/responses.ts`). Todos os botoes, os do cadastro ("Depositar", "Ver detalhes", "Responder") inclusive, seguem o idioma do app, e o aparelho e registrado com o idioma, de novo a cada troca: os avisos do cadastro chegam no idioma escolhido.
 
 **Saida da conta.** O aparelho sai do push da conta antes do logout do Privy.
 
@@ -126,7 +129,7 @@ Telas em `app/country`, por cima das abas, e textos no namespace `locale`. Refer
 
 **Primeiro acesso.** "Onde voce mora?" aparece uma vez por conta, logo depois do login e antes da Home (`components/country/CountryGate.tsx`): Brasil, Mexico, Argentina ou Colombia. Quem mora em outro pais ve que o PigFi ainda nao esta disponivel la e volta a lista. A escolha e obrigatoria. A tela seguinte e a do idioma, ja no sugerido para o pais (espanhol no Mexico, na Argentina e na Colombia); o seletor do topo da primeira tela troca o idioma antes. Sair e entrar de novo nao pergunta outra vez, e outra conta no mesmo aparelho escolhe o dela. A pre-tela das notificacoes espera essa escolha.
 
-**Idioma.** Portugues do Brasil e espanhol (`lib/i18n`). Ate a pessoa escolher, vale o do aparelho: espanhol para qualquer variante de espanhol, portugues para o resto. A troca vale na hora e e do aparelho, nao da conta. Texto que falte no espanhol aparece em portugues, nunca a chave.
+**Idioma.** Portugues do Brasil e espanhol (`lib/i18n`). Ate a pessoa escolher, vale o do aparelho: espanhol para qualquer variante de espanhol, portugues para o resto. A troca vale na hora e e do aparelho, nao da conta. Texto que falte no espanhol aparece em portugues, nunca a chave. O app inteiro existe nos dois idiomas, menos as licoes da Trilha e os flashcards. O dolar aparece como no Figma ("$1,234.56") em qualquer idioma; as porcentagens usam virgula no portugues e no espanhol da Argentina e da Colombia e ponto no espanhol do Mexico ("8.4%"), e os meses saem no idioma (`lib/i18n/format.ts`). A moeda local segue o costume do pais (`lib/ramp/format.ts`). Os erros da carteira saem no idioma em que o app esta na hora do erro.
 
 **Preferencias.** "Pais onde voce mora" e "Idioma". Cada pais da conta tem o proprio cadastro, e a lista mostra a situacao de cada um: Aprovado, Em analise, Incompleto ou Acao necessaria. Ir para outro pais avisa o que fica no de antes: um deposito ou saque em andamento, que continua e se acompanha pelo Historico, ou um cadastro aprovado, em analise ou pela metade, que continua guardado. Chegar a um pais com o cadastro aprovado mostra, uma vez, "De volta" no topo da Carteira (`components/country/BackNotice.tsx`). O saldo e os porquinhos sao os mesmos em todos os paises.
 

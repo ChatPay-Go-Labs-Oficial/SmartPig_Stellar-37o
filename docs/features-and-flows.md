@@ -27,6 +27,8 @@ The same month, the app started serving **Mexico, Argentina and Colombia**, besi
 
 Later in December came **Depositar and Sacar in the 4 countries**, replacing the old Pix sheets: amount in dollars, a quote with rate and fees, and each country's method (Pix, SPEI, bank transfer in Argentina and PSE in Colombia). In Mexico, two methods, with the comparison and the extra step for the second one. History now shows each operation's method, each country of the account has its own sign-up, and the old Etherfuse screens are gone.
 
+Also in December, the **whole app** became available in Spanish, except the Trail lessons and the flashcards: entry, Home, Wallet, piggies and risks, Profile, gifts, Your level and the error messages. Percentages and dates follow the language and the country, the risks speak of the chosen country's currency and deposit guarantee fund, and the app got its first automated tests.
+
 ## Authentication and wallet
 
 1. The user authenticates with Google, an email code or a passkey.
@@ -47,6 +49,7 @@ Legacy wallet creation and connection screens remain in the authentication group
 - Returned XDRs are signed on the client without sharing a private key.
 - Intermediate operations are polled while awaiting confirmation.
 - Underlying balances are converted from Stellar atomic units; withdrawal shares remain raw.
+- The backend sends each piggy's risks as codes and numbers; the wording is the app's, in its language (`lib/copy/disclosures.ts`). Exchange rate and guarantee speak of the chosen country's currency and deposit guarantee fund: reais and FGC in Brazil, pesos and IPAB in Mexico, SEDESA in Argentina and Fogafín in Colombia. The "Atualizado" badge compares the backend data, not the text: changing the language never marks a risk as new.
 
 ## Username and sending by @
 
@@ -114,9 +117,9 @@ Push through `expo-notifications` and the Expo Push Service. The backend decides
 - Alerts (Movimentações, Atualizações do app, Novidades) and Privacy (Mostrar valores: when off, the notification shows neither the amount nor the sender);
 - the choices belong to the account and apply to every device (`GET`/`PATCH /notifications/preferences`, optimistic update rolled back on error).
 
-**Android channels**, created at app start, before the permission request: `movimentacoes` (high), `conta` (high), `chama-trilha` (default) and `novidades` (low). A push without a channel falls into `movimentacoes` (`defaultChannel` in app.json).
+**Android channels**, created at app start, before the permission request: `movimentacoes` (high), `conta` (high), `chama-trilha` (default) and `novidades` (low). A push without a channel falls into `movimentacoes` (`defaultChannel` in app.json). Channel names and descriptions follow the app language.
 
-**Tap and buttons.** The tap and the notification button (category sent by the backend: "Ver carteira", "Ver no histórico", "Resgatar"...) open the internal route in `data.url`, only after the session is unlocked. With the app open, the banner shows and a transaction push refreshes balances and history. The tap on a sign-up notification opens Sua verificação; the approval one opens Depositar or Sacar when the person had tried one of them before signing up (`lib/notifications/responses.ts`). The sign-up buttons ("Depositar", "Ver detalhes", "Responder") follow the app language, and the device is registered with the language, again on each change: sign-up notices arrive in the chosen language.
+**Tap and buttons.** The tap and the notification button (category sent by the backend: "Ver carteira", "Ver no histórico", "Resgatar"...) open the internal route in `data.url`, only after the session is unlocked. With the app open, the banner shows and a transaction push refreshes balances and history. The tap on a sign-up notification opens Sua verificação; the approval one opens Depositar or Sacar when the person had tried one of them before signing up (`lib/notifications/responses.ts`). All buttons, including the sign-up ones ("Depositar", "Ver detalhes", "Responder"), follow the app language, and the device is registered with the language, again on each change: sign-up notices arrive in the chosen language.
 
 **Sign-out.** The device leaves the account's push before the Privy logout.
 
@@ -126,7 +129,7 @@ Screens in `app/country`, over the tabs, and copy in the `locale` namespace. Vis
 
 **First access.** "Onde você mora?" (where do you live) shows once per account, right after login and before Home (`components/country/CountryGate.tsx`): Brazil, Mexico, Argentina or Colombia. People living elsewhere see that PigFi is not available there yet and go back to the list. The choice is required. The next screen is the language, already on the one suggested for the country (Spanish in Mexico, Argentina and Colombia); the selector at the top of the first screen changes the language beforehand. Signing out and in again does not ask again, and another account on the same device picks its own. The notifications pre-prompt waits for this choice.
 
-**Language.** Brazilian Portuguese and Spanish (`lib/i18n`). Until the person chooses, the device language applies: Spanish for any Spanish variant, Portuguese for everything else. The change applies at once and belongs to the device, not the account. Copy missing in Spanish shows in Portuguese, never as the key.
+**Language.** Brazilian Portuguese and Spanish (`lib/i18n`). Until the person chooses, the device language applies: Spanish for any Spanish variant, Portuguese for everything else. The change applies at once and belongs to the device, not the account. Copy missing in Spanish shows in Portuguese, never as the key. The whole app exists in both languages, except the Trail lessons and the flashcards. The dollar shows as in Figma ("$1,234.56") in any language; percentages use a comma in Portuguese and in Argentina's and Colombia's Spanish and a dot in Mexico's Spanish ("8.4%"), and month names follow the language (`lib/i18n/format.ts`). Local currency follows the country's convention (`lib/ramp/format.ts`). Wallet errors come out in the language the app is in when the error happens.
 
 **Preferences.** "País onde você mora" (country) and "Idioma" (language). Each country of the account has its own sign-up, and the list shows each one's status: Aprovado, Em análise, Incompleto or Ação necessária. Moving to another country warns about what stays behind: a deposit or withdrawal in progress, which continues and is tracked in History, or an approved, in-review or half-done sign-up, which stays saved. Arriving at a country with an approved sign-up shows "De volta" (back) once at the top of the Wallet (`components/country/BackNotice.tsx`). Balance and piggies are the same in every country.
 

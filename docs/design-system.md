@@ -78,7 +78,7 @@ New screens use `components/v2` (exported from `components/v2/index.ts`), with t
 
 Celebration scenes (`LevelUpScene`, `PiggyUnlockScene`) are mounted in the tabs layout and requested through an in-memory store; they use `Confetti` and take the full screen (`Dimensions.get('screen')`) so the Modal does not jump on Android.
 
-Copy that differs between Lite and Pro comes from `lib/copy/terms.ts`; Lite uses no crypto terms. New copy goes through i18next (`useTranslation`, `lib/i18n/locales`), with typed keys, in Brazilian Portuguese and Spanish. In the sign-up, what changes per country lives in `kyc-mx`, `kyc-ar` and `kyc-co`, read together with `kyc` by `useKycTranslation`. Depositar and Sacar live in `ramp`, and Mexico's extra step in `extra-step`. Text is never cut: whatever may not fit uses `FitText`.
+All app copy goes through i18next (`useTranslation`, `lib/i18n/locales`), with typed keys, in Brazilian Portuguese and Spanish; outside components, `i18next.t` with the namespace, read at the moment of use. Copy that differs between Lite and Pro comes from `lib/copy/terms.ts`, which reads the language's file; Lite uses no crypto terms. In the sign-up, what changes per country lives in `kyc-mx`, `kyc-ar` and `kyc-co`, read together with `kyc` by `useKycTranslation`. Depositar and Sacar live in `ramp`, and Mexico's extra step in `extra-step`. The dollar follows Figma ("$1,234.56") in any language; percentages and dates follow the language and the country (`lib/i18n/format.ts`), and the zero in amount fields follows the language's decimal separator ("0,00" or "0.00"). The sheets' "Close" and "Back" (`V2Sheet`) follow the language for screen readers. Text is never cut: whatever may not fit uses `FitText`.
 
 ## Interaction and feedback
 

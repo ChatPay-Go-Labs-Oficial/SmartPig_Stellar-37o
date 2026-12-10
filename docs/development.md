@@ -89,6 +89,13 @@ docs/                technical and product documentation
 - Re-export public components from module `index.ts` files.
 - User-facing messages should be simple and avoid blockchain jargon.
 
+### Copy and language
+
+- New copy goes in the area's namespace, in `lib/i18n/locales/pt-BR` and `lib/i18n/locales/es`. Spanish is typed from Portuguese (`Translation<typeof pt>`): a missing key does not compile.
+- A new namespace is registered in `lib/i18n/resources.ts`. In development it only shows up after a full app reload: fast refresh does not register it.
+- Outside components, call `i18next.t(key, { ns })` at the moment of use, never in a constant built at import time, so the copy follows a language change.
+- Dollar always as in Figma ("$1,234.56"); percentages and dates through `lib/i18n/format.ts`; local currency through `lib/ramp/format.ts`.
+
 ### Stellar
 
 - Validate addresses, units and limits before requesting a signature.
@@ -101,7 +108,10 @@ docs/                technical and product documentation
 ```bash
 npm run lint
 npx tsc --noEmit
+npm test
 ```
+
+The tests (`lib/**/__tests__`, with jest-expo) check the copy in both languages (same keys and variables, no empty Spanish copy, missing copy never showing the key), the per-language formatting and each country's risks.
 
 Also validate changed flows manually on the relevant mobile target. Financial operations must be tested only on the configured testnet.
 

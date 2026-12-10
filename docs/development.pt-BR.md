@@ -89,6 +89,13 @@ docs/                documentacao tecnica e de produto
 - Reexporte componentes publicos nos arquivos `index.ts` do modulo.
 - Mensagens ao usuario devem ser simples e evitar jargao de blockchain.
 
+### Textos e idioma
+
+- Texto novo entra no namespace da area, em `lib/i18n/locales/pt-BR` e em `lib/i18n/locales/es`. O espanhol e tipado pelo portugues (`Translation<typeof pt>`): chave que falte nao compila.
+- Namespace novo e registrado em `lib/i18n/resources.ts`. No desenvolvimento, ele so aparece depois de recarregar o app inteiro: o recarregamento rapido nao o registra.
+- Fora de componente, use `i18next.t(chave, { ns })` na hora do uso, nunca numa constante carregada na importacao: assim o texto segue a troca de idioma.
+- Dolar sempre como no Figma ("$1,234.56"); porcentagens e datas por `lib/i18n/format.ts`; moeda local por `lib/ramp/format.ts`.
+
 ### Stellar
 
 - Valide enderecos, unidades e limites antes de solicitar assinatura.
@@ -101,7 +108,10 @@ docs/                documentacao tecnica e de produto
 ```bash
 npm run lint
 npx tsc --noEmit
+npm test
 ```
+
+Os testes (`lib/**/__tests__`, com jest-expo) conferem os textos dos dois idiomas (as mesmas chaves e variaveis, espanhol sem texto vazio e texto que falta nunca mostrando a chave), a formatacao por idioma e os riscos de cada pais.
 
 Tambem valide manualmente os fluxos alterados no alvo mobile relevante. Operacoes financeiras devem ser testadas somente na testnet configurada.
 
