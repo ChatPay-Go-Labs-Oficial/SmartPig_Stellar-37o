@@ -2,6 +2,7 @@ import { HomeHero, type HeroAmount } from "@/components/home/HomeHero";
 import { HomePiggyList } from "@/components/home/HomePiggyList";
 import { WalletSummaryCard } from "@/components/home/WalletSummaryCard";
 import { WithdrawAllFlow } from "@/components/home/WithdrawAllFlow";
+import { KycHomeStatusRow, noticeSituation } from "@/components/kyc/KycSituationCard";
 import { LevelChangeModal } from "@/components/home/LevelChangeModal";
 import { LevelCard } from "@/components/v2/experience";
 import { PIG_LEVELS, levelProgress, type PigLevel } from "@/constants/pig-levels";
@@ -15,6 +16,7 @@ import { useVaultAccess } from "@/hooks/use-vault-access";
 import { useLiveAmount } from "@/hooks/use-live-amount";
 import { useWalletTotal } from "@/hooks/use-wallet-total";
 import { useInvestedTotal } from "@/hooks/use-invested-total";
+import { useApprovedNotice, useKycSituation } from "@/hooks/use-kyc-situation";
 import { buildPiggies } from "@/lib/utils/piggy";
 import { useAppLockStore } from "@/lib/stores/app-lock.store";
 import { useAuthStore } from "@/lib/stores/auth.store";
@@ -22,8 +24,10 @@ import { useNotificationsStore } from "@/lib/stores/notifications.store";
 import { useClaimDailyReward, useExperienceProfile } from "@/lib/queries/experience.queries";
 import { useSound } from "@/hooks/use-sound";
 import { router, useLocalSearchParams } from "expo-router";
+import { useIsFocused } from "@react-navigation/native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useTranslation } from "react-i18next";
 
 /** Quanto a pré-tela de notificações espera a Evolução! ser decidida, no máximo. */
 const LEVEL_DECISION_TIMEOUT_MS = 8000;
@@ -62,6 +66,7 @@ function countingBalanceParts(value: number, estimated: boolean): HeroAmount {
 export default function HomeScreen() {
   const accent = useAccent();
   const { t } = useTerms();
+  const { t: tHome } = useTranslation("home");
   const screenInsets = useScreenInsets();
   const { canAccessVaultAsset } = useVaultAccess();
   const invested = useInvestedTotal();
@@ -274,6 +279,13 @@ export default function HomeScreen() {
   // Troca de aba é navigate, nunca push: o push não é tratado pelas abas,
   // sobe para a pilha raiz e abre uma segunda cópia (toque duplo = duas telas).
   const openWallet = useCallback(() => router.navigate("/(tabs)/wallet"), []);
+
+  // Situação do cadastro na linha do card da carteira (43m). Sem cadastro, nada
+  // (47b); o aprovado aparece uma vez, aqui ou na Carteira (45f).
+  // Só consulta com a aba à vista: fora dela o cache basta.
+  const kyc = useKycSituation(useIsFocused());
+  const showApproved = useApprovedNotice(kyc.situation, kyc.accountId, kyc.country);
+  const kycNotice = noticeSituation(kyc.situation, showApproved);
   const openGuardar = useCallback(() => router.navigate("/(tabs)/vaults"), []);
   // O Seu nível mora na aba Trilha (Figma 36a): a aba muda e o voltar leva à
   // Trilha. O withAnchor põe a Trilha por baixo quando a aba ainda não abriu;
@@ -300,12 +312,12 @@ export default function HomeScreen() {
     if (growing) heroAmount = liveBalanceParts(liveInvested, usesMarketPricing);
     else heroAmount = countingBalanceParts(displayBalance, usesMarketPricing);
   }
-  const wholeTotal = groupThousands(Math.trunc(totalInvested).toString());
+  const wholeTotal = `$${groupThousands(Math.trunc(totalInvested).toString())}`;
   const legend = valuationUnavailable
-    ? "valor indisponível"
+    ? tHome("hero.legendUnavailable")
     : usesMarketPricing
-      ? `≈ $${wholeTotal} · estimativa`
-      : `$${wholeTotal} guardados`;
+      ? tHome("hero.legendEstimated", { amount: wholeTotal })
+      : tHome("hero.legendSaved", { amount: wholeTotal });
 
   return (
     <View style={styles.screen}>
@@ -340,6 +352,9 @@ export default function HomeScreen() {
               amountUsd={wallet.totalUsd}
               estimated={wallet.estimated}
               onPress={openWallet}
+              status={
+                kycNotice ? <KycHomeStatusRow situation={kycNotice} country={kyc.country} /> : null
+              }
             />
             <LevelCard
               profile={experience.data}

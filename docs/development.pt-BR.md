@@ -19,7 +19,7 @@ npm start
 
 Em dispositivo fisico, `localhost` aponta para o proprio dispositivo. Use o IP da maquina de desenvolvimento ou um endpoint HTTPS acessivel.
 
-Modulos nativos novos exigem um build novo do app, de desenvolvimento e de producao: a atualizacao OTA nao basta. Foi o caso do `expo-camera` e do `expo-image-manipulator`, do cadastro Pix.
+Modulos nativos novos exigem um build novo do app, de desenvolvimento e de producao: a atualizacao OTA nao basta. Foi o caso do `expo-camera` e do `expo-image-manipulator`, do cadastro Pix, e do `react-native-svg` com o `react-native-qrcode-svg`, do QR do Pix no Depositar.
 
 ## Variaveis de ambiente
 
@@ -54,7 +54,10 @@ constants/           tema e conteudo estatico
 hooks/               comportamento reutilizavel de React
 lib/api/             contratos e chamadas HTTP
 lib/i18n/            textos do app (i18next)
-lib/kyc/             cadastro Pix: validacoes, CEP, arquivos e envio
+lib/kyc/             cadastro: validacoes, enderecos, arquivos, envio e situacao
+lib/locale/          paises atendidos
+lib/ramp/            depositar e sacar: formas, valores e conta do saque
+lib/extra-step/      passo extra do Mexico
 lib/queries/         hooks TanStack Query
 lib/stellar/         integracao e assinatura Stellar
 lib/stores/          estado Zustand
@@ -86,6 +89,13 @@ docs/                documentacao tecnica e de produto
 - Reexporte componentes publicos nos arquivos `index.ts` do modulo.
 - Mensagens ao usuario devem ser simples e evitar jargao de blockchain.
 
+### Textos e idioma
+
+- Texto novo entra no namespace da area, em `lib/i18n/locales/pt-BR` e em `lib/i18n/locales/es`. O espanhol e tipado pelo portugues (`Translation<typeof pt>`): chave que falte nao compila.
+- Namespace novo e registrado em `lib/i18n/resources.ts`. No desenvolvimento, ele so aparece depois de recarregar o app inteiro: o recarregamento rapido nao o registra.
+- Fora de componente, use `i18next.t(chave, { ns })` na hora do uso, nunca numa constante carregada na importacao: assim o texto segue a troca de idioma.
+- Dolar sempre como no Figma ("$1,234.56"); porcentagens e datas por `lib/i18n/format.ts`; moeda local por `lib/ramp/format.ts`.
+
 ### Stellar
 
 - Valide enderecos, unidades e limites antes de solicitar assinatura.
@@ -98,7 +108,10 @@ docs/                documentacao tecnica e de produto
 ```bash
 npm run lint
 npx tsc --noEmit
+npm test
 ```
+
+Os testes (`lib/**/__tests__`, com jest-expo) conferem os textos dos dois idiomas (as mesmas chaves e variaveis, espanhol sem texto vazio e texto que falta nunca mostrando a chave), a formatacao por idioma, os riscos de cada pais e o nome do Mexico conferido com o CURP.
 
 Tambem valide manualmente os fluxos alterados no alvo mobile relevante. Operacoes financeiras devem ser testadas somente na testnet configurada.
 

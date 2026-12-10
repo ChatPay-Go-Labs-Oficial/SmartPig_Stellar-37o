@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Button3D, SheetLink, V2Sheet } from '@/components/v2';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 
@@ -19,17 +20,18 @@ export function NotificationPermissionSheet({
   onAccept,
   onDecline,
 }: NotificationPermissionSheetProps) {
+  const { t } = useTranslation('profile');
   return (
     <V2Sheet
       visible={visible}
       onClose={onDecline}
-      title="Deseja receber as notificações do PigFi?"
+      title={t('permission.title')}
       icon="bell"
     >
       <View style={styles.body}>
-        <Text style={styles.text}>Dá para mudar quando quiser, em Preferências.</Text>
-        <Button3D label="Ativar notificações" icon="bell" onPress={onAccept} />
-        <SheetLink label="Agora não" onPress={onDecline} />
+        <Text style={styles.text}>{t('permission.text')}</Text>
+        <Button3D label={t('permission.enable')} icon="bell" onPress={onAccept} />
+        <SheetLink label={t('permission.notNow')} onPress={onDecline} />
       </View>
     </V2Sheet>
   );

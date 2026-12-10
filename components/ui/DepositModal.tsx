@@ -37,10 +37,17 @@ import { useAuthStore } from "@/lib/stores/auth.store";
 import { useWalletBalance, walletKeys } from "@/lib/queries/wallets.queries";
 import { findUsdcBalance } from "@/lib/api/wallets";
 import { truncateDecimalString } from "@/lib/utils/format";
+import { formatPercent } from "@/lib/i18n/format";
 import { useTerms } from "@/hooks/use-terms";
+import { useTranslation } from "react-i18next";
+import i18next from "@/lib/i18n";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
 const QUICK_VALUES = [10, 50, 100];
+
+function modalText(key: string): string {
+  return (i18next.t as (key: string, options: object) => string)(key, { ns: "modals" });
+}
 
 function friendlyError(raw: string): string {
   const s = raw.toLowerCase();
@@ -50,23 +57,23 @@ function friendlyError(raw: string): string {
     s.includes("saldo") ||
     s.includes("funds")
   )
-    return 'Saldo insuficiente na carteira. Deposite USDC via "Depositar Fundos" antes de investir.';
+    return modalText("deposit.errorBalance");
   if (
     s.includes("network") ||
     s.includes("timeout") ||
     s.includes("econnrefused") ||
     s.includes("fetch")
   )
-    return "Erro de conexao. Verifique sua internet e tente novamente.";
+    return modalText("errors.network");
   if (
     s.includes("unauthorized") ||
     s.includes("401") ||
     s.includes("forbidden")
   )
-    return "Sessao expirada. Saia e entre novamente no app.";
+    return modalText("errors.session");
   if (s.includes("minimum") || s.includes("minimo") || s.includes("min amount"))
-    return "Valor abaixo do minimo permitido.";
-  return "Nao foi possivel processar o investimento. Tente novamente em instantes.";
+    return modalText("deposit.errorMinimum");
+  return modalText("deposit.errorGeneric");
 }
 
 interface DepositModalProps {
@@ -92,6 +99,7 @@ export function DepositModal({
   onSuccess,
 }: DepositModalProps) {
   const { t, isPro } = useTerms();
+  const { t: tm } = useTranslation("modals");
   const [amount, setAmount] = useState("");
   const [isMaxSelected, setIsMaxSelected] = useState(false);
   const [step, setStep] = useState<Step>("input");
@@ -267,11 +275,10 @@ export function DepositModal({
                 />
               </View>
               <View style={styles.headerTextBlock}>
-                <Text style={styles.headerTitle}>Investir no porquinho</Text>
+                <Text style={styles.headerTitle}>{tm("deposit.title")}</Text>
                 {apyValue > 0 && (
                   <Text style={styles.headerSub}>
-                    Porquinho do PigFi · {apyValue.toFixed(2).replace(".", ",")}
-                    %/ano
+                    {tm("vaultSubtitle", { apy: formatPercent(apyValue.toFixed(2)) })}
                   </Text>
                 )}
               </View>
@@ -294,7 +301,7 @@ export function DepositModal({
             {step === "input" && (
               <View style={styles.body}>
                 <Text style={styles.availableLabel}>
-                  Disponível na carteira:{" "}
+                  {tm("deposit.available")}{" "}
                   <Text style={styles.availableValue}>
                     ${truncateDecimalString(usdcBalance)}
                   </Text>
@@ -373,12 +380,12 @@ export function DepositModal({
                         <Text
                           style={[styles.quickText, styles.quickTextActive]}
                         >
-                          Tudo
+                          {tm("all")}
                         </Text>
                       </LinearGradient>
                     ) : (
                       <View style={styles.quickBtn}>
-                        <Text style={styles.quickText}>Tudo</Text>
+                        <Text style={styles.quickText}>{tm("all")}</Text>
                       </View>
                     )}
                   </Pressable>
@@ -386,11 +393,11 @@ export function DepositModal({
 
                 {/* Yield estimate */}
                 <Text style={styles.yieldLabel}>
-                  Rende cerca de{" "}
+                  {tm("deposit.yieldBefore")}{" "}
                   <Text style={styles.yieldValue}>
                     ${annualYield.toFixed(2)}
                   </Text>{" "}
-                  por ano
+                  {tm("deposit.yieldAfter")}
                 </Text>
 
                 {errorMsg ? (
@@ -402,7 +409,7 @@ export function DepositModal({
                     />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={styles.errorCardTitle}>
-                        Ops, algo deu errado
+                        {tm("errorTitle")}
                       </Text>
                       <Text style={styles.errorCardMsg}>
                         {friendlyError(errorMsg)}
@@ -430,7 +437,7 @@ export function DepositModal({
                     ]}
                   >
                     <Text style={styles.confirmBtnText}>
-                      Confirmar investimento
+                      {tm("deposit.confirm")}
                     </Text>
                   </LinearGradient>
                 </Pressable>
@@ -443,18 +450,17 @@ export function DepositModal({
                 <ActivityIndicator color={Accent.primary} size="large" />
                 <Text style={styles.statusTitle}>
                   {step === "processing" &&
-                    (isPro ? "Gerando transação..." : "Preparando...")}
-                  {step === "signing" && "Assine com sua biometria..."}
+                    (isPro ? tm("preparingPro") : tm("preparing"))}
+                  {step === "signing" && tm("signing")}
                   {step === "submitting" && t("network.confirming")}
                 </Text>
                 <Text style={styles.statusSub}>
                   {step === "processing" &&
                     (isPro
-                      ? "Preparando depósito no vault"
-                      : "Preparando seu depósito")}
-                  {step === "signing" &&
-                    "Use Face ID / Touch ID para autorizar"}
-                  {step === "submitting" && "Transação em menos de 1s ⚡"}
+                      ? tm("deposit.preparingTextPro")
+                      : tm("deposit.preparingText"))}
+                  {step === "signing" && tm("signingText")}
+                  {step === "submitting" && tm("deposit.fast")}
                 </Text>
               </View>
             )}
@@ -476,9 +482,9 @@ export function DepositModal({
                     resizeMode="contain"
                   />
                 </Animated.View>
-                <Text style={styles.successTitle}>Investimento feito!</Text>
+                <Text style={styles.successTitle}>{tm("deposit.successTitle")}</Text>
                 <Text style={styles.statusSub}>
-                  ${amount} já estão no seu porquinho,{"\n"}rendendo todo dia.
+                  {tm("deposit.successText", { amount })}
                 </Text>
                 <Pressable
                   onPress={() => {
@@ -493,7 +499,7 @@ export function DepositModal({
                     end={{ x: 1, y: 1 }}
                     style={styles.confirmBtn}
                   >
-                    <Text style={styles.confirmBtnText}>Ir para início</Text>
+                    <Text style={styles.confirmBtnText}>{tm("goHome")}</Text>
                   </LinearGradient>
                 </Pressable>
               </View>

@@ -1,7 +1,9 @@
 import * as Notifications from 'expo-notifications';
 import type { QueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '@/lib/stores/auth.store';
+import { useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
 import { useNotificationsStore } from '@/lib/stores/notifications.store';
-import { PUSH_OPEN_ACTION, readPushData, safeInternalUrl } from './config';
+import { PUSH_OPEN_ACTION, readPushData, safeInternalUrl, type PushData } from './config';
 import { invalidateForPush } from './setup';
 
 /**
@@ -14,6 +16,23 @@ const handled = new Set<string>();
 
 function responseKey(response: Notifications.NotificationResponse): string {
   return `${response.notification.request.identifier}:${response.actionIdentifier}`;
+}
+
+/**
+ * Rota do toque numa notificação do cadastro (KYC_*): a Sua verificação. O
+ * aprovado abre o Depositar ou o Sacar quando a pessoa tinha tentado um deles
+ * antes do cadastro (Figma 43b e 47g); sem isso, ou com o app ainda abrindo
+ * (o que ela tentou ainda não foi lido do aparelho), a Sua verificação, que
+ * oferece o mesmo botão.
+ */
+function kycPushUrl(data: PushData): string | null {
+  if (!data.type?.startsWith('KYC_')) return null;
+  if (data.type === 'KYC_APPROVED') {
+    const account = useAuthStore.getState().contractId;
+    const intent = account ? useKycNoticeStore.getState().intent[account] : undefined;
+    if (intent) return `/(tabs)/wallet?pix=${intent}`;
+  }
+  return '/verification';
 }
 
 /**
@@ -40,7 +59,7 @@ export function handleNotificationResponse(
   // é o primeiro sinal de que o saldo mudou.
   invalidateForPush(queryClient, data);
 
-  const url = safeInternalUrl(data.url);
+  const url = kycPushUrl(data) ?? safeInternalUrl(data.url);
   if (url) useNotificationsStore.getState().setPendingUrl(url);
 }
 

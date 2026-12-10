@@ -1,15 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Button3D, SheetLink, V2Sheet } from '@/components/v2';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 
-const PRO_ITEMS = [
-  'O endereço completo da sua conta na rede',
-  'O comprovante de cada transação',
-  'Envio direto para outra conta, sem passar pelo Pix',
-  'Números com precisão completa, e termos como APY e cotas',
-  'Todas as moedas e a troca de moedas, sem esperar a liberação',
-];
+/** Os textos ficam em `profile.pro.items`. */
+const PRO_ITEMS = ['address', 'receipt', 'transfer', 'precision', 'assets'] as const;
 
 interface ProModeSheetProps {
   visible: boolean;
@@ -20,12 +16,11 @@ interface ProModeSheetProps {
 /** Pergunta antes de ligar o modo Pro pela primeira vez (Figma 26k). */
 export function ProModeSheet({ visible, onConfirm, onClose }: ProModeSheetProps) {
   const accent = useAccent();
+  const { t } = useTranslation('profile');
   return (
-    <V2Sheet visible={visible} onClose={onClose} title="Ativar o modo Pro?">
+    <V2Sheet visible={visible} onClose={onClose} title={t('pro.title')}>
       <View style={styles.body}>
-        <Text style={styles.intro}>
-          O modo Pro mostra a engrenagem por trás do PigFi. Você passa a ver:
-        </Text>
+        <Text style={styles.intro}>{t('pro.intro')}</Text>
         <View style={styles.list}>
           {PRO_ITEMS.map((item) => (
             <View key={item} style={styles.item}>
@@ -33,17 +28,14 @@ export function ProModeSheet({ visible, onConfirm, onClose }: ProModeSheetProps)
               <View style={styles.bulletSlot}>
                 <View style={[styles.bullet, { backgroundColor: accent.base }]} />
               </View>
-              <Text style={styles.itemText}>{item}</Text>
+              <Text style={styles.itemText}>{t(`pro.items.${item}`)}</Text>
             </View>
           ))}
         </View>
-        <Text style={styles.footnote}>
-          Nada muda no seu dinheiro nem na sua conta, só no que aparece e no que fica
-          disponível. Você pode voltar para o modo simples quando quiser, aqui no Perfil.
-        </Text>
+        <Text style={styles.footnote}>{t('pro.footnote')}</Text>
         <View style={styles.actions}>
-          <Button3D label="Ativar modo Pro" onPress={onConfirm} />
-          <SheetLink label="Agora não" onPress={onClose} />
+          <Button3D label={t('pro.confirm')} onPress={onConfirm} />
+          <SheetLink label={t('pro.notNow')} onPress={onClose} />
         </View>
       </View>
     </V2Sheet>

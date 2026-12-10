@@ -9,6 +9,8 @@ import {
   View,
 } from 'react-native';
 import { randomUUID } from 'expo-crypto';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { V2Colors, V2Font, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
@@ -25,6 +27,7 @@ import { submitSignedTrustline } from '@/lib/api/trustlines';
 import { signXdr } from '@/lib/stellar/kit';
 import { walletKeys } from '@/lib/queries/wallets.queries';
 import { truncateDecimalString } from '@/lib/utils/format';
+import { currentFormatLocale, decimalSeparator, formatPercent } from '@/lib/i18n/format';
 
 type Step = 'input' | 'preparing' | 'review' | 'signing' | 'submitting' | 'success';
 
@@ -51,23 +54,23 @@ function errorPayload(error: unknown): ApiErrorPayload | undefined {
   return (error as { response?: { data?: ApiErrorPayload } })?.response?.data;
 }
 
-function errorMessage(error: unknown): string {
+function errorMessage(error: unknown, tw: TFunction<'wallet'>): string {
   const payload = errorPayload(error);
   const raw = Array.isArray(payload?.message)
     ? payload.message.join('. ')
-    : payload?.message ?? (error as Error)?.message ?? 'Não foi possível realizar a troca.';
+    : payload?.message ?? (error as Error)?.message ?? tw('swap.errors.generic');
   const normalized = raw.toLowerCase();
-  if (payload?.code === 'NO_CONVERSION_ROUTE') return 'Não há uma rota disponível para essa troca agora.';
+  if (payload?.code === 'NO_CONVERSION_ROUTE') return tw('swap.errors.noRoute');
   // O Pro não tem bloqueio de lições (bypass do backend); se o 409 vier mesmo
   // assim, a troca diz o motivo em vez de mostrar a frase crua.
   if (payload?.code === 'VAULT_EDUCATION_LOCKED') {
-    return 'Este ativo ainda não está liberado na sua conta: faltam requisitos da trilha.';
+    return tw('swap.errors.locked');
   }
   if (payload?.code === 'SLIPPAGE_EXCEEDED' || normalized.includes('under_destmin')) {
-    return 'A cotação mudou além do limite. Revise uma nova cotação.';
+    return tw('swap.errors.slippage');
   }
   if (normalized.includes('insufficient') || normalized.includes('underfunded')) {
-    return 'Saldo insuficiente para realizar a troca.';
+    return tw('swap.errors.insufficient');
   }
   return raw;
 }
@@ -90,6 +93,7 @@ export function SwapSheet({
   initialTo,
 }: SwapSheetProps) {
   const accent = useAccent();
+  const { t: tw } = useTranslation('wallet');
   const qc = useQueryClient();
   const supportedAssets = useMemo(
     () => getWalletAssetDefs().map((asset) => asset.id),
@@ -183,12 +187,12 @@ export function SwapSheet({
           await prepareConversion(true);
           return;
         } catch (trustlineError) {
-          setError(errorMessage(trustlineError));
+          setError(errorMessage(trustlineError, tw));
           setStep('input');
           return;
         }
       }
-      setError(errorMessage(requestError));
+      setError(errorMessage(requestError, tw));
       setStep('input');
     }
   }
@@ -207,7 +211,7 @@ export function SwapSheet({
       }
       setStep('success');
     } catch (submitError) {
-      setError(errorMessage(submitError));
+      setError(errorMessage(submitError, tw));
       setIntent(null);
       setStep('input');
     }
@@ -219,7 +223,7 @@ export function SwapSheet({
   }
 
   return (
-    <V2Sheet visible={visible} onClose={handleClose} title="Trocar moedas" icon="refresh-cw">
+    <V2Sheet visible={visible} onClose={handleClose} title={tw('swap.title')} icon="refresh-cw">
       <ScrollView
         keyboardDismissMode="interactive"
         style={styles.scroll}
@@ -230,7 +234,7 @@ export function SwapSheet({
         {step === 'input' && (
           <>
             <AssetSelector
-              label="Você envia"
+              label={tw('swap.youSend')}
               assets={assets.map((asset) => asset.id)}
               selected={from}
               onSelect={selectFrom}
@@ -238,9 +242,9 @@ export function SwapSheet({
 
             <View style={styles.amountCard}>
               <View style={styles.amountHeader}>
-                <Text style={styles.fieldLabel}>Valor</Text>
+                <Text style={styles.fieldLabel}>{tw('swap.amount')}</Text>
                 <Pressable onPress={() => setAmount(sourceBalance)} hitSlop={8}>
-                  <Text style={[styles.available, { color: accent.base }]}>Usar saldo</Text>
+                  <Text style={[styles.available, { color: accent.base }]}>{tw('swap.useBalance')}</Text>
                 </Pressable>
               </View>
               <View style={styles.amountRow}>
@@ -250,7 +254,7 @@ export function SwapSheet({
                     setAmount(value);
                     setError('');
                   }}
-                  placeholder="0,00"
+                  placeholder={`0${decimalSeparator(currentFormatLocale())}00`}
                   placeholderTextColor={V2Colors.textTertiary}
                   keyboardType="decimal-pad"
                   style={styles.amountInput}
@@ -259,7 +263,7 @@ export function SwapSheet({
                 <Text style={styles.amountSymbol}>{from}</Text>
               </View>
               <Text style={styles.balanceText}>
-                Disponível: {truncateDecimalString(sourceBalance, 7)} {from}
+                {tw('swap.available', { amount: `${truncateDecimalString(sourceBalance, 7)} ${from}` })}
               </Text>
             </View>
 
@@ -268,42 +272,42 @@ export function SwapSheet({
             </View>
 
             <AssetSelector
-              label="Você recebe"
+              label={tw('swap.youReceive')}
               assets={supportedAssets.filter((asset) => asset !== from)}
               selected={to}
               onSelect={selectTo}
             />
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
-            <Button3D label="Revisar troca" onPress={() => prepareConversion()} disabled={!canReview} />
+            <Button3D label={tw('swap.review')} onPress={() => prepareConversion()} disabled={!canReview} />
           </>
         )}
 
         {step === 'review' && intent && (
           <>
             <View style={styles.quoteCard}>
-              <QuoteRow label="Você envia" value={`${intent.sendAmount} ${intent.sourceSymbol}`} />
+              <QuoteRow label={tw('swap.youSend')} value={`${intent.sendAmount} ${intent.sourceSymbol}`} />
               <QuoteRow
-                label="Estimativa de recebimento"
+                label={tw('swap.estimate')}
                 value={`${intent.quotedDestAmount} ${intent.targetSymbol}`}
               />
               <View style={styles.divider} />
               <QuoteRow
-                label="Mínimo garantido"
+                label={tw('swap.minimum')}
                 value={`${intent.destMin} ${intent.targetSymbol}`}
                 highlighted
               />
               <QuoteRow
-                label="Slippage máximo"
-                value={`${(intent.slippageBps / 100).toFixed(2).replace('.', ',')}%`}
+                label={tw('swap.slippage')}
+                value={formatPercent((intent.slippageBps / 100).toFixed(2))}
               />
             </View>
             <Text style={styles.hint}>
-              Se a rede não entregar pelo menos o mínimo indicado, a troca falha inteira e o saldo permanece na carteira.
+              {tw('swap.minimumHint')}
             </Text>
             <View style={styles.buttonStack}>
-              <Button3D label="Confirmar troca" onPress={confirmSwap} />
-              <Button3D label="Voltar" variant="glass" onPress={() => setStep('input')} />
+              <Button3D label={tw('swap.confirm')} onPress={confirmSwap} />
+              <Button3D label={tw('swap.back')} variant="glass" onPress={() => setStep('input')} />
             </View>
           </>
         )}
@@ -313,12 +317,12 @@ export function SwapSheet({
             <ActivityIndicator size="large" color={accent.base} />
             <Text style={styles.processingTitle}>
               {step === 'preparing'
-                ? 'Buscando a melhor rota...'
+                ? tw('swap.preparing')
                 : step === 'signing'
-                  ? 'Autorize na sua carteira'
-                  : 'Confirmando na rede Stellar...'}
+                  ? tw('swap.signing')
+                  : tw('swap.submitting')}
             </Text>
-            <Text style={styles.hint}>Não feche esta tela durante a operação.</Text>
+            <Text style={styles.hint}>{tw('swap.keepOpen')}</Text>
           </View>
         )}
 
@@ -327,11 +331,11 @@ export function SwapSheet({
             <View style={[styles.successIcon, { backgroundColor: accent.alpha(0.14) }]}>
               <V2Icon name="check" size={28} color={V2Colors.success} />
             </View>
-            <Text style={styles.successTitle}>Troca concluída</Text>
+            <Text style={styles.successTitle}>{tw('swap.doneTitle')}</Text>
             <Text style={styles.successText}>
-              Você recebeu {truncateDecimalString(receivedAmount ?? '0', 7)} {to}.
+              {tw('swap.doneText', { amount: `${truncateDecimalString(receivedAmount ?? '0', 7)} ${to}` })}
             </Text>
-            <Button3D label="Concluir" onPress={onClose} />
+            <Button3D label={tw('swap.done')} onPress={onClose} />
           </View>
         )}
       </ScrollView>

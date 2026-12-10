@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera } from 'expo-camera';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Icon } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { LINK_HIT_SLOP } from '@/components/kyc/KycScreenParts';
@@ -12,6 +12,7 @@ import { useKycPdfPicker } from '@/hooks/use-kyc-pdf';
 import { hasDigitalPdf, isKycDocType, isKycPhotoSide, type KycPhotoSide } from '@/lib/kyc/documents';
 import { holdKycFile } from '@/lib/kyc/files';
 import { beginNativePicker, endNativePicker } from '@/lib/security/native-picker-guard';
+import { useKycResend } from '@/lib/kyc/resend';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /**
@@ -27,15 +28,19 @@ const STEP: Record<KycPhotoSide, number> = { front: 1, back: 1.5, selfie: 2 };
  * câmera abre direto. Do RG e da CNH, o PDF da versão digital é a outra saída.
  */
 export default function KycCameraDeniedScreen() {
-  const { t } = useTranslation('kyc');
+  const { t, country } = useKycTranslation();
   const accent = useAccent();
   const params = useLocalSearchParams<{ side?: string }>();
   const side: KycPhotoSide = isKycPhotoSide(params.side) ? params.side : 'front';
   const storedType = useKycDraftStore((s) => s.draft.docType);
   const docType = isKycDocType(storedType) ? storedType : 'ID_CARD';
-  const offersPdf = side !== 'selfie' && hasDigitalPdf(docType);
+  const offersPdf = side !== 'selfie' && hasDigitalPdf(docType, country);
   const pdf = useKycPdfPicker();
   const inSettings = useRef(false);
+  // No reenvio, a câmera e o PDF seguem nele.
+  const resend = useKycResend();
+  const resending = resend !== null;
+  const doc = t('status.docOf', { context: docType });
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -47,7 +52,10 @@ export default function KycCameraDeniedScreen() {
       void Camera.getCameraPermissionsAsync()
         .then((permission) => {
           if (permission.granted) {
-            router.replace({ pathname: '/kyc/camera', params: { side } });
+            router.replace({
+              pathname: '/kyc/camera',
+              params: resending ? { side, resend: '1' } : { side },
+            });
           }
         })
         .catch(() => {});
@@ -59,7 +67,7 @@ export default function KycCameraDeniedScreen() {
         endNativePicker();
       }
     };
-  }, [side]);
+  }, [side, resending]);
 
   const openSettings = () => {
     if (inSettings.current) return;
@@ -74,13 +82,30 @@ export default function KycCameraDeniedScreen() {
 
   const choosePdf = () => {
     void pdf.choose((file) =>
-      router.push({ pathname: '/kyc/pdf-review', params: { file: holdKycFile(file) } }),
+      router.push({
+        pathname: '/kyc/pdf-review',
+        params: resending ? { file: holdKycFile(file), resend: '1' } : { file: holdKycFile(file) },
+      }),
     );
   };
 
   return (
     <KycScreen
-      progress={{ stage: 'documents', step: STEP[side] }}
+      progress={
+        resend
+          ? {
+              label:
+                side === 'selfie'
+                  ? t('resend.selfie')
+                  : docType === 'PASSPORT'
+                    ? t('resend.passport')
+                    : side === 'back'
+                      ? t('resend.back', { doc })
+                      : t('resend.front', { doc }),
+              fraction: resend.fraction,
+            }
+          : { stage: 'documents', step: STEP[side] }
+      }
       onBack={() => router.back()}
       badge={
         <View

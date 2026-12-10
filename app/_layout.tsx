@@ -19,6 +19,7 @@ import {
 import { useAppLockStore } from "@/lib/stores/app-lock.store";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { useOpeningStore } from "@/lib/stores/opening.store";
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/lib/stores/auth.store";
 import { useVersionGateStore } from "@/lib/stores/version-gate.store";
 import { setTokenProvider } from "@/lib/api/token";
@@ -53,7 +54,9 @@ import { OpeningSplash } from "@/components/entry/OpeningSplash";
 import { EntryBlockScreen } from "@/components/entry/EntryBlockScreen";
 import { V2Colors } from "@/constants/theme-v2";
 import { NotificationsGate } from "@/components/notifications/NotificationsGate";
+import { CountryGate } from "@/components/country/CountryGate";
 import { configureNotifications } from "@/lib/notifications/setup";
+import { dropLegacyStorage } from "@/lib/security/wipe-local-state";
 import Animated, {
   runOnJS,
   useAnimatedStyle,
@@ -167,6 +170,10 @@ const queryClient = new QueryClient({
 // No módulo, não num efeito: o handler do push com o app aberto e os canais
 // do Android precisam existir antes da primeira tela (e do primeiro push).
 configureNotifications(queryClient);
+
+// Rascunho do cadastro antigo (nome, CPF e endereço no AsyncStorage): sai do
+// aparelho de quem atualizou o app. Sem esperar: nada depende dele.
+dropLegacyStorage();
 
 // Sem tema, o React Navigation usa o claro padrão: o fundo quase branco dele
 // aparece por um instante nas transições (ex.: voltar do Histórico). O app é
@@ -304,12 +311,51 @@ export default function RootLayout() {
                     contentStyle: { backgroundColor: "transparent" },
                   }}
                 />
-                <Stack.Screen name="(etherfuse-onboarding)" />
-                <Stack.Screen name="(blindpay-onboarding)" />
                 {/* Cadastro Pix novo: por cima das abas, com a apresentação
                     de Detalhes do porquinho (mesmo motivo no Android). */}
                 <Stack.Screen
                   name="kyc"
+                  options={{
+                    presentation: Platform.OS === "android" ? "transparentModal" : "card",
+                    animation: "slide_from_right",
+                  }}
+                />
+                {/* Sua verificação (43a): a situação do cadastro, com a
+                    mesma apresentação dele. Uma cópia só na pilha. */}
+                <Stack.Screen
+                  name="verification"
+                  dangerouslySingular
+                  options={{
+                    presentation: Platform.OS === "android" ? "transparentModal" : "card",
+                    animation: "slide_from_right",
+                  }}
+                />
+                {/* Resposta ao pedido de informação (43h), por cima da Sua
+                    verificação ou da Carteira. Uma cópia só na pilha. */}
+                <Stack.Screen
+                  name="info-request"
+                  dangerouslySingular
+                  options={{
+                    presentation: Platform.OS === "android" ? "transparentModal" : "card",
+                    animation: "slide_from_right",
+                  }}
+                />
+                {/* Passo extra da segunda forma do México (52c a 52p),
+                    aberto pelo Depositar ou pelo Sacar, com a apresentação do
+                    cadastro. Uma cópia só na pilha. */}
+                <Stack.Screen
+                  name="extra-step"
+                  dangerouslySingular
+                  options={{
+                    presentation: Platform.OS === "android" ? "transparentModal" : "card",
+                    animation: "slide_from_right",
+                  }}
+                />
+                {/* País e idioma: a escolha do primeiro acesso e as trocas
+                    pelas Preferências, com a mesma apresentação do cadastro. */}
+                <Stack.Screen
+                  name="country"
+                  dangerouslySingular
                   options={{
                     presentation: Platform.OS === "android" ? "transparentModal" : "card",
                     animation: "slide_from_right",
@@ -334,6 +380,8 @@ export default function RootLayout() {
             {/* Registro do aparelho, toque no push (navega só depois do
                 AppGate liberar) e a pré-tela de permissão. */}
             <NotificationsGate />
+            {/* "Onde você mora?" uma vez por conta, depois do login. */}
+            <CountryGate />
             <VersionGate />
           </QueryClientProvider>
           <AppGate />
@@ -359,6 +407,7 @@ export default function RootLayout() {
 
 function AppGate() {
   const segments = useSegments();
+  const { t } = useTranslation("entry");
   const forceUpdateRequired = useVersionGateStore((s) => s.forceUpdateRequired);
   const {
     error: privyError,
@@ -413,9 +462,9 @@ function AppGate() {
 
     try {
       const result = await authenticateWithDeviceBiometrics({
-        promptMessage: "Confirme que é você",
-        promptSubtitle: "Acesse sua conta PigFi",
-        promptDescription: "Use a biometria ou o PIN deste aparelho.",
+        promptMessage: t("gate.prompt.message"),
+        promptSubtitle: t("gate.prompt.subtitle"),
+        promptDescription: t("gate.prompt.description"),
       });
 
       if (result.success) {
@@ -423,8 +472,7 @@ function AppGate() {
       } else {
         setBiometricLocked(true);
         setBiometricMessage(
-          result.message ??
-            "Não foi possível confirmar sua identidade. Tente novamente.",
+          result.message ?? t("biometrics.failed", { ns: "common" }),
         );
       }
     } catch {
@@ -433,7 +481,7 @@ function AppGate() {
       setBiometricChecking(false);
       authenticatingRef.current = false;
     }
-  }, []);
+  }, [t]);
 
   // A navegação e a limpeza do estado do gate vêm do efeito de sessão
   // encerrada, abaixo — o mesmo caminho da saída pelo Perfil.
@@ -683,10 +731,10 @@ function AppGate() {
   // Com ela, a tela do gate acende por cima e a abertura sai depois.
   useEffect(() => {
     useOpeningStore.setState({
-      status: introDone && !splashDone ? "Entrando..." : undefined,
+      status: introDone && !splashDone ? t("entering") : undefined,
       exiting: !splashVisible && !hasGateContent,
     });
-  }, [hasGateContent, introDone, splashDone, splashVisible]);
+  }, [hasGateContent, introDone, splashDone, splashVisible, t]);
 
   // "Tentar novamente" na sessão que não carregou volta para a abertura.
   useEffect(() => {
@@ -719,16 +767,12 @@ function AppGate() {
       <EntryBlockScreen
         icon="refresh-cw"
         tone="error"
-        title="Sessão não carregou"
-        text={
-          privyError
-            ? "Não foi possível inicializar a sessão Privy."
-            : "A sessão Privy demorou para responder."
-        }
-        alert="Seus dados financeiros continuam bloqueados. Tente novamente ou saia da conta."
+        title={t("gate.recovery.title")}
+        text={privyError ? t("gate.recovery.failed") : t("gate.recovery.slow")}
+        alert={t("gate.recovery.alert")}
         detail={getPrivyErrorDetail(privyError)}
         primary={{
-          label: "Tentar novamente",
+          label: t("gate.recovery.retry"),
           onPress: () => {
             // Refaz a carga da WebView da carteira embarcada, de que o
             // `isReady` depende: cobre carga que falhou e processo da WebView
@@ -740,7 +784,7 @@ function AppGate() {
           },
         }}
         secondary={{
-          label: signingOutFrom ? "Saindo..." : "Sair da conta",
+          label: signingOutFrom ? t("gate.signingOut") : t("gate.signOut"),
           onPress: () => handleLogout("recovery"),
           disabled: signingOutFrom !== null,
         }}
@@ -750,17 +794,17 @@ function AppGate() {
     gateContent = (
       <EntryBlockScreen
         icon="fingerprint"
-        title="Confirme que é você"
-        text="Use a biometria do aparelho para acessar sua conta PigFi."
+        title={t("gate.lock.title")}
+        text={t("gate.lock.text")}
         alert={biometricMessage || undefined}
         primary={{
-          label: "Desbloquear",
+          label: t("gate.lock.unlock"),
           onPress: signingOutFrom ? () => {} : unlockWithBiometrics,
           loading: biometricChecking,
-          loadingLabel: "Verificando...",
+          loadingLabel: t("gate.lock.checking"),
         }}
         secondary={{
-          label: signingOutFrom ? "Saindo..." : "Sair da conta",
+          label: signingOutFrom ? t("gate.signingOut") : t("gate.signOut"),
           onPress: () => handleLogout("lock"),
           disabled: biometricChecking || signingOutFrom !== null,
         }}

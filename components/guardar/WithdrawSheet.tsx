@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { useAccent } from '@/hooks/use-accent';
 import { useTerms } from '@/hooks/use-terms';
 import { useSound } from '@/hooks/use-sound';
@@ -35,8 +36,8 @@ import {
 } from './sheet/SheetParts';
 import { currencyPrefix, displayBalance, operationAmount } from './sheet/amounts';
 import {
-  PENDING_TITLE,
-  SLOW_CAPTION,
+  pendingTitle,
+  slowCaption,
   amountLabel,
   authProgress,
   authPrompt,
@@ -67,12 +68,6 @@ type Step =
   | 'pending'
   | 'liquidity';
 
-const CHIPS = [
-  { key: '25', label: '25%' },
-  { key: '50', label: '50%' },
-  { key: 'all', label: 'Tudo' },
-] as const;
-
 interface WithdrawSheetProps {
   visible: boolean;
   piggy: Piggy | null;
@@ -90,6 +85,15 @@ export function WithdrawSheet({ visible, piggy, onClose, onConfirmed }: Withdraw
   const accent = useAccent();
   const terms = useTerms();
   const { t, isPro } = terms;
+  const { t: tg } = useTranslation('guardar');
+  const chips = useMemo(
+    () => [
+      { key: '25', label: '25%' },
+      { key: '50', label: '50%' },
+      { key: 'all', label: tg('sheet.all') },
+    ],
+    [tg],
+  );
   const { playRetirarConfirmacao, playInvestirCoin } = useSound();
   const queryClient = useQueryClient();
   const walletAddress = useAuthStore((s) => s.walletAddress);
@@ -268,7 +272,7 @@ export function WithdrawSheet({ visible, piggy, onClose, onConfirmed }: Withdraw
   // Confirmando a identidade, nada aconteceu ainda: o sheet fecha, para não
   // prender a pessoa se o pedido do sistema nunca responder.
   const busy = step === 'preparing' || step === 'processing';
-  const title = isPro ? `Resgate do vault ${symbol}` : 'Tirar do porquinho';
+  const title = isPro ? tg('sheet.withdrawTitlePro', { symbol }) : tg('sheet.withdrawTitleLite');
   const seven = (units: bigint) => displayBalance(asset, symbol, fromUnits(units), isPro);
   const paused = piggy?.depositsPaused ?? false;
 
@@ -283,8 +287,8 @@ export function WithdrawSheet({ visible, piggy, onClose, onConfirmed }: Withdraw
     body = (
       <SheetProgress
         // Lite: "Tirando..." nas três moedas (Figma 16h); Pro: o termo de rede.
-        title={isPro ? t('network.processing') : 'Tirando...'}
-        caption={slow ? SLOW_CAPTION : confirmingCaption('withdraw', isPro)}
+        title={isPro ? t('network.processing') : tg('sheet.withdrawing')}
+        caption={slow ? slowCaption() : confirmingCaption('withdraw', isPro)}
       />
     );
   } else if (step === 'success') {
@@ -294,26 +298,26 @@ export function WithdrawSheet({ visible, piggy, onClose, onConfirmed }: Withdraw
         title={success.title}
         caption={success.caption}
         mascot="sad"
-        action={{ label: 'Continuar', onPress: onClose }}
+        action={{ label: tg('sheet.continue'), onPress: onClose }}
       />
     );
   } else if (step === 'pending') {
     body = (
       <View style={styles.body}>
         <SheetPending
-          title={PENDING_TITLE}
+          title={pendingTitle()}
           caption={pendingCaption('withdraw', isPro)}
           checking={watch === 'checking'}
           note={watch === 'gaveUp' ? pendingGaveUp(isPro) : undefined}
         />
-        <Button3D label="Entendi" variant="glass" onPress={onClose} />
+        <Button3D label={tg('sheet.ok')} variant="glass" onPress={onClose} />
       </View>
     );
   } else if (step === 'liquidity') {
     body = (
       <View style={styles.body}>
         <SheetWarning message={liquidityMessage(isPro)} />
-        <Button3D label="Voltar" variant="glass" onPress={backToInput} />
+        <Button3D label={tg('sheet.back')} variant="glass" onPress={backToInput} />
       </View>
     );
   } else if (step === 'review') {
@@ -327,7 +331,7 @@ export function WithdrawSheet({ visible, piggy, onClose, onConfirmed }: Withdraw
         <SummaryCard
           rows={[
             {
-              label: isPro ? 'Você recebe (estimado)' : 'Você recebe cerca de',
+              label: tg(isPro ? 'sheet.receivePro' : 'sheet.receiveLite'),
               value: seven(requestedUnits),
               highlight: true,
             },
@@ -340,11 +344,11 @@ export function WithdrawSheet({ visible, piggy, onClose, onConfirmed }: Withdraw
         )}
         {error && <SheetError message={error} />}
         <Button3D
-          label={isPro ? 'Aprovar resgate' : 'Aprovar e tirar'}
+          label={tg(isPro ? 'sheet.approvePro' : 'sheet.approveLite')}
           onPress={approve}
           disabled={!canContinue}
         />
-        <SheetLink label="Voltar" onPress={backToInput} />
+        <SheetLink label={tg('sheet.back')} onPress={backToInput} />
       </View>
     );
   } else if (piggy && !piggy.balanceKnown) {
@@ -356,7 +360,7 @@ export function WithdrawSheet({ visible, piggy, onClose, onConfirmed }: Withdraw
       <View style={styles.body}>
         <SheetWarning message={unknownBalanceMessage(isPro)} />
         <Button3D
-          label="Tentar de novo"
+          label={tg('retryAgain')}
           variant="glass"
           loading={portfolio.isFetching}
           onPress={() => portfolio.refetch()}
@@ -375,18 +379,20 @@ export function WithdrawSheet({ visible, piggy, onClose, onConfirmed }: Withdraw
           prefix={currencyPrefix(asset) ?? (asset ? <AssetIcon asset={asset} size={22} round /> : symbol)}
           accessibilityLabel={amountLabel(asset, symbol, isPro)}
         />
-        <QuickChips options={CHIPS} selected={chip} onSelect={selectChip} />
+        <QuickChips options={chips} selected={chip} onSelect={selectChip} />
         <SheetHint>
-          {isPro ? 'Saldo no vault' : 'Guardado neste porquinho'}: {displayBalance(asset, symbol, underlying, isPro)}
+          {tg(isPro ? 'sheet.vaultBalance' : 'sheet.savedHere', {
+            amount: displayBalance(asset, symbol, underlying, isPro),
+          })}
         </SheetHint>
         {overBalance ? (
           <SheetFieldWarning message={overBalanceMessage('withdraw', isPro)} />
         ) : (
-          !paused && <SheetCaption>O valor volta para a sua carteira.</SheetCaption>
+          !paused && <SheetCaption>{tg('sheet.backToWallet')}</SheetCaption>
         )}
         {error && <SheetError message={error} />}
         <Button3D
-          label={twoSteps ? 'Continuar' : isPro ? 'Confirmar resgate' : 'Confirmar'}
+          label={tg(twoSteps ? 'sheet.continue' : isPro ? 'sheet.confirmWithdrawPro' : 'sheet.confirm')}
           onPress={twoSteps ? goToReview : approve}
           disabled={!canContinue}
         />
@@ -408,7 +414,11 @@ export function WithdrawSheet({ visible, piggy, onClose, onConfirmed }: Withdraw
     >
       {showSteps ? (
         <View style={styles.withSteps}>
-          <StepProgress step={stepNumber} total={2} label={stepNumber === 1 ? 'Valor' : 'Revisar e aprovar'} />
+          <StepProgress
+            step={stepNumber}
+            total={2}
+            label={tg(stepNumber === 1 ? 'sheet.stepAmount' : 'sheet.stepReview')}
+          />
           {body}
         </View>
       ) : (

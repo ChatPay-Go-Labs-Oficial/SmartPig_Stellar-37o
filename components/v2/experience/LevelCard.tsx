@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Radius } from '@/constants/theme-v2';
 import { journeyTier, levelFraction, levelSpan } from '@/constants/experience-tiers';
 import { useAccent } from '@/hooks/use-accent';
@@ -42,6 +43,7 @@ function LevelCardView({
   onClaim,
 }: LevelCardProps) {
   const accent = useAccent();
+  const { t } = useTranslation('home');
 
   if (!profile && error) {
     return (
@@ -50,9 +52,9 @@ function LevelCardView({
           <V2Icon name="alert" size={20} color={V2Colors.error} />
         </View>
         <View style={styles.errorTexts}>
-          <Text style={styles.errorText}>Não foi possível carregar seu nível.</Text>
+          <Text style={styles.errorText}>{t('levelCard.error')}</Text>
           <Pressable onPress={onRetry} hitSlop={8} accessibilityRole="button">
-            <Text style={[styles.retry, { color: accent.light }]}>Tentar de novo</Text>
+            <Text style={[styles.retry, { color: accent.light }]}>{t('levelCard.retry')}</Text>
           </Pressable>
         </View>
       </View>
@@ -74,8 +76,8 @@ function LevelCardView({
         </View>
         <View style={styles.texts}>
           <View style={styles.lines}>
-            <Text style={[styles.title, styles.placeholder]}>Nível —</Text>
-            <Text style={[styles.xp, styles.placeholder]}>— XP</Text>
+            <Text style={[styles.title, styles.placeholder]}>{t('levelCard.placeholderLevel')}</Text>
+            <Text style={[styles.xp, styles.placeholder]}>{t('levelCard.placeholderXp')}</Text>
           </View>
           <XpBar fraction={0} size="small" />
         </View>
@@ -87,14 +89,14 @@ function LevelCardView({
   const tier = journeyTier(profile.tier);
   const span = levelSpan(profile);
   const reward = profile.dailyReward;
-  const xpLine = span === null ? 'Nível máximo atingido' : `${profile.xpIntoLevel}/${span} XP`;
+  const xpLine = span === null ? t('levelCard.max') : t('levelCard.xp', { current: profile.xpIntoLevel, span });
 
   return (
     <Pressable
       onPress={onPress}
       style={styles.card}
       accessibilityRole="button"
-      accessibilityLabel={`Nível ${profile.level}, ${tier.label}. ${xpLine}. Ver seu nível`}
+      accessibilityLabel={t('levelCard.a11y', { level: profile.level, tier: tier.label, xp: xpLine })}
     >
       <View style={styles.ring}>
         <ProgressRing
@@ -109,7 +111,7 @@ function LevelCardView({
       <View style={styles.texts}>
         <View style={styles.lines}>
           <Text style={styles.title} numberOfLines={1}>
-            Nível {profile.level} · {tier.label}
+            {t('levelCard.title', { level: profile.level, tier: tier.label })}
           </Text>
           <View style={styles.xpRow}>
             <Text style={styles.xp}>{xpLine}</Text>
@@ -126,7 +128,7 @@ function LevelCardView({
           onPress={onClaim}
           loading={claiming}
           style={styles.rewardKey}
-          accessibilityHint="Pega a recompensa do dia"
+          accessibilityHint={t('levelCard.claimHint')}
         />
       ) : null}
       <V2Icon name="chevron-right" size={18} color={V2Colors.textTertiary} />

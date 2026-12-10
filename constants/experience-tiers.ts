@@ -1,3 +1,4 @@
+import i18next from '@/lib/i18n';
 import type { V2IconName } from '@/components/v2';
 import type { ExperienceLevel, ExperienceTier } from '@/lib/api/experience';
 
@@ -9,66 +10,71 @@ export type JourneyTier = Exclude<ExperienceTier, 'UNRANKED'>;
 
 export interface TierInfo {
   tier: JourneyTier;
-  label: string;
+  /** Textos no idioma do app (lib/i18n/locales/<idioma>/levels.ts). */
+  readonly label: string;
   firstLevel: number;
   lastLevel: number;
   /** Ícone da etapa: marcador da jornada, pílula do tier e selo do sheet. */
   icon: V2IconName;
   /** Recompensa por completar a etapa (sheet de níveis). */
-  reward: string;
+  readonly reward: string;
   /** Linha da etapa ainda por completar. */
-  rewardPending: string;
+  readonly rewardPending: string;
   /** Linha da etapa concluída. */
-  rewardDone: string;
+  readonly rewardDone: string;
   /** Forma dos pontos de luz da moldura nesta etapa. */
   dot: 'circle' | 'diamond';
 }
 
+type TierText = 'label' | 'reward' | 'rewardPending' | 'rewardDone';
+
+const tierText = (tier: JourneyTier, field: TierText): string =>
+  i18next.t(`tier.${tier}.${field}`, { ns: 'levels' });
+
+const TIER_TEXTS: readonly TierText[] = ['label', 'reward', 'rewardPending', 'rewardDone'];
+
+/**
+ * A etapa com os textos lidos no idioma do app a cada acesso. Os getters são
+ * definidos à parte: num literal com spread, a compilação lê cada getter uma
+ * vez e guarda o texto do momento em que o módulo carrega.
+ */
+function tierInfo(info: Omit<TierInfo, TierText>): TierInfo {
+  const out = { ...info } as TierInfo;
+  for (const field of TIER_TEXTS) {
+    Object.defineProperty(out, field, { get: () => tierText(info.tier, field), enumerable: true });
+  }
+  return out;
+}
+
 export const JOURNEY: readonly TierInfo[] = [
-  {
+  tierInfo({
     tier: 'BEGINNER',
-    label: 'Iniciante',
     firstLevel: 1,
     lastLevel: 10,
     icon: 'sparkles',
-    reward: 'Título Porquinho Iniciante e uma moldura nova.',
-    rewardPending: 'Ao completar: título Porquinho Iniciante e uma moldura nova.',
-    rewardDone: 'Você ganhou o título Porquinho Iniciante e a moldura nova.',
     dot: 'circle',
-  },
-  {
+  }),
+  tierInfo({
     tier: 'CONSISTENT',
-    label: 'Consistente',
     firstLevel: 11,
     lastLevel: 25,
     icon: 'star',
-    reward: 'Um emblema ao lado do seu nome em todo o app.',
-    rewardPending: 'Ao completar: um emblema ao lado do seu nome em todo o app.',
-    rewardDone: 'Você ganhou o emblema ao lado do seu nome.',
     dot: 'diamond',
-  },
-  {
+  }),
+  tierInfo({
     tier: 'DEDICATED',
-    label: 'Dedicado',
     firstLevel: 26,
     lastLevel: 40,
     icon: 'zap',
-    reward: 'Novas poses e expressões para o seu porquinho.',
-    rewardPending: 'Ao completar: novas poses e expressões para o seu porquinho.',
-    rewardDone: 'Você ganhou novas poses e expressões para o seu porquinho.',
     dot: 'diamond',
-  },
-  {
+  }),
+  tierInfo({
     tier: 'VETERAN',
-    label: 'Veterano',
     firstLevel: 41,
     lastLevel: 50,
     icon: 'trophy',
-    reward: 'Um visual exclusivo para o seu porquinho.',
-    rewardPending: 'Ao completar: um visual exclusivo para o seu porquinho.',
-    rewardDone: 'Você ganhou o visual exclusivo do seu porquinho.',
     dot: 'diamond',
-  },
+  }),
 ];
 
 /** Etapa em que a pessoa está, para exibição. */

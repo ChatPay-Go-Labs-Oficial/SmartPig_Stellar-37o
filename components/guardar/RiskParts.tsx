@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Radius, withAlpha } from '@/constants/theme-v2';
 import { AssetIcon, V2Icon } from '@/components/v2';
 import type { RiskCard } from '@/lib/copy/disclosures';
@@ -46,11 +47,15 @@ export function RisksIdentity({ name, asset, coin, caption, tint }: RisksIdentit
 
 /** Um risco: selo âmbar, título e explicação. "Atualizado" quando é novo. */
 export function RiskCardView({ card, updated }: { card: RiskCard; updated: boolean }) {
+  const { t } = useTranslation('guardar');
   return (
     <View
       style={[styles.card, updated && styles.cardUpdated]}
       accessible
-      accessibilityLabel={`${updated ? 'Atualizado. ' : ''}${card.title}. ${card.body}`}
+      accessibilityLabel={t(updated ? 'risksScreen.updatedA11y' : 'risksScreen.cardA11y', {
+        title: card.title,
+        body: card.body,
+      })}
     >
       <View style={styles.cardTitleRow}>
         <View style={styles.badge}>
@@ -59,7 +64,7 @@ export function RiskCardView({ card, updated }: { card: RiskCard; updated: boole
         <Text style={styles.cardTitle}>{card.title}</Text>
         {updated && (
           <View style={styles.updatedPill}>
-            <Text style={styles.updatedText}>Atualizado</Text>
+            <Text style={styles.updatedText}>{t('risksScreen.updated')}</Text>
           </View>
         )}
       </View>

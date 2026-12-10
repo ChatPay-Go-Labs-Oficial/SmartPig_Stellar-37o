@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Button3D, V2Dialog, V2Icon } from '@/components/v2';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
+import { Button3D, FitText, V2Dialog, V2Icon } from '@/components/v2';
 import { DocumentExample, PHOTO_BOX_RATIO } from '@/components/kyc/DocumentArt';
 import { KycChecklist } from '@/components/kyc/KycChecklist';
 import { KycScreen } from '@/components/kyc/KycScreen';
@@ -18,6 +19,7 @@ import {
   uploadKycDocument,
 } from '@/lib/kyc/files';
 import { useHoldBack } from '@/hooks/use-kyc-flow';
+import { useFinishResendItem, useKycResend } from '@/lib/kyc/resend';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /** Espaço entre o arquivo e o exemplo. */
@@ -33,7 +35,7 @@ const PHOTOS_GAP = 12;
  * files): sem chave válida, a tela não abre e o cadastro volta à abertura.
  */
 export default function KycPdfReviewScreen() {
-  const { t } = useTranslation('kyc');
+  const { t } = useKycTranslation();
   const { t: tc } = useTranslation();
   const accent = useAccent();
   const params = useLocalSearchParams<{ file?: string }>();
@@ -45,6 +47,10 @@ export default function KycPdfReviewScreen() {
   // O PDF só aparece para o RG e a CNH.
   const docType = storedType === 'DRIVERS' ? 'DRIVERS' : 'ID_CARD';
   const pdf = useKycPdfPicker();
+  // No reenvio, o PDF vale pela frente e pelo verso recusados: confirmado,
+  // segue para o próximo item.
+  const resend = useKycResend();
+  const finishResend = useFinishResendItem();
   // Figma 41k: o cartão do arquivo e o exemplo com a altura das caixas das
   // conferências. Com nome comprido ou a fonte do sistema maior, o cartão
   // cresce para baixo, em vez de o conteúdo vazar, e o exemplo acompanha.
@@ -78,7 +84,8 @@ export default function KycPdfReviewScreen() {
       if (store.owner !== owner) return;
       store.update({ docSource: 'pdf', docFrontUrl: url, docBackUrl: url });
       if (!mounted.current) return;
-      router.replace({ pathname: '/kyc/camera', params: { side: 'selfie' } });
+      if (resend) finishResend();
+      else router.replace({ pathname: '/kyc/camera', params: { side: 'selfie' } });
     } catch {
       if (mounted.current) setFailed(true);
     } finally {
@@ -96,7 +103,14 @@ export default function KycPdfReviewScreen() {
 
   return (
     <KycScreen
-      progress={{ stage: 'documents', step: 2 }}
+      progress={
+        resend
+          ? {
+              label: t('resend.front', { doc: t('status.docOf', { context: docType }) }),
+              fraction: resend.fraction,
+            }
+          : { stage: 'documents', step: 2 }
+      }
       onBack={() => {
         if (!sending) router.back();
       }}
@@ -125,11 +139,10 @@ export default function KycPdfReviewScreen() {
           <Text style={styles.photoLabel}>{t('review.yourPhoto')}</Text>
           <View style={[styles.file, { minHeight: boxHeight }]}>
             <V2Icon name="file-text" size={28} color={accent.light} />
-            {/* Duas linhas, cortadas no fim: no Android, o corte no meio de uma
-                linha só comia a última letra (".pd"). */}
-            <Text style={styles.fileName} numberOfLines={2}>
+            {/* O nome inteiro: diminui para caber e, se não der, quebra a linha. */}
+            <FitText style={styles.fileName} containerStyle={styles.fileNameBox}>
               {name}
-            </Text>
+            </FitText>
             <Text style={styles.fileSource}>{t('pdf.source')}</Text>
           </View>
         </View>
@@ -195,6 +208,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: V2Colors.chipBorder,
     backgroundColor: V2Colors.chip,
+  },
+  fileNameBox: {
+    alignSelf: 'stretch',
   },
   fileName: {
     fontFamily: V2Font.bold,

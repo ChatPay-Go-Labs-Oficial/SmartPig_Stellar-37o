@@ -2,13 +2,23 @@ import type { Deposit } from '@/lib/api/deposits';
 import type { Withdrawal } from '@/lib/api/withdrawals';
 import type { GiftListItem } from '@/lib/api/gifts';
 import type { RampHistoryTransaction, RampStatus } from '@/lib/api/blindpay-ramp';
+import type { RampCountry, RampFiatCurrency } from '@/lib/api/ramp';
+import i18next from '@/lib/i18n';
+import {
+  currentFormatLocale,
+  formatDayMonthTime,
+  formatMonthTitle,
+  type FormatLocale,
+} from '@/lib/i18n/format';
+import { rampCountryOf } from '@/lib/ramp/country';
 import type { UsdcTransferRecord } from '@/lib/stellar/transfers';
 
 /**
  * Histórico da Carteira: junta as fontes financeiras já existentes.
  *
  * - Porquinhos (vault): GET /deposits e GET /withdrawals do backend.
- * - Pix: GET /ramp/transactions do backend.
+ * - Depósitos e saques (Pix, SPEI, transferência, PSE): GET /ramp/transactions
+ *   do backend, de todos os países; o país sai da moeda.
  * - Transferências: pagamentos USDC lidos do Horizon + presentes (GET /gifts).
  *
  * Fora por enquanto: trocas (falta listagem de conversões no backend).
@@ -17,16 +27,30 @@ import type { UsdcTransferRecord } from '@/lib/stellar/transfers';
 export type HistoryKind =
   | 'vault-deposit'
   | 'vault-withdrawal'
-  | 'pix-deposit'
-  | 'pix-withdrawal'
+  | 'ramp-deposit'
+  | 'ramp-withdrawal'
   | 'transfer-sent'
   | 'transfer-received'
   | 'gift-sent'
   | 'gift-received';
 
-export type HistoryFilter = 'all' | 'pix' | 'vaults' | 'transfers';
+/** `ramp`: os depósitos e saques do país escolhido (25j). */
+export type HistoryFilter = 'all' | 'ramp' | 'vaults' | 'transfers';
 
-export type HistoryStatus = 'done' | 'pending' | 'failed' | 'refunded' | 'expired';
+/**
+ * Depósito e saque em andamento: `waiting` (esperando o pagamento),
+ * `unconfirmed` (saque sem assinatura) e `processing` (o resto, retida
+ * inclusive).
+ */
+export type HistoryStatus =
+  | 'done'
+  | 'pending'
+  | 'processing'
+  | 'waiting'
+  | 'unconfirmed'
+  | 'failed'
+  | 'refunded'
+  | 'expired';
 
 export interface HistoryItem {
   key: string;
@@ -40,6 +64,32 @@ export interface HistoryItem {
   vaultId?: string;
   counterparty?: string;
   hash?: string;
+  /** Depósito e saque: o id para abrir o acompanhamento e o país da operação. */
+  rampId?: string;
+  country?: RampCountry;
+  /** Depósito e saque: o valor na moeda local. */
+  fiatAmount?: string | null;
+  fiatCurrency?: RampFiatCurrency | null;
+}
+
+/**
+ * O que a linha já sabe de um depósito ou saque. Aberta pelo Histórico, a
+ * janela mostra isso na hora, sem esperar os detalhes do servidor.
+ */
+export interface RampTrackPreview {
+  status: HistoryStatus;
+  usdAmount: string;
+  fiatAmount: string | null;
+  fiatCurrency: RampFiatCurrency | null;
+}
+
+export function rampTrackPreview(item: HistoryItem): RampTrackPreview {
+  return {
+    status: item.status,
+    usdAmount: String(item.amount),
+    fiatAmount: item.fiatAmount ?? null,
+    fiatCurrency: item.fiatCurrency ?? null,
+  };
 }
 
 export interface HistoryGroup {
@@ -49,7 +99,7 @@ export interface HistoryGroup {
 }
 
 const FILTER_KINDS: Record<Exclude<HistoryFilter, 'all'>, HistoryKind[]> = {
-  pix: ['pix-deposit', 'pix-withdrawal'],
+  ramp: ['ramp-deposit', 'ramp-withdrawal'],
   vaults: ['vault-deposit', 'vault-withdrawal'],
   transfers: ['transfer-sent', 'transfer-received', 'gift-sent', 'gift-received'],
 };
@@ -58,7 +108,7 @@ const FILTER_KINDS: Record<Exclude<HistoryFilter, 'all'>, HistoryKind[]> = {
 export function isIncoming(kind: HistoryKind): boolean {
   return (
     kind === 'vault-withdrawal' ||
-    kind === 'pix-deposit' ||
+    kind === 'ramp-deposit' ||
     kind === 'transfer-received' ||
     kind === 'gift-received'
   );
@@ -68,8 +118,8 @@ export function isIncoming(kind: HistoryKind): boolean {
 export function isPositiveHistoryAmount(kind: HistoryKind): boolean {
   if (kind === 'vault-deposit') return true;
   if (kind === 'vault-withdrawal') return false;
-  if (kind === 'pix-deposit') return true;
-  if (kind === 'pix-withdrawal') return false;
+  if (kind === 'ramp-deposit') return true;
+  if (kind === 'ramp-withdrawal') return false;
   return isIncoming(kind);
 }
 
@@ -97,10 +147,20 @@ function giftStatus(gift: GiftListItem): HistoryStatus {
 }
 
 function rampStatus(status: RampStatus): HistoryStatus {
-  if (status === 'COMPLETED') return 'done';
-  if (status === 'FAILED') return 'failed';
-  if (status === 'REFUNDED') return 'refunded';
-  return 'pending';
+  switch (status) {
+    case 'COMPLETED':
+      return 'done';
+    case 'FAILED':
+      return 'failed';
+    case 'REFUNDED':
+      return 'refunded';
+    case 'AWAITING_PAYMENT':
+      return 'waiting';
+    case 'DELEGATION_NEEDED':
+      return 'unconfirmed';
+    default:
+      return 'processing';
+  }
 }
 
 function toNumber(value: number | string | null | undefined): number {
@@ -139,12 +199,16 @@ export function buildHistory(sources: {
       vaultId: w.vaultId,
     })),
     ...(sources.rampTransactions ?? []).map((transaction) => ({
-      key: `pix-${transaction.direction.toLowerCase()}-${transaction.id}`,
-      kind: (transaction.direction === 'ONRAMP' ? 'pix-deposit' : 'pix-withdrawal') as HistoryKind,
+      key: `ramp-${transaction.direction.toLowerCase()}-${transaction.id}`,
+      kind: (transaction.direction === 'ONRAMP' ? 'ramp-deposit' : 'ramp-withdrawal') as HistoryKind,
       amount: toNumber(transaction.amountUsdc),
       assetCode: 'USDC',
       status: rampStatus(transaction.status),
       createdAt: transaction.completedAt ?? transaction.createdAt,
+      rampId: transaction.id,
+      country: rampCountryOf(transaction.fiatCurrency),
+      fiatAmount: transaction.amountFiat ?? transaction.amountBrl ?? null,
+      fiatCurrency: transaction.fiatCurrency ?? 'BRL',
     })),
     ...(sources.transfers ?? []).map((t) => ({
       key: `transfer-${t.id}`,
@@ -178,25 +242,30 @@ function timeOf(iso: string): number {
   return Number.isNaN(t) ? 0 : t;
 }
 
-export function filterHistory(items: HistoryItem[], filter: HistoryFilter): HistoryItem[] {
+/** `country`: o país escolhido, para o filtro dos depósitos e saques. */
+export function filterHistory(
+  items: HistoryItem[],
+  filter: HistoryFilter,
+  country: RampCountry,
+): HistoryItem[] {
   if (filter === 'all') return items;
   const kinds = FILTER_KINDS[filter];
-  return items.filter((item) => kinds.includes(item.kind));
+  return items.filter(
+    (item) => kinds.includes(item.kind) && (filter !== 'ramp' || item.country === country),
+  );
 }
 
-const MONTHS = [
-  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
-];
-
-/** Agrupa por mês, na ordem em que os itens chegam (já ordenados). */
-export function groupByMonth(items: HistoryItem[]): HistoryGroup[] {
+/** Agrupa por mês, na ordem em que os itens chegam (já ordenados), no idioma do app. */
+export function groupByMonth(
+  items: HistoryItem[],
+  locale: FormatLocale = currentFormatLocale(),
+): HistoryGroup[] {
   const groups: HistoryGroup[] = [];
   for (const item of items) {
     const date = new Date(item.createdAt);
     const title = Number.isNaN(date.getTime())
-      ? 'SEM DATA'
-      : `${MONTHS[date.getMonth()]} de ${date.getFullYear()}`.toUpperCase();
+      ? i18next.t('dates.none', { lng: locale.language }).toUpperCase()
+      : formatMonthTitle(date, locale);
     const last = groups[groups.length - 1];
     if (last?.title === title) last.items.push(item);
     else groups.push({ title, items: [item] });
@@ -204,13 +273,9 @@ export function groupByMonth(items: HistoryItem[]): HistoryGroup[] {
   return groups;
 }
 
-/** "08 out., 10:30" — montado à mão: o Intl do Hermes varia entre versões. */
-export function formatHistoryDate(iso: string): string {
+/** "08 out., 10:30" / "08 oct., 10:30", no idioma do app. */
+export function formatHistoryDate(iso: string, locale?: FormatLocale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = MONTHS[date.getMonth()].slice(0, 3);
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${day} ${month}., ${hours}:${minutes}`;
+  return formatDayMonthTime(date, locale);
 }

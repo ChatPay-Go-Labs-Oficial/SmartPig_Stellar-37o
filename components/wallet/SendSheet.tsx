@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { AssetIcon, Button3D, ListCard, V2Icon, V2Sheet, V2Spinner } from '@/components/v2';
 import {
   AmountField,
@@ -38,8 +40,7 @@ const NETWORK_FEE_XLM = 0.00001;
 
 type Step = 'who' | 'amount' | 'review' | 'done';
 
-const NETWORK_ERROR = 'Erro de conexão. Verifique sua internet e tente novamente.';
-const INSUFFICIENT = 'Saldo insuficiente para realizar o envio.';
+type WalletT = TFunction<'wallet'>;
 
 interface SendSheetProps {
   visible: boolean;
@@ -92,6 +93,7 @@ export function SendSheet({
 }: SendSheetProps) {
   const accent = useAccent();
   const { t, isPro } = useTerms();
+  const { t: tw } = useTranslation('wallet');
   const queryClient = useQueryClient();
   const walletAddress = useAuthStore((s) => s.walletAddress);
   const accountId = useAuthStore((s) => s.contractId) ?? '';
@@ -135,14 +137,14 @@ export function SendSheet({
     setStep('amount');
   }
 
-  const title = isPro ? 'Transferir' : 'Enviar dinheiro';
+  const title = isPro ? tw('send.titlePro') : tw('send.title');
   const assetName = (id: WalletAssetId) => t(`carteira.asset.${id}.name`);
   const amountLabel = (id: WalletAssetId, value: string) => {
     const text = amountText(value);
     if (isPro) return `${text} ${id}`;
     if (id === 'USDC') return `$${text}`;
     if (id === 'EURC') return `€${text}`;
-    return `${text} de criptomoeda`;
+    return tw('send.amountCrypto', { amount: text });
   };
 
   async function confirm() {
@@ -152,7 +154,7 @@ export function SendSheet({
     try {
       if (!signed.current) {
         const auth = await authenticateWithDeviceBiometrics({
-          promptMessage: isPro ? 'Confirmar transferência' : 'Confirmar envio',
+          promptMessage: isPro ? tw('send.authPromptPro') : tw('send.authPrompt'),
           requireDeviceLock: true,
         });
         if (!auth.success) {
@@ -175,7 +177,7 @@ export function SendSheet({
       const code = error instanceof TransferError ? error.code : 'UNKNOWN';
       // Sem resposta da rede o envio pode ter chegado: guarda o assinado.
       if (code !== 'NETWORK_ERROR') signed.current = null;
-      setSendError(sendErrorMessage(error, recipient, assetName(asset), isPro));
+      setSendError(sendErrorMessage(error, recipient, assetName(asset), isPro, tw));
     } finally {
       setSending(false);
     }
@@ -187,7 +189,7 @@ export function SendSheet({
       onClose={onClose}
       title={title}
       icon="send"
-      pill={{ label: 'Para contatos do PigFi', dotColor: accent.base }}
+      pill={{ label: tw('send.pill'), dotColor: accent.base }}
       closable={!sending}
     >
       <ScrollView
@@ -226,30 +228,28 @@ export function SendSheet({
           />
         ) : step === 'review' && recipient && asset ? (
           <View style={styles.section}>
-            <Text style={styles.heading}>Revise antes de enviar</Text>
-            <SummaryCard rows={reviewRows(recipient, asset, amount, isPro, assetName, amountLabel)} />
+            <Text style={styles.heading}>{tw('send.reviewTitle')}</Text>
+            <SummaryCard rows={reviewRows(recipient, asset, amount, isPro, assetName, amountLabel, tw)} />
             <View style={styles.cautionRow}>
               <V2Icon name="info" size={14} color={V2Colors.warning} />
               <Text style={styles.cautionText}>
-                {isPro
-                  ? 'Confira o contato. Transferências não podem ser desfeitas.'
-                  : 'Confira o nome antes de confirmar. Envios não podem ser desfeitos.'}
+                {isPro ? tw('send.reviewCautionPro') : tw('send.reviewCaution')}
               </Text>
             </View>
             {sendError ? <SheetError message={sendError} /> : null}
             <View style={styles.actions}>
               <Button3D
-                label="Editar"
+                label={tw('send.edit')}
                 variant="glass"
                 onPress={() => setStep('amount')}
                 disabled={sending}
                 style={styles.editButton}
               />
               <Button3D
-                label={isPro ? 'Confirmar transferência' : 'Confirmar e enviar'}
+                label={isPro ? tw('send.confirmPro') : tw('send.confirm')}
                 onPress={confirm}
                 loading={sending}
-                loadingLabel="Enviando..."
+                loadingLabel={tw('send.sending')}
                 style={styles.confirmButton}
               />
             </View>
@@ -260,15 +260,18 @@ export function SendSheet({
               <V2Icon name="check" size={30} color={V2Colors.success} />
             </View>
             <Text style={styles.doneTitle}>
-              {isPro ? 'Transferência confirmada' : 'Envio confirmado'}
+              {isPro ? tw('send.doneTitlePro') : tw('send.doneTitle')}
             </Text>
             <Text style={styles.doneText}>
-              {`${amountLabel(asset, amount)} enviados para ${
-                recipient.verified ? `${recipient.displayName} (@${recipient.username})` : `@${recipient.username}`
-              }.`}
+              {tw('send.doneText', {
+                amount: amountLabel(asset, amount),
+                recipient: recipient.verified
+                  ? tw('send.recipientFull', { name: recipient.displayName, username: recipient.username })
+                  : `@${recipient.username}`,
+              })}
             </Text>
             {isPro && sentHash ? (
-              <Text style={styles.doneHash}>{`Tx ${sentHash.slice(0, 6)}…${sentHash.slice(-6)}`}</Text>
+              <Text style={styles.doneHash}>{tw('send.txHash', { hash: `${sentHash.slice(0, 6)}…${sentHash.slice(-6)}` })}</Text>
             ) : null}
           </View>
         ) : null}
@@ -282,30 +285,31 @@ function sendErrorMessage(
   recipient: ResolvedUsername,
   assetName: string,
   isPro: boolean,
+  tw: WalletT,
 ): string {
   const code = error instanceof TransferError ? error.code : 'UNKNOWN';
   switch (code) {
     case 'NETWORK_ERROR':
-      return NETWORK_ERROR;
+      return tw('send.errors.network');
     case 'INSUFFICIENT_BALANCE':
-      return INSUFFICIENT;
+      return tw('send.errors.insufficient');
     case 'INSUFFICIENT_XLM':
-      return 'Falta saldo para a taxa da rede.';
+      return tw('send.errors.fee');
     case 'NO_TRUSTLINE':
     case 'TRUSTLINE_LIMIT':
     case 'ACCOUNT_NOT_FOUND':
-      return receivesMessage(recipient, assetName, isPro);
+      return receivesMessage(recipient, assetName, isPro, tw);
     case 'SIGNING_CANCELLED':
-      return 'Envio cancelado. Nada foi enviado.';
+      return tw('send.errors.cancelled');
     default:
-      return 'Não foi possível enviar agora. Tente de novo.';
+      return tw('send.errors.generic');
   }
 }
 
-function receivesMessage(recipient: ResolvedUsername, assetName: string, isPro: boolean): string {
+function receivesMessage(recipient: ResolvedUsername, assetName: string, isPro: boolean, tw: WalletT): string {
   return isPro
-    ? `${shortName(recipient)} ainda não recebe ${assetName}. Use outro ativo.`
-    : `${shortName(recipient)} ainda não recebe ${assetName.toLowerCase()}. Use outra moeda.`;
+    ? tw('send.errors.notReceivingPro', { name: shortName(recipient), asset: assetName })
+    : tw('send.errors.notReceiving', { name: shortName(recipient), asset: assetName.toLowerCase() });
 }
 
 function reviewRows(
@@ -315,16 +319,17 @@ function reviewRows(
   isPro: boolean,
   assetName: (id: WalletAssetId) => string,
   amountLabel: (id: WalletAssetId, value: string) => string,
+  tw: WalletT,
 ): SummaryRow[] {
   const rows: SummaryRow[] = [
-    { label: 'Valor', value: amountLabel(asset, amount) },
-    { label: isPro ? 'Ativo' : 'Moeda', value: assetName(asset) },
-    { label: 'Para', value: recipient.displayName },
-    { label: 'Nome de usuário', value: `@${recipient.username}` },
+    { label: tw('send.rows.amount'), value: amountLabel(asset, amount) },
+    { label: isPro ? tw('send.rows.asset') : tw('send.rows.coin'), value: assetName(asset) },
+    { label: tw('send.rows.to'), value: recipient.displayName },
+    { label: tw('send.rows.username'), value: `@${recipient.username}` },
   ];
   if (isPro) {
-    rows.push({ label: 'Endereço', value: shortAddress(recipient.stellarAddress) });
-    rows.push({ label: 'Rede', value: 'Stellar' });
+    rows.push({ label: tw('send.rows.address'), value: shortAddress(recipient.stellarAddress) });
+    rows.push({ label: tw('send.rows.network'), value: 'Stellar' });
   }
   return rows;
 }
@@ -333,16 +338,15 @@ function reviewRows(
 
 function NeedUsername({ onCreate }: { onCreate: () => void }) {
   const accent = useAccent();
+  const { t: tw } = useTranslation('wallet');
   return (
     <View style={styles.center}>
       <View style={[styles.atSeal, { backgroundColor: accent.alpha(0.14), borderColor: accent.alpha(0.32) }]}>
         <V2Icon name="at" size={22} color={accent.light} />
       </View>
-      <Text style={styles.centerTitle}>Crie seu nome de usuário</Text>
-      <Text style={styles.centerText}>
-        Para enviar e receber de contatos do PigFi, você precisa de um nome de usuário.
-      </Text>
-      <Button3D label="Criar nome de usuário" onPress={onCreate} style={styles.centerButton} />
+      <Text style={styles.centerTitle}>{tw('send.needUsername.title')}</Text>
+      <Text style={styles.centerText}>{tw('send.needUsername.text')}</Text>
+      <Button3D label={tw('send.needUsername.cta')} onPress={onCreate} style={styles.centerButton} />
     </View>
   );
 }
@@ -359,6 +363,7 @@ interface WhoStepProps {
 
 function WhoStep({ accountId, myUsername, isPro, onChoose, onAddress }: WhoStepProps) {
   const accent = useAccent();
+  const { t: tw } = useTranslation('wallet');
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const contacts = useContactsStore((s) => s.byAccount[accountId]) ?? EMPTY_CONTACTS;
@@ -393,11 +398,11 @@ function WhoStep({ accountId, myUsername, isPro, onChoose, onAddress }: WhoStepP
           autoCorrect={false}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Buscar por nome de usuário"
+          placeholder={tw('send.who.placeholder')}
           placeholderTextColor={V2Colors.textTertiary}
           selectionColor={accent.base}
           style={[styles.searchInput, query ? styles.searchInputFilled : null]}
-          accessibilityLabel="Nome de usuário de quem vai receber"
+          accessibilityLabel={tw('send.who.a11y')}
           returnKeyType="search"
         />
         {searching ? <V2Spinner size={16} color={V2Colors.textSecondary} /> : null}
@@ -406,7 +411,7 @@ function WhoStep({ accountId, myUsername, isPro, onChoose, onAddress }: WhoStepP
       {!query ? (
         contacts.length > 0 ? (
           <>
-            <Text style={styles.groupTitle}>Seus contatos</Text>
+            <Text style={styles.groupTitle}>{tw('send.who.contacts')}</Text>
             <ListCard>
               {contacts.map((contact) => (
                 <ContactRow
@@ -420,16 +425,16 @@ function WhoStep({ accountId, myUsername, isPro, onChoose, onAddress }: WhoStepP
           </>
         ) : (
           <EmptyState
-            title="Você ainda não tem contatos"
-            text="Busque pelo nome de usuário de quem vai receber. Depois, é só salvar o contato."
+            title={tw('send.who.noContactsTitle')}
+            text={tw('send.who.noContactsText')}
           />
         )
       ) : found ? (
         found.username === myUsername ? (
-          <EmptyState title="Esse é o seu nome de usuário" text="Busque o @ de quem vai receber." />
+          <EmptyState title={tw('send.who.selfTitle')} text={tw('send.who.selfText')} />
         ) : (
           <>
-            <Text style={styles.groupTitle}>Resultado</Text>
+            <Text style={styles.groupTitle}>{tw('send.who.result')}</Text>
             <ListCard>
               <ContactRow
                 contact={found}
@@ -441,30 +446,27 @@ function WhoStep({ accountId, myUsername, isPro, onChoose, onAddress }: WhoStepP
                     accessibilityRole="button"
                     hitSlop={6}
                   >
-                    <Text style={styles.saveText}>{saved ? 'Salvo' : 'Salvar'}</Text>
+                    <Text style={styles.saveText}>{saved ? tw('send.who.saved') : tw('send.who.save')}</Text>
                   </Pressable>
                 }
               />
             </ListCard>
             {!found.verified ? (
-              <SheetNote>
-                Essa pessoa ainda não confirmou o nome no cadastro. Confira o nome de usuário antes de
-                enviar.
-              </SheetNote>
+              <SheetNote>{tw('send.who.unverified')}</SheetNote>
             ) : null}
             <Button3D
-              label={`Enviar para ${found.verified ? found.displayName : `@${found.username}`}`}
+              label={tw('send.who.sendTo', { name: found.verified ? found.displayName : `@${found.username}` })}
               onPress={() => onChoose(found)}
             />
           </>
         )
       ) : notFound ? (
         <EmptyState
-          title={`Ninguém usa @${name} no PigFi`}
-          text="Confira se digitou certo. Por enquanto, dá para enviar só para quem usa o PigFi."
+          title={tw('send.who.notFoundTitle', { username: name })}
+          text={tw('send.who.notFoundText')}
         />
       ) : failed ? (
-        <SheetError message={NETWORK_ERROR} />
+        <SheetError message={tw('send.errors.network')} />
       ) : null}
 
       {isPro ? (
@@ -474,7 +476,7 @@ function WhoStep({ accountId, myUsername, isPro, onChoose, onAddress }: WhoStepP
           accessibilityRole="button"
         >
           <V2Icon name="send" size={16} color={V2Colors.textSecondary} />
-          <Text style={styles.addressText}>Transferir para um endereço Stellar</Text>
+          <Text style={styles.addressText}>{tw('send.who.toAddress')}</Text>
           <V2Icon name="chevron-right" size={16} color={V2Colors.textSecondary} />
         </Pressable>
       ) : null}
@@ -582,6 +584,7 @@ function AmountStep({
   onReview,
 }: AmountStepProps) {
   const accent = useAccent();
+  const { t: tw } = useTranslation('wallet');
   const option = options.find((o) => o.id === asset) ?? null;
   const value = Number(amount) || 0;
   const receives = asset ? recipient.receives[asset] : false;
@@ -596,13 +599,13 @@ function AmountStep({
           contact={recipient}
           action={
             <Pressable onPress={onChangeRecipient} hitSlop={8} accessibilityRole="button">
-              <Text style={[styles.changeText, { color: accent.light }]}>Trocar</Text>
+              <Text style={[styles.changeText, { color: accent.light }]}>{tw('send.amount.change')}</Text>
             </Pressable>
           }
         />
       </View>
 
-      <FieldLabel>{isPro ? 'Ativo' : 'Moeda'}</FieldLabel>
+      <FieldLabel>{isPro ? tw('send.rows.asset') : tw('send.rows.coin')}</FieldLabel>
       <View style={styles.assetChips}>
         {options.map((o) => {
           const active = o.id === asset;
@@ -634,32 +637,30 @@ function AmountStep({
 
       {asset ? (
         <>
-          <FieldLabel>{`Valor em ${isPro ? asset : assetName(asset).toLowerCase()}`}</FieldLabel>
+          <FieldLabel>{tw('send.amount.valueIn', { asset: isPro ? asset : assetName(asset).toLowerCase() })}</FieldLabel>
           <AmountField
             value={amount}
             onChangeText={onAmount}
             prefix={asset === 'USDC' ? '$' : asset === 'EURC' ? '€' : <AssetIcon asset="XLM" size={22} round />}
-            accessibilityLabel="Valor do envio"
+            accessibilityLabel={tw('send.amount.a11y')}
           />
-          <SheetHint>{`Saldo disponível: ${amountLabel(asset, String(option?.spendable ?? 0))}`}</SheetHint>
+          <SheetHint>{tw('send.amount.available', { amount: amountLabel(asset, String(option?.spendable ?? 0)) })}</SheetHint>
           {!receives ? (
-            <SheetError message={receivesMessage(recipient, assetName(asset), isPro)} />
+            <SheetError message={receivesMessage(recipient, assetName(asset), isPro, tw)} />
           ) : insufficient ? (
-            <SheetError message={INSUFFICIENT} />
+            <SheetError message={tw('send.errors.insufficient')} />
           ) : (
             <SheetNote>
-              {isPro
-                ? 'Confira o contato. Transferências não podem ser desfeitas.'
-                : 'Confira para quem está enviando. Envios não podem ser desfeitos.'}
+              {isPro ? tw('send.reviewCautionPro') : tw('send.amount.caution')}
             </SheetNote>
           )}
         </>
       ) : (
-        <SheetError message="Você ainda não tem saldo para enviar." />
+        <SheetError message={tw('send.errors.noBalance')} />
       )}
 
       <Button3D
-        label={isPro ? 'Revisar transferência' : 'Revisar envio'}
+        label={isPro ? tw('send.amount.reviewPro') : tw('send.amount.review')}
         onPress={onReview}
         disabled={!ready}
       />

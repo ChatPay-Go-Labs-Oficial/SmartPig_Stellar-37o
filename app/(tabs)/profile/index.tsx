@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { useIsFocused } from "@react-navigation/native";
 import { Button3D, ListCard, SheetLink, V2Icon, V2Sheet } from "@/components/v2";
 import { ProfileHeader, type ProfileStat } from "@/components/profile/ProfileHeader";
 import { ProfileGroupTitle, ProfileRow } from "@/components/profile/ProfileRows";
 import { UsernameSheet } from "@/components/profile/UsernameSheet";
-import { kycStatusInfo } from "@/components/profile/kyc-status";
 import { V2Colors, V2Font } from "@/constants/theme-v2";
 import { levelProgress } from "@/constants/pig-levels";
 import { useScreenInsets } from "@/hooks/use-screen-insets";
@@ -16,11 +17,45 @@ import { useInvestedTotal } from "@/hooks/use-invested-total";
 import { useWalletTotal } from "@/hooks/use-wallet-total";
 import { useAuthStore } from "@/lib/stores/auth.store";
 import { useFirstName } from "@/hooks/use-first-name";
-import { useKycStatus } from "@/lib/queries/blindpay.queries";
+import { useKycTranslation } from "@/hooks/use-kyc-country";
+import { useKycSituation } from "@/hooks/use-kyc-situation";
+import { isRampCleared, type KycSituation } from "@/lib/kyc/situation";
 import { useExperienceProfile } from "@/lib/queries/experience.queries";
 import { useCurrentUser } from "@/lib/queries/users.queries";
 import { useAccent } from "@/hooks/use-accent";
 import { formatMonthYear, formatUsdV2 } from "@/lib/utils/format";
+
+/**
+ * Status da linha Verificação de identidade (Figma 46a a 46f), na cor da
+ * situação. Carregando ou sem resposta, só o título. A recusa sem reenvio é
+ * "Não aprovada" (46f).
+ */
+function kycRowStatus(
+  situation: KycSituation,
+  accentLight: string,
+):
+  | { key: Exclude<KycSituation["kind"], "loading" | "error"> | "final"; color: string }
+  | undefined {
+  switch (situation.kind) {
+    case "none":
+      return { key: "none", color: V2Colors.textSecondary };
+    case "incomplete":
+      return { key: "incomplete", color: accentLight };
+    case "review":
+      return { key: "review", color: V2Colors.warning };
+    case "approved":
+      return { key: "approved", color: V2Colors.success };
+    case "rejected":
+      return {
+        key: situation.rejection.type === "final" ? "final" : "rejected",
+        color: V2Colors.error,
+      };
+    case "info":
+      return { key: "info", color: V2Colors.warning };
+    default:
+      return undefined;
+  }
+}
 
 /** Valor em dólar da faixa de números; "≈" quando há moeda cotada. */
 function statValue(value: number | null, estimated: boolean): string | null {
@@ -40,33 +75,36 @@ export default function ProfileScreen() {
   const screenInsets = useScreenInsets();
   const firstName = useFirstName();
   const { isPro } = useTerms();
+  const { t } = useTranslation("profile");
   const { playClick } = useSound();
   const signOut = useSignOut();
 
   const walletAddress = useAuthStore((s) => s.walletAddress);
-  const contractId = useAuthStore((s) => s.contractId);
   const accountCreatedAt = useAuthStore((s) => s.accountCreatedAt);
 
-  const { data: kyc } = useKycStatus(contractId);
+  // Só consulta com a aba à vista: fora dela o cache basta.
+  const kyc = useKycSituation(useIsFocused());
+  const { t: tKyc } = useKycTranslation(kyc.country);
   const invested = useInvestedTotal();
   const wallet = useWalletTotal(walletAddress);
   // Mesmo total e mesmo porquinho da Home e da Evolução do porquinho.
   const level = levelProgress(invested.totalUsd);
   const experience = useExperienceProfile();
   const accent = useAccent();
+  const kycRow = kycRowStatus(kyc.situation, accent.light);
   const username = useCurrentUser().data?.username ?? null;
   const [showUsernameSheet, setShowUsernameSheet] = useState(false);
 
-  const verified = kyc?.kycStatus === "APPROVED" || kyc?.kycStatus === "APPROVED_RFI";
+  const verified = isRampCleared(kyc.situation);
   const stats: ProfileStat[] = [
     {
       value: invested.valuationUnavailable
         ? null
         : statValue(invested.totalUsd, invested.usesMarketPricing),
-      label: "Guardado",
+      label: t("screen.statSaved"),
       icon: "piggy",
     },
-    { value: statValue(wallet.totalUsd, wallet.estimated), label: "Na carteira", icon: "wallet" },
+    { value: statValue(wallet.totalUsd, wallet.estimated), label: t("screen.statWallet"), icon: "wallet" },
   ];
 
   const [showLogoutSheet, setShowLogoutSheet] = useState(false);
@@ -94,7 +132,7 @@ export default function ProfileScreen() {
       >
         <ProfileHeader
           paddingTop={screenInsets.top + screenInsets.topGap}
-          name={firstName ?? "Seu cofrinho"}
+          name={firstName ?? t("screen.fallbackName")}
           username={username}
           verified={verified}
           level={level}
@@ -107,38 +145,45 @@ export default function ProfileScreen() {
         />
 
         <View style={styles.content}>
-          <ProfileGroupTitle title="Conta" />
+          <ProfileGroupTitle title={t("screen.groupAccount")} />
           <ListCard style={styles.group}>
             {/* Figma 38i: com o @ criado, ele aparece na cor do app. */}
             <ProfileRow
               icon="at"
-              title="Nome de usuário"
+              title={t("screen.username")}
               status={username ? { label: `@${username}`, color: accent.light } : undefined}
-              value={username ? undefined : "Criar"}
+              value={username ? undefined : t("screen.usernameCreate")}
               onPress={() => setShowUsernameSheet(true)}
             />
-            {/* Sem cadastro no Pix (sem verificação), a linha não aparece. */}
-            {kyc ? (
-              <ProfileRow
-                icon="shield"
-                title="Verificação de identidade"
-                status={kycStatusInfo(kyc)}
-                onPress={() => router.push("/profile/verification")}
-              />
-            ) : null}
+            {/* Sempre à vista (46a a 46f): sem cadastro, ou com ele pela
+                metade, leva ao cadastro; senão, à Sua verificação. */}
+            <ProfileRow
+              icon="shield"
+              title={tKyc("status.profile.title")}
+              status={
+                kycRow ? { label: tKyc(`status.profile.${kycRow.key}`), color: kycRow.color } : undefined
+              }
+              onPress={() =>
+                router.push(
+                  kyc.situation.kind === "none" || kyc.situation.kind === "incomplete"
+                    ? "/kyc"
+                    : "/verification",
+                )
+              }
+            />
           </ListCard>
 
-          <ProfileGroupTitle title="App" />
+          <ProfileGroupTitle title={t("screen.groupApp")} />
           <ListCard style={styles.group}>
             <ProfileRow
               icon="settings"
-              title="Preferências"
+              title={t("screen.preferences")}
               value={isPro ? "Pro" : "Lite"}
               onPress={() => router.push("/profile/preferences")}
             />
           </ListCard>
           <ListCard style={styles.group}>
-            <ProfileRow icon="user" title="Gerenciar conta" onPress={() => router.push("/profile/account")} />
+            <ProfileRow icon="user" title={t("screen.manageAccount")} onPress={() => router.push("/profile/account")} />
           </ListCard>
 
           <Pressable
@@ -150,7 +195,7 @@ export default function ProfileScreen() {
             accessibilityRole="button"
           >
             <V2Icon name="logout" size={18} color={V2Colors.textSecondary} />
-            <Text style={styles.logoutText}>Sair</Text>
+            <Text style={styles.logoutText}>{t("screen.signOut")}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -165,22 +210,20 @@ export default function ProfileScreen() {
       <V2Sheet
         visible={showLogoutSheet}
         onClose={() => setShowLogoutSheet(false)}
-        title="Sair da conta"
+        title={t("screen.signOutTitle")}
         icon="logout"
         closable={!signingOut}
       >
         <View style={styles.logoutBody}>
-          <Text style={styles.logoutDescription}>
-            Tem certeza que deseja sair? Você precisará reconectar sua carteira.
-          </Text>
+          <Text style={styles.logoutDescription}>{t("screen.signOutText")}</Text>
           <Button3D
-            label="Sair"
+            label={t("screen.signOut")}
             onPress={handleConfirmLogout}
             loading={signingOut}
-            loadingLabel="Saindo..."
+            loadingLabel={t("screen.signingOut")}
           />
           <SheetLink
-            label="Cancelar"
+            label={t("screen.cancel")}
             onPress={() => setShowLogoutSheet(false)}
             disabled={signingOut}
           />

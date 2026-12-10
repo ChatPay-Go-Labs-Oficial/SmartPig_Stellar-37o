@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
+import { FitText } from './FitText';
 import { V2Icon } from './V2Icon';
 
 interface StepHeaderProps {
@@ -12,16 +13,19 @@ interface StepHeaderProps {
   label?: string;
   /** Avanço da barra, de 0 a 1. */
   progress?: number;
+  /** Sem a barra: só o rótulo (Sua verificação, 43a). */
+  hideTrack?: boolean;
   /** Sem ele o voltar fica invisível. */
   onBack?: () => void;
-  onClose: () => void;
+  /** Sem ele não há X: só o voltar (Sua verificação, 43a). */
+  onClose?: () => void;
 }
 
 /**
  * Cabeçalho de fluxo em etapas (Figma "cabeçalho", cadastro Pix): voltar,
  * progresso e fechar.
  */
-export function StepHeader({ label, progress = 0, onBack, onClose }: StepHeaderProps) {
+export function StepHeader({ label, progress = 0, hideTrack, onBack, onClose }: StepHeaderProps) {
   const { t } = useTranslation();
   const accent = useAccent();
   const fill = Math.min(1, Math.max(0, progress));
@@ -46,25 +50,28 @@ export function StepHeader({ label, progress = 0, onBack, onClose }: StepHeaderP
         accessibilityElementsHidden={!label}
         importantForAccessibility={label ? 'auto' : 'no-hide-descendants'}
       >
-        {/* Em tela estreita ou com a fonte do sistema maior, quebra em vez de
-            cortar ("Etapa 2 de 3 · Documento e selfie" pede 201 na fonte padrão). */}
-        <Text style={styles.label} numberOfLines={2}>
-          {label}
-        </Text>
-        <View style={styles.track}>
-          <View style={[styles.fill, { width: `${fill * 100}%`, backgroundColor: accent.base }]} />
-        </View>
+        {/* Em tela estreita ou com a fonte do sistema maior, diminui e, se não
+            der, quebra a linha: nunca cortado ("Etapa 2 de 3 · Documento e
+            selfie" pede 201 na fonte padrão). */}
+        <FitText style={styles.label}>{label}</FitText>
+        {hideTrack ? null : (
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${fill * 100}%`, backgroundColor: accent.base }]} />
+          </View>
+        )}
       </View>
 
-      <Pressable
-        onPress={onClose}
-        style={styles.button}
-        accessibilityRole="button"
-        accessibilityLabel={t('actions.close')}
-        hitSlop={8}
-      >
-        <V2Icon name="x" size={20} color={V2Colors.text} />
-      </Pressable>
+      {onClose ? (
+        <Pressable
+          onPress={onClose}
+          style={styles.button}
+          accessibilityRole="button"
+          accessibilityLabel={t('actions.close')}
+          hitSlop={8}
+        >
+          <V2Icon name="x" size={20} color={V2Colors.text} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

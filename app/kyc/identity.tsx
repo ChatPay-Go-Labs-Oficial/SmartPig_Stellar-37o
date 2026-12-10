@@ -1,56 +1,83 @@
 import { useRef, useState } from 'react';
-import type { TextInput } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { router } from 'expo-router';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2TextField } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
+import { LINK_HIT_SLOP } from '@/components/kyc/KycScreenParts';
+import { V2Font } from '@/constants/theme-v2';
+import { useAccent } from '@/hooks/use-accent';
 import { useKeyboardOnArrival, useKycResumePoint } from '@/hooks/use-kyc-flow';
+import { checkCurpName } from '@/lib/kyc/mx-name';
+import { useFinishResendItem, useKycResend } from '@/lib/kyc/resend';
 import {
   BIRTH_DATE_LENGTH,
-  CPF_LENGTH,
+  TAX_ID_LENGTH,
   checkBirthDate,
-  formatCpf,
   formatDateBR,
-  isValidCpf,
+  formatTaxId,
+  isValidTaxId,
+  normalizeTaxId,
   onlyDigits,
+  taxIdComplete as isTaxIdComplete,
 } from '@/lib/kyc/validation';
-import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
+import { draftNameParts, useKycDraftStore } from '@/lib/stores/kyc-draft.store';
+
+/** Tamanho do campo com a máscara: 000.000.000-00, 00-00000000-0 e 1.020.304.050. */
+const TAX_ID_MAX_LENGTH = { BR: 14, MX: 18, AR: 13, CO: 13 } as const;
 
 /**
- * Seus dados, passo 2: CPF e data de nascimento (40c). O CPF é conferido pelos
- * dígitos verificadores assim que tem os 11 números (40h), e a idade antes de
- * seguir (40l): menor de 18 não continua.
+ * Seus dados, passo 2: CPF e data de nascimento (40c); no México a CURP, na
+ * Argentina o CUIL, na Colômbia o número da cédula. A identificação é
+ * conferida pelo dígito verificador assim que está completa (40h), e a idade
+ * antes de seguir (40l): menor de 18 não continua. A cédula não tem dígito
+ * verificador nem tamanho fixo: de 3 a 10 números.
+ *
+ * No reenvio do número recusado (43s), o campo abre em foco e o "Continuar"
+ * segue para o próximo item, sem passar pelo endereço.
+ *
+ * No México, a CURP certa também precisa conferir com o nome (40x): sem isso,
+ * o parceiro recusa o nome na Receita (SAT). "Corrigir meu nome" abre o nome
+ * e volta para cá.
  */
 export default function KycIdentityScreen() {
-  const { t } = useTranslation(['kyc', 'common']);
+  const { t, country } = useKycTranslation();
+  const accent = useAccent();
+  const taxIdLength = TAX_ID_LENGTH[country];
   const draft = useKycDraftStore((s) => s.draft);
   const update = useKycDraftStore((s) => s.update);
-  useKycResumePoint('identity');
+  const resend = useKycResend();
+  const finishResend = useFinishResendItem();
+  useKycResumePoint(resend ? null : 'identity');
 
   const birthDateRef = useRef<TextInput>(null);
   const [initialFocus] = useState(() =>
-    draft.cpf.length < CPF_LENGTH
-      ? 'cpf'
+    resend || draft.taxId.length < taxIdLength
+      ? 'taxId'
       : draft.birthDate.length < BIRTH_DATE_LENGTH
         ? 'birthDate'
         : null,
   );
   useKeyboardOnArrival(initialFocus !== null);
 
-  const cpfComplete = draft.cpf.length === CPF_LENGTH;
-  const cpfValid = cpfComplete && isValidCpf(draft.cpf);
+  const taxIdComplete = isTaxIdComplete(country, draft.taxId);
+  const taxIdValid = taxIdComplete && isValidTaxId(country, draft.taxId);
+  const nameCheck =
+    country === 'MX' && taxIdValid ? checkCurpName(draft.taxId, draftNameParts(draft)) : 'ok';
   const birthDateComplete = draft.birthDate.length === BIRTH_DATE_LENGTH;
   const birthDateProblem = birthDateComplete ? checkBirthDate(draft.birthDate) : null;
-  const valid = cpfValid && birthDateComplete && birthDateProblem === null;
+  const valid =
+    taxIdValid && nameCheck === 'ok' && birthDateComplete && birthDateProblem === null;
 
-  function changeCpf(text: string) {
-    const cpf = onlyDigits(text).slice(0, CPF_LENGTH);
-    update({ cpf });
-    // CPF completo e certo: o foco segue para a data.
+  function changeTaxId(text: string) {
+    const taxId = normalizeTaxId(country, text);
+    update({ taxId });
+    // Completo e certo: o foco segue para a data.
     if (
-      cpf !== draft.cpf &&
-      cpf.length === CPF_LENGTH &&
-      isValidCpf(cpf) &&
+      taxId !== draft.taxId &&
+      taxId.length === taxIdLength &&
+      isValidTaxId(country, taxId) &&
+      (country !== 'MX' || checkCurpName(taxId, draftNameParts(draft)) === 'ok') &&
       draft.birthDate.length < BIRTH_DATE_LENGTH
     ) {
       birthDateRef.current?.focus();
@@ -59,12 +86,26 @@ export default function KycIdentityScreen() {
 
   function submit() {
     if (!valid) return;
-    router.push('/kyc/cep');
+    if (resend) {
+      finishResend();
+      return;
+    }
+    if (country === 'BR') {
+      router.push('/kyc/cep');
+      return;
+    }
+    // Fora do Brasil não há busca pelo código postal: o endereço é digitado.
+    if (draft.addressSource !== 'manual') update({ addressSource: 'manual' });
+    router.push('/kyc/address');
   }
 
   return (
     <KycScreen
-      progress={{ stage: 'data', step: 2 }}
+      progress={
+        resend
+          ? { label: t('resend.taxId'), fraction: resend.fraction }
+          : { stage: 'data', step: 2 }
+      }
       onBack={() => router.back()}
       title={t('identity.title')}
       subtitle={t('identity.subtitle')}
@@ -74,15 +115,39 @@ export default function KycIdentityScreen() {
     >
       <V2TextField
         label={t('identity.cpf')}
-        value={formatCpf(draft.cpf)}
-        onChangeText={changeCpf}
-        error={cpfComplete && !cpfValid ? t('identity.cpfInvalid') : null}
+        value={formatTaxId(country, draft.taxId)}
+        onChangeText={changeTaxId}
+        error={
+          taxIdComplete && !taxIdValid
+            ? t('identity.cpfInvalid')
+            : nameCheck === 'missingSecondLastName'
+              ? t('identity.nameMismatchSecond')
+              : nameCheck === 'mismatch'
+                ? t('identity.nameMismatch')
+                : null
+        }
         placeholder={t('identity.cpfPlaceholder')}
-        autoFocus={initialFocus === 'cpf'}
-        keyboardType="number-pad"
+        autoFocus={initialFocus === 'taxId'}
+        // A CURP tem letras.
+        keyboardType={country === 'MX' ? 'default' : 'number-pad'}
+        autoCapitalize={country === 'MX' ? 'characters' : 'none'}
+        autoCorrect={false}
         autoComplete="off"
-        maxLength={14}
+        maxLength={TAX_ID_MAX_LENGTH[country]}
       />
+      {nameCheck !== 'ok' ? (
+        <View style={styles.fixName}>
+          <Pressable
+            onPress={() => router.push({ pathname: '/kyc/name', params: { fromCurp: '1' } })}
+            accessibilityRole="button"
+            hitSlop={LINK_HIT_SLOP}
+          >
+            <Text style={[styles.fixNameText, { color: accent.light }]}>
+              {t('identity.fixName')}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
       <V2TextField
         ref={birthDateRef}
         label={t('identity.birthDate')}
@@ -110,3 +175,15 @@ export default function KycIdentityScreen() {
     </KycScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  // O link fica logo abaixo do erro do campo (40x): 6 de distância, não os 18 entre os campos.
+  fixName: {
+    alignItems: 'flex-start',
+    marginTop: -12,
+  },
+  fixNameText: {
+    fontFamily: V2Font.bold,
+    fontSize: 13,
+  },
+});

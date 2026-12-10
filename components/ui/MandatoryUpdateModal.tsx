@@ -1,4 +1,5 @@
 import { Linking, Modal } from "react-native";
+import { useTranslation } from "react-i18next";
 import { EntryBlockScreen } from "@/components/entry/EntryBlockScreen";
 
 interface MandatoryUpdateModalProps {
@@ -7,6 +8,7 @@ interface MandatoryUpdateModalProps {
 
 /** Atualização obrigatória (Figma 12c): bloqueia o app até atualizar. */
 export function MandatoryUpdateModal({ storeUrl }: MandatoryUpdateModalProps) {
+  const { t } = useTranslation("common");
   return (
     <Modal
       visible
@@ -18,9 +20,9 @@ export function MandatoryUpdateModal({ storeUrl }: MandatoryUpdateModalProps) {
     >
       <EntryBlockScreen
         icon="download"
-        title="Atualize o PigFi"
-        text="Uma nova versão obrigatória está disponível. Atualize para continuar usando o app."
-        primary={{ label: "Atualizar agora", onPress: () => Linking.openURL(storeUrl) }}
+        title={t("update.title")}
+        text={t("update.text")}
+        primary={{ label: t("update.now"), onPress: () => Linking.openURL(storeUrl) }}
       />
     </Modal>
   );

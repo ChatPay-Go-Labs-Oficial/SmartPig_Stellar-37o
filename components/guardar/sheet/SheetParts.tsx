@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -15,7 +16,8 @@ import Animated, {
 import { V2Colors, V2Font, V2Radius, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { Button3D, V2Icon, V2Spinner } from '@/components/v2';
-import { PENDING_CHECKING } from './operation-copy';
+import { currentFormatLocale, decimalSeparator } from '@/lib/i18n/format';
+import { pendingChecking } from './operation-copy';
 
 // Peças comuns dos sheets de Guardar e Tirar (Figma "Guardar · Guardar",
 // "Tirar USDC" e "Tirar euro/cripto").
@@ -40,6 +42,8 @@ interface AmountFieldProps {
   /** Casas aceitas na digitação (7 na Stellar). */
   decimals?: number;
   editable?: boolean;
+  /** "0,00" nos porquinhos ("0.00" no México); "0.00" no dólar do Depositar (Figma 50b). */
+  placeholder?: string;
   accessibilityLabel: string;
 }
 
@@ -56,6 +60,7 @@ export function AmountField({
   prefix,
   decimals = 7,
   editable = true,
+  placeholder = `0${decimalSeparator(currentFormatLocale())}00`,
   accessibilityLabel,
 }: AmountFieldProps) {
   const accent = useAccent();
@@ -77,7 +82,7 @@ export function AmountField({
         value={value}
         onChangeText={(text) => onChangeText(sanitizeAmount(text, decimals))}
         keyboardType="decimal-pad"
-        placeholder="0,00"
+        placeholder={placeholder}
         placeholderTextColor="rgba(255,255,255,0.2)"
         selectionColor={accent.base}
         editable={editable}
@@ -182,11 +187,12 @@ export function SheetFieldWarning({ message }: { message: string }) {
 
 /** "Cerca de $0.71 por ano": o valor em verde no meio da frase. */
 export function YieldHint({ value }: { value: string }) {
+  const { t } = useTranslation('guardar');
   return (
     <View style={styles.yieldRow}>
-      <Text style={styles.yieldText}>Cerca de</Text>
+      <Text style={styles.yieldText}>{t('sheet.yieldStart')}</Text>
       <Text style={styles.yieldValue}>{value}</Text>
-      <Text style={styles.yieldText}>por ano</Text>
+      <Text style={styles.yieldText}>{t('sheet.yieldEnd')}</Text>
     </View>
   );
 }
@@ -216,17 +222,27 @@ export function SheetWarning({ message, icon = 'alert' }: { message: string; ico
   );
 }
 
+/** Aviso verde do sheet: o passo extra aprovado, na confirmação com a forma nova (52m). */
+export function SheetPositive({ message }: { message: string }) {
+  return (
+    <View style={[styles.notice, styles.noticePositive]} accessibilityRole="alert">
+      <V2Icon name="check" size={18} color={V2Colors.success} />
+      <Text style={styles.noticeText}>{message}</Text>
+    </View>
+  );
+}
+
 // ─── Status ──────────────────────────────────────────────────────────────────
 
 /** Etapa em andamento (Figma 08c–08e): spinner, título e explicação. */
-export function SheetProgress({ title, caption }: { title: string; caption: string }) {
+export function SheetProgress({ title, caption }: { title: string; caption?: string }) {
   // No Android a região viva lê a troca de etapa; no iOS, o anúncio.
-  useAnnounce(`${title} ${caption}`);
+  useAnnounce(caption ? `${title} ${caption}` : title);
   return (
     <View style={styles.status} accessibilityLiveRegion="polite">
       <V2Spinner size={32} />
       <Text style={styles.statusTitle}>{title}</Text>
-      <Text style={styles.statusCaption}>{caption}</Text>
+      {caption ? <Text style={styles.statusCaption}>{caption}</Text> : null}
     </View>
   );
 }
@@ -335,7 +351,7 @@ export function SheetPending({
       {checking ? (
         <View style={styles.checkingRow}>
           <V2Spinner size={16} />
-          <Text style={styles.checkingText}>{PENDING_CHECKING}</Text>
+          <Text style={styles.checkingText}>{pendingChecking()}</Text>
         </View>
       ) : note ? (
         <Text style={styles.pendingNote}>{note}</Text>
@@ -361,9 +377,23 @@ export function SheetNote({ children }: { children: React.ReactNode }) {
 
 // ─── Passo de revisão (Tirar euro/cripto, Figma 16a–16o) ────────────────────
 
-/** Trilho "Passo 1 de 2 · Valor". */
-export function StepProgress({ step, total, label }: { step: number; total: number; label: string }) {
+/**
+ * Trilho "Passo 1 de 2 · Valor". `caption` troca a linha inteira: o texto
+ * traduzido do Depositar ("Paso 1 de 3 · Monto").
+ */
+export function StepProgress({
+  step,
+  total,
+  label,
+  caption,
+}: {
+  step: number;
+  total: number;
+  label: string;
+  caption?: string;
+}) {
   const accent = useAccent();
+  const { t } = useTranslation('guardar');
   return (
     <View style={styles.steps}>
       <View style={styles.stepsTrack}>
@@ -374,7 +404,7 @@ export function StepProgress({ step, total, label }: { step: number; total: numb
           />
         ))}
       </View>
-      <Text style={styles.stepsLabel}>{`Passo ${step} de ${total} · ${label}`}</Text>
+      <Text style={styles.stepsLabel}>{caption ?? t('sheet.step', { step, total, label })}</Text>
     </View>
   );
 }
@@ -383,6 +413,8 @@ export interface SummaryRow {
   label: string;
   value: string;
   highlight?: boolean;
+  /** A linha abre uma subtela ("Câmbio e taxas ›", Figma 50f). */
+  onPress?: () => void;
 }
 
 /** Resumo em linhas ("Você recebe  1.0000000 XLM"). */
@@ -392,19 +424,27 @@ export function SummaryCard({ rows }: { rows: readonly SummaryRow[] }) {
       {rows.map((row, i) => (
         <View key={row.label}>
           {i > 0 && <View style={styles.summaryDivider} />}
-          <View style={styles.summaryRow}>
+          <Pressable
+            onPress={row.onPress}
+            disabled={!row.onPress}
+            style={({ pressed }) => [styles.summaryRow, pressed && styles.linkPressed]}
+            accessibilityRole={row.onPress ? 'button' : undefined}
+          >
             <Text style={styles.summaryLabel} numberOfLines={2}>
               {row.label}
             </Text>
-            <Text
-              style={[styles.summaryValue, row.highlight && styles.summaryValueHighlight]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
-            >
-              {row.value}
-            </Text>
-          </View>
+            <View style={styles.summaryValueRow}>
+              <Text
+                style={[styles.summaryValue, row.highlight && styles.summaryValueHighlight]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                {row.value}
+              </Text>
+              {row.onPress ? <V2Icon name="chevron-right" size={14} color={V2Colors.text} /> : null}
+            </View>
+          </Pressable>
         </View>
       ))}
     </View>
@@ -532,6 +572,10 @@ const styles = StyleSheet.create({
     backgroundColor: withAlpha(V2Colors.warning, 0.1),
     borderColor: withAlpha(V2Colors.warning, 0.3),
   },
+  noticePositive: {
+    backgroundColor: withAlpha(V2Colors.success, 0.1),
+    borderColor: withAlpha(V2Colors.success, 0.3),
+  },
   noticeText: {
     flex: 1,
     fontFamily: V2Font.medium,
@@ -597,9 +641,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: V2Colors.textSecondary,
   },
-  summaryValue: {
+  summaryValueRow: {
     flexShrink: 0,
     maxWidth: '60%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  summaryValue: {
+    flexShrink: 1,
     fontFamily: V2Font.black,
     fontSize: 16,
     color: V2Colors.onPrimary,

@@ -53,10 +53,11 @@ New screens use `components/v2` (exported from `components/v2/index.ts`), with t
 
 | Component | Contract |
 | --- | --- |
-| `Button3D` | 3D key with no press-down animation; sizes include `card` (16 text) for buttons inside cards and scenes; the label shrinks down to 80% when it does not fit, instead of being cut |
+| `Button3D` | 3D key with no press-down animation; sizes include `card` (16 text) for buttons inside cards and scenes; the label shrinks down to 80% when it does not fit; below that it is still cut, on a single line (to never cut, `FitText`) |
 | `V2Sheet` | Default bottom sheet for V2 screens |
-| `StepHeader` | Step header: back, close, step name and progress bar; the name wraps to two lines instead of being cut |
-| `V2TextField`, `V2SelectField` | Text field with label, helper and error, and a select field that opens a list. With `FieldRevealContext`, the screen scrolls the focused field above the footer |
+| `StepHeader` | Step header: back, close, step name and progress bar; the name uses `FitText` |
+| `V2TextField`, `V2SelectField` | Text field with label, helper and error, and a select field that opens a list. With `FieldRevealContext`, the screen scrolls the focused field above the footer. The chosen value uses `FitText` |
+| `FitText` | Text that is never cut or ellipsized: on one line, it shrinks down to 80% to fit; if it still does not fit, it goes back to full size and wraps. For text whose length changes with the language or the device font size |
 | `BottomBar` | Footer with the main button and the fade over the end of the scroll (`BOTTOM_BAR_FADE`) |
 | `V2Dialog` | V2 dialog with title, text and buttons; tapping outside and Android back close it |
 | `V2Switch` | On/off row in the Profile list pattern (optional icon seal, label, one-line caption, key on the right), used inside a `ListCard`; the whole row is the touch target. Figma `v2/Interruptor` and `v2/Chave`. Not the native Switch, so it looks the same on iOS and Android |
@@ -67,11 +68,17 @@ New screens use `components/v2` (exported from `components/v2/index.ts`), with t
 | `components/v2/lesson` | Lesson: frame, steps, questions, completions and each screen's visuals |
 | `components/profile/UsernameSheet`, `components/wallet/SendSheet` | @ creation and sending by @, on `V2Sheet`, reusing the Save sheet parts (amount field, notices and summary) |
 | `components/guardar` | Piggies: `PiggyCard` (including locked and pending steps), `PiggySections` ("Pra liberar") and the `PiggyUnlockScene` scene |
-| `components/kyc` | Pix sign-up: `KycScreen` (screen frame with step header, scrolling to the focused field and a footer that follows the keyboard through `hooks/use-keyboard-height.tsx`), `KycStages`, `KycPickerScreen` (searchable list), `CameraFrame`, `DocumentArt`, `KycChecklist` and `KycNotice` |
+| `components/kyc` | Sign-up: `KycScreen` (screen frame with step header, scrolling to the focused field and a footer that follows the keyboard through `hooks/use-keyboard-height.tsx`), `KycStages`, `KycPickerScreen` (searchable list), `CameraFrame`, `DocumentArt`, `KycChecklist`, `KycNotice`, `KycFileField` (photo or PDF, uploaded when picked) and `KycRadioList` (single choice); in Sua verificação, `KycSituationCard` (Wallet card and Home row), `KycTimeline` (progress), `KycRejectionParts` and `KycRfiParts` |
+| `components/country` | Country and language: `LocaleScreen` (screen frame), `ChoiceOption`, `CountryFlag` (Figma flags as SVG), `LanguageChip` and `BackNotice` ("De volta", at the top of the Wallet) |
+| `components/wallet/PixRampSheet` | Entry to Depositar and Sacar: with the sign-up approved, it opens the country's; without it, the country's method locked with the sign-up status and the next step |
+| `components/wallet/deposit` | Depositar: `DepositSheet` (amount, quote, each method's instructions and tracking), `DepositParts` (screen parts and the status badge following the color rule) and `BankPageModal` (the PSE bank page inside the app) |
+| `components/wallet/withdraw` | Sacar: `WithdrawSheet` and `WithdrawMethodSheet` (in Pro, the country's method or another wallet) |
+| `components/wallet/RouteCompare` | Mexico's two methods side by side |
+| `components/extra-step` | Mexico's extra step: `ExtraStepParts`, shaped like the sign-up parts (step header, badge, numbered rows and note) |
 
 Celebration scenes (`LevelUpScene`, `PiggyUnlockScene`) are mounted in the tabs layout and requested through an in-memory store; they use `Confetti` and take the full screen (`Dimensions.get('screen')`) so the Modal does not jump on Android.
 
-Copy that differs between Lite and Pro comes from `lib/copy/terms.ts`; Lite uses no crypto terms. New copy goes through i18next (`useTranslation`, `lib/i18n/locales`), with typed keys.
+All app copy goes through i18next (`useTranslation`, `lib/i18n/locales`), with typed keys, in Brazilian Portuguese and Spanish; outside components, `i18next.t` with the namespace, read at the moment of use. Copy that differs between Lite and Pro comes from `lib/copy/terms.ts`, which reads the language's file; Lite uses no crypto terms. In the sign-up, what changes per country lives in `kyc-mx`, `kyc-ar` and `kyc-co`, read together with `kyc` by `useKycTranslation`. Depositar and Sacar live in `ramp`, and Mexico's extra step in `extra-step`. The dollar follows Figma ("$1,234.56") in any language; percentages and dates follow the language and the country (`lib/i18n/format.ts`), and the zero in amount fields follows the language's decimal separator ("0,00" or "0.00"). The sheets' "Close" and "Back" (`V2Sheet`) follow the language for screen readers. Text is never cut: whatever may not fit uses `FitText`.
 
 ## Interaction and feedback
 

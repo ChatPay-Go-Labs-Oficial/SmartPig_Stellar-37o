@@ -9,6 +9,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { useTranslation } from "react-i18next";
 import {
   Colors,
   Accent,
@@ -22,6 +23,16 @@ import { PressableScale } from "./PressableScale";
 import { KycStatusBadge } from "./KycStatusBadge";
 import { useTerms } from "@/hooks/use-terms";
 import { usePixRampGate } from "@/hooks/use-pix-ramp-gate";
+import type { PayoutMethod } from "@/lib/api/ramp";
+import type { KycCountry } from "@/lib/kyc/country";
+
+/** A forma do saque de cada país, com os nomes do seletor novo (51o). */
+const PAYOUT_CONTEXT: Record<KycCountry, Exclude<PayoutMethod, "pix"> | undefined> = {
+  BR: undefined,
+  MX: "spei",
+  AR: "transfers",
+  CO: "ach_cop",
+};
 
 interface RampMethodSelectorProps {
   visible: boolean;
@@ -45,8 +56,12 @@ export function RampMethodSelector({
   onSelectTransfer,
 }: RampMethodSelectorProps) {
   const { t, isPro } = useTerms();
+  const { t: tRamp } = useTranslation("ramp");
+  const { t: tm } = useTranslation("modals");
   const isDeposit = type === "deposit";
   const pixGate = usePixRampGate(visible);
+  // No saque, a forma do país do cadastro: Pix no Brasil, SPEI no México...
+  const payoutContext = PAYOUT_CONTEXT[pixGate.country];
   const isLoading = pixGate.isLoading;
   const kycStatus = pixGate.kycStatus;
 
@@ -89,7 +104,7 @@ export function RampMethodSelector({
               />
             </LinearGradient>
             <Text style={styles.headerTitle}>
-              {isDeposit ? "Depositar fundos" : "Sacar fundos"}
+              {isDeposit ? tm("method.depositTitle") : tm("method.withdrawTitle")}
             </Text>
             <Pressable onPress={onClose} hitSlop={12} style={styles.closeBtn}>
               <MaterialIcons
@@ -113,7 +128,7 @@ export function RampMethodSelector({
                 </View>
                 <View style={styles.optionText}>
                   <Text style={styles.optionLabel}>
-                    {isDeposit ? "Investir no porquinho" : "Sacar do porquinho"}
+                    {isDeposit ? tm("method.vaultDeposit") : tm("method.vaultWithdraw")}
                   </Text>
                   <Text style={styles.optionDesc}>
                     {isDeposit
@@ -138,21 +153,29 @@ export function RampMethodSelector({
                 ]}
               >
                 <View style={styles.optionIconWrap}>
-                  <MaterialIcons name="pix" size={22} color={Accent.primary} />
+                  <MaterialIcons
+                    name={isDeposit || !payoutContext ? "pix" : "account-balance"}
+                    size={22}
+                    color={Accent.primary}
+                  />
                 </View>
                 <View style={styles.optionText}>
                   <View style={styles.optionLabelRow}>
-                    <Text style={styles.optionLabel}>PIX (BRL)</Text>
+                    <Text style={styles.optionLabel}>
+                      {isDeposit
+                        ? tm("method.pix")
+                        : tRamp("withdraw.method.label", { context: payoutContext })}
+                    </Text>
                     <KycStatusBadge status={kycStatus} />
                   </View>
                   <Text style={styles.optionDesc}>
                     {kycStatus === "REJECTED"
-                      ? "Verificação recusada — toque para reenviar seus documentos"
+                      ? tm("method.kycRejected")
                       : kycStatus === "VERIFYING"
-                        ? "Verificação em análise. Avisamos assim que sair o resultado"
+                        ? tm("method.kycVerifying")
                         : isDeposit
-                          ? "Deposite via Pix em reais"
-                          : "Receba na sua conta via Pix"}
+                          ? tm("method.pixText")
+                          : tRamp("withdraw.method.description", { context: payoutContext })}
                   </Text>
                 </View>
                 {isLoading ? (
@@ -183,10 +206,10 @@ export function RampMethodSelector({
                   </View>
                   <View style={styles.optionText}>
                     <Text style={styles.optionLabel}>
-                      Transferir para outra carteira
+                      {tm("method.transferTitle")}
                     </Text>
                     <Text style={styles.optionDesc}>
-                      Envie USDC para outro endereço da rede
+                      {tm("method.transferText")}
                     </Text>
                   </View>
                   <MaterialIcons

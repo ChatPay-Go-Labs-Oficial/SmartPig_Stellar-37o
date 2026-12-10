@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
 import Animated, {
   interpolate,
   interpolateColor,
@@ -62,6 +63,7 @@ export const PiggyCard = memo(function PiggyCard({
 }: PiggyCardProps) {
   const accent = useAccent();
   const { t, p, mode } = useTerms();
+  const { t: tg } = useTranslation('guardar');
   const lockCopy = useLessonLockCopy();
   const { asset, vault, lessonLock } = piggy;
   const locked = !!lessonLock && !piggy.hasBalance;
@@ -102,7 +104,7 @@ export const PiggyCard = memo(function PiggyCard({
         focusable={!active}
         accessibilityRole={active ? undefined : 'button'}
         accessibilityLabel={active ? undefined : `${name}, ${coin}`}
-        accessibilityHint={active ? undefined : 'Mostrar este porquinho'}
+        accessibilityHint={active ? undefined : tg('card.show')}
         // Mesma altura dos vizinhos (Figma), com o conteúdo no meio.
         style={styles.lockedSlot}
       >
@@ -159,7 +161,7 @@ export const PiggyCard = memo(function PiggyCard({
       focusable={!active}
       accessibilityRole={active ? undefined : 'button'}
       accessibilityLabel={active ? undefined : `${name}, ${coin}`}
-      accessibilityHint={active ? undefined : 'Mostrar este porquinho'}
+      accessibilityHint={active ? undefined : tg('card.show')}
     >
       <Animated.View style={[styles.card, { width }, cardStyle]}>
         {/* Aura: radial na cor do porquinho, centro em 50% × 34% (Figma). */}
@@ -216,7 +218,7 @@ export const PiggyCard = memo(function PiggyCard({
           importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
         >
           <Button3D
-            label="Guardar"
+            label={tg('card.save')}
             icon="arrow-down"
             onPress={() => onSave(piggy)}
             disabled={piggy.depositsPaused || !!lessonLock}
@@ -225,18 +227,18 @@ export const PiggyCard = memo(function PiggyCard({
                 ? t('guardar.notice.lessons')
                 : piggy.depositsPaused
                   ? t('guardar.notice.paused')
-                  : `Guardar no ${name}`
+                  : tg('card.saveHint', { name })
             }
             style={styles.save}
           />
           <Button3D
-            label="Tirar"
+            label={tg('card.withdraw')}
             icon="arrow-up"
             variant="glass"
             // Sempre abre: com o saldo não lido nesta atualização, o modal
             // explica e oferece tentar de novo (um botão desligado parecia travado).
             onPress={() => onWithdraw(piggy)}
-            accessibilityHint={`Tirar do ${name}`}
+            accessibilityHint={tg('card.withdrawHint', { name })}
             style={styles.withdraw}
           />
         </Animated.View>

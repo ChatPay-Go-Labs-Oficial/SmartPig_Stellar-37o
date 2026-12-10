@@ -20,6 +20,7 @@ import Animated, {
 import { useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { BRAND_PURPLE, Button3D, Wordmark } from '@/components/v2';
@@ -145,6 +146,7 @@ function createStellarWalletOnce(
 
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation('entry');
   const { width } = useWindowDimensions();
   const slideX = useSharedValue(SLIDES_ITSELF ? -width : 0);
   const slideStyle = useAnimatedStyle(() => ({ transform: [{ translateX: slideX.value }] }));
@@ -203,9 +205,9 @@ export default function OnboardingScreen() {
   // quando o Privy fica pronto, em vez de um botão desabilitado com aviso.
   const privyStarting = PRIVY_CONFIGURED && !privyError && !isReady;
   const authStatusMessage = !PRIVY_CONFIGURED
-    ? 'Login indisponível: configuração Privy ausente neste build.'
+    ? t('errors.notConfigured')
     : privyError
-      ? `Login indisponível: ${privyErrorDetail ?? 'não foi possível inicializar o Privy.'}`
+      ? t('errors.failedWith', { detail: privyErrorDetail ?? t('errors.failedDefault') })
       : null;
   const [queuedProvider, setQueuedProvider] = useState<OAuthProvider | null>(null);
 
@@ -304,7 +306,7 @@ export default function OnboardingScreen() {
 
     if (activationMsg) {
       setTimeout(() => {
-        Alert.alert('Ativação pendente', activationMsg);
+        Alert.alert(t('activationPending'), activationMsg);
       }, 500);
     }
   }, [
@@ -316,6 +318,7 @@ export default function OnboardingScreen() {
     setWalletAccountId,
     setWalletAddress,
     slideOut,
+    t,
     user,
   ]);
 
@@ -362,11 +365,11 @@ export default function OnboardingScreen() {
     setError(null);
     void completePrivyLogin(provider, user)
       .catch((restoreErr) => {
-        setError(`Sua conta ${OAUTH_PROVIDER_LABEL[provider]} foi conectada, mas não foi possível restaurar a sessão.`);
+        setError(t('errors.restoreFailed', { provider: OAUTH_PROVIDER_LABEL[provider] }));
         console.error('[privy:restore-session]', getErrorDetail(restoreErr) ?? restoreErr);
       })
       .finally(() => setLoading(null));
-  }, [clearPendingOAuthTimer, completePrivyLogin, isAuthenticated, isReady, user]);
+  }, [clearPendingOAuthTimer, completePrivyLogin, isAuthenticated, isReady, t, user]);
 
   useEffect(() => clearPendingOAuthTimer, [clearPendingOAuthTimer]);
 
@@ -380,7 +383,7 @@ export default function OnboardingScreen() {
     }
 
     if (!canUsePrivy) {
-      setError(authStatusMessage ?? 'Login indisponível no momento.');
+      setError(authStatusMessage ?? t('errors.unavailable'));
       return;
     }
 
@@ -412,7 +415,7 @@ export default function OnboardingScreen() {
           pendingOAuthTimerRef.current = null;
           if (!authPromiseRef.current) {
             setLoading(null);
-            setError(`${providerLabel} conectado, mas a sessão ainda não foi restaurada. Tente novamente.`);
+            setError(t('errors.notRestoredYet', { provider: providerLabel }));
           }
         }, 15_000);
         return;
@@ -431,8 +434,8 @@ export default function OnboardingScreen() {
 
       setError(
         isRedirectSchemeError
-          ? `${providerLabel} indisponível: configure o scheme do app no Privy.`
-          : `Erro ao autenticar com ${providerLabel}. Tente novamente.`,
+          ? t('errors.schemeNotAllowed', { provider: providerLabel })
+          : t('errors.oauthFailed', { provider: providerLabel }),
       );
       if (isRedirectSchemeError) {
         setDebugInfo(
@@ -454,7 +457,7 @@ export default function OnboardingScreen() {
       clearPendingOAuthTimer();
       await completePrivyLogin(provider, loggedInUser);
     } catch (backendErr) {
-      setError(`Login com ${providerLabel} realizado, mas não foi possível conectar com a API.`);
+      setError(t('errors.apiFailed', { provider: providerLabel }));
       console.error(`[${provider}:createAndAuth]`, getErrorDetail(backendErr) ?? backendErr);
     } finally {
       setLoading(null);
@@ -481,13 +484,13 @@ export default function OnboardingScreen() {
     if (!canUsePrivy) {
       setError(
         authStatusMessage ??
-          (privyStarting ? 'Preparando o login. Tente de novo em instantes.' : 'Login indisponível no momento.'),
+          (privyStarting ? t('errors.preparing') : t('errors.unavailable')),
       );
       return;
     }
 
     if (!RELYING_PARTY) {
-      setError('Login com passkey indisponível nesta versão.');
+      setError(t('errors.passkeyUnavailable'));
       return;
     }
 
@@ -505,14 +508,14 @@ export default function OnboardingScreen() {
             await signupWithPasskey({ relyingParty: RELYING_PARTY! });
           } catch (signupErr) {
             console.error('[passkey:signup]', getErrorDetail(signupErr) ?? signupErr);
-            setError('Erro ao autenticar com passkey. Verifique a passkey e tente novamente.');
+            setError(t('errors.passkeyFailed'));
             setLoading(null);
             return;
           }
         }
       }
     } catch (passkeyErr) {
-      setError('Erro ao autenticar com passkey. Verifique a passkey e tente novamente.');
+      setError(t('errors.passkeyFailed'));
       console.error('[passkey]', getErrorDetail(passkeyErr) ?? passkeyErr);
       setLoading(null);
       return;
@@ -521,7 +524,7 @@ export default function OnboardingScreen() {
     try {
       await completePrivyLogin('passkey');
     } catch (backendErr) {
-      setError('Passkey autenticada, mas não foi possível conectar com a API.');
+      setError(t('errors.passkeyApiFailed'));
       console.error('[passkey:createAndAuth]', getErrorDetail(backendErr) ?? backendErr);
     } finally {
       setLoading(null);
@@ -549,7 +552,7 @@ export default function OnboardingScreen() {
   const activeMethod: LoginMethod | null = error
     ? loading
     : entering ?? loading ?? (restoring ? pendingProviderRef.current : null);
-  const progressLabel = !error && (entering || restoring) ? 'Entrando...' : 'Conectando...';
+  const progressLabel = !error && (entering || restoring) ? t('entering') : t('connecting');
 
   const busy = (!canUsePrivy && !privyStarting) || activeMethod !== null;
 
@@ -571,11 +574,11 @@ export default function OnboardingScreen() {
             {/* Duas linhas, como no Figma: em tela estreita a fonte diminui
                 um pouco em vez de quebrar em três. */}
             <Text style={styles.slogan} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>
-              {'Pequenos hábitos,\num '}
-              <Text style={{ color: BRAND_PURPLE }}>universo</Text>
-              {' de possibilidades'}
+              {t('slogan.start')}
+              <Text style={{ color: BRAND_PURPLE }}>{t('slogan.highlight')}</Text>
+              {t('slogan.end')}
             </Text>
-            <Text style={styles.tagline}>Guarde em dólar, veja crescer.</Text>
+            <Text style={styles.tagline}>{t('tagline')}</Text>
           </View>
         </View>
 
@@ -587,7 +590,7 @@ export default function OnboardingScreen() {
           {/* Ordem do Figma: Google primeiro, Apple depois (só no iOS). */}
           <Button3D
             variant="glass"
-            label="Continuar com Google"
+            label={t('continueWith', { provider: OAUTH_PROVIDER_LABEL.google })}
             leading={<Image source={GOOGLE_LOGO} style={styles.logo} />}
             onPress={() => handleOAuthLogin('google')}
             disabled={busy && activeMethod !== 'google'}
@@ -598,7 +601,7 @@ export default function OnboardingScreen() {
           {Platform.OS === 'ios' ? (
             <Button3D
               variant="light"
-              label="Continuar com Apple"
+              label={t('continueWith', { provider: OAUTH_PROVIDER_LABEL.apple })}
               leading={<Image source={APPLE_LOGO} style={styles.logo} />}
               onPress={() => handleOAuthLogin('apple')}
               disabled={busy && activeMethod !== 'apple'}
@@ -611,7 +614,7 @@ export default function OnboardingScreen() {
             <Button3D
               variant="glass"
               icon="fingerprint"
-              label="Conectar com Passkey"
+              label={t('passkey')}
               onPress={handleConnectPrivy}
               disabled={busy && activeMethod !== 'passkey'}
               loading={activeMethod === 'passkey'}
@@ -624,11 +627,11 @@ export default function OnboardingScreen() {
         </View>
 
         <Text style={[styles.terms, { paddingBottom: insets.bottom + 24 }]}>
-          {'Ao continuar, você aceita os '}
-          <Text style={styles.termsStrong}>Termos de uso</Text>
-          {' e a '}
-          <Text style={styles.termsStrong}>Política de privacidade</Text>
-          {'.'}
+          {t('legal.start')}
+          <Text style={styles.termsStrong}>{t('legal.terms')}</Text>
+          {t('legal.middle')}
+          <Text style={styles.termsStrong}>{t('legal.privacy')}</Text>
+          {t('legal.end')}
         </Text>
       </ScrollView>
     </Animated.View>

@@ -1,4 +1,5 @@
 import * as LocalAuthentication from 'expo-local-authentication';
+import i18next from '@/lib/i18n';
 import { beginNativePicker, endNativePicker } from './native-picker-guard';
 
 // Cancelar não é falha de identidade: a tela volta sem mensagem de erro.
@@ -44,7 +45,7 @@ export async function authenticateWithDeviceBiometrics({
           success: false,
           skipped: false,
           reason: 'noDeviceLock',
-          message: 'Ative o bloqueio de tela do aparelho para continuar.',
+          message: i18next.t('biometrics.noDeviceLock'),
         };
       }
       return { success: true, skipped: true };
@@ -69,7 +70,7 @@ export async function authenticateWithDeviceBiometrics({
         promptMessage,
         promptSubtitle,
         promptDescription,
-        cancelLabel: 'Cancelar',
+        cancelLabel: i18next.t('biometrics.cancel'),
         disableDeviceFallback: false,
         biometricsSecurityLevel: 'weak',
       });
@@ -87,13 +88,13 @@ export async function authenticateWithDeviceBiometrics({
       // As outras telas seguem mostrando a mensagem; Guardar e Tirar usam o
       // motivo para voltar sem erro quando a pessoa cancelou.
       reason: CANCELLED.has(result.error) ? 'cancelled' : undefined,
-      message: 'Não foi possível confirmar sua identidade. Tente novamente.',
+      message: i18next.t('biometrics.failed'),
     };
   } catch {
     return {
       success: false,
       skipped: false,
-      message: 'Biometria indisponível no momento. Tente novamente.',
+      message: i18next.t('biometrics.unavailable'),
     };
   }
 }

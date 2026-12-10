@@ -16,8 +16,9 @@ export type { KycProgress } from './KycScreenParts';
 /** Espera o teclado e o layout pararem de mexer antes de rolar até o campo. */
 const REVEAL_DELAY = 120;
 
-/** A tipagem do RN 0.81 não declara o getInnerViewRef nem o measure, que a ScrollView tem. */
-type ScrollWithContent = ScrollView & Pick<View, 'measure'> & { getInnerViewRef(): View | null };
+/** A tipagem do RN 0.81 não declara o getInnerViewRef nem as medidas, que a ScrollView tem. */
+type ScrollWithContent = ScrollView &
+  Pick<View, 'measure' | 'measureInWindow'> & { getInnerViewRef(): View | null };
 
 interface KycScreenProps {
   /** Sem ele o cabeçalho mostra só o X (aberturas 40a e 40f). */
@@ -28,6 +29,10 @@ interface KycScreenProps {
   confirmClose?: boolean;
   /** Cabeçalho só como espaço, sem voltar nem X (42d). */
   hideHeader?: boolean;
+  /** Cabeçalho próprio, no lugar do de etapa (pedido de informação, 43h). */
+  header?: ReactNode;
+  /** A rolagem, para a tela levar a pessoa a um campo (com o revealBlock). */
+  scrollRef?: RefObject<ScrollView | null>;
   /** Selo acima do título (40a). */
   badge?: ReactNode;
   title: string;
@@ -47,6 +52,8 @@ export function KycScreen({
   onBack,
   confirmClose,
   hideHeader,
+  header,
+  scrollRef,
   badge,
   title,
   subtitle,
@@ -54,21 +61,31 @@ export function KycScreen({
   children,
 }: KycScreenProps) {
   const reveal = useFieldReveal();
+  const revealRef = reveal.scrollRef;
+  const setScroll = useCallback(
+    (node: ScrollView | null) => {
+      revealRef.current = node;
+      if (scrollRef) scrollRef.current = node;
+    },
+    [revealRef, scrollRef],
+  );
 
   return (
     <View style={kycLayout.screen}>
       <ScreenGlow />
-      <KycHeader
-        progress={progress}
-        onBack={onBack}
-        confirmClose={confirmClose}
-        hidden={hideHeader}
-      />
+      {header ?? (
+        <KycHeader
+          progress={progress}
+          onBack={onBack}
+          confirmClose={confirmClose}
+          hidden={hideHeader}
+        />
+      )}
       {/* O rodapé reserva o espaço do teclado: a rolagem encolhe acima dele. */}
       <View style={styles.flex}>
         <FieldRevealContext value={reveal.show}>
           <ScrollView
-            ref={reveal.scrollRef}
+            ref={setScroll}
             style={styles.flex}
             contentContainerStyle={[kycLayout.column, styles.content]}
             keyboardShouldPersistTaps="handled"
@@ -88,6 +105,26 @@ export function KycScreen({
       </View>
     </View>
   );
+}
+
+/**
+ * Rola até o bloco (um campo com o rótulo e o aviso) quando ele não está
+ * inteiro à vista acima do degradê do rodapé: o campo recusado no envio, por
+ * exemplo, quando a pessoa está no fim da tela, junto do botão.
+ */
+export function revealBlock(scroll: ScrollView | null, block: View | null) {
+  const view = scroll as ScrollWithContent | null;
+  const content = view?.getInnerViewRef();
+  if (!view || !block || !content) return;
+  view.measureInWindow((_sx, scrollTop, _sw, scrollHeight) => {
+    block.measureInWindow((_bx, blockTop, _bw, blockHeight) => {
+      const visibleBottom = scrollTop + scrollHeight - BOTTOM_BAR_FADE;
+      if (blockTop >= scrollTop && blockTop + blockHeight <= visibleBottom) return;
+      block.measureLayout(content, (_x, y) => {
+        view.scrollTo({ y: Math.max(0, y - 16), animated: true });
+      });
+    });
+  });
 }
 
 /**

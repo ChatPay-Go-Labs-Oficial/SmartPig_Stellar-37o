@@ -1,26 +1,29 @@
 import { useState } from 'react';
 import { Keyboard, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, StepHeader, V2Dialog } from '@/components/v2';
 import { V2Colors, V2Font, V2Layout } from '@/constants/theme-v2';
 import { useKycFlow } from '@/hooks/use-kyc-flow';
-import { KYC_STAGES, type KycStage } from '@/lib/stores/kyc-draft.store';
+import { kycStagesFor, type KycStage } from '@/lib/stores/kyc-draft.store';
 
 /** Respiro dos lados da coluna do conteúdo. */
 const COLUMN_PADDING = 22;
 /** Teto da fonte do sistema no app (babel.config.js). */
 const FONT_SCALE_CAP = 1.3;
 
-/** O indicador anda em nonos no Figma: 3 etapas de 3 passos. */
+/** O indicador anda em nonos no Figma: 3 etapas de 3 passos (4 na Colômbia). */
 const STEPS_PER_STAGE = 3;
-const TOTAL_STEPS = KYC_STAGES.length * STEPS_PER_STAGE;
 
 /**
  * Etapa e passo do indicador, ou "review": a revisão e os termos, com o
- * indicador quase cheio (42b: 235 de 249).
+ * indicador quase cheio (42b: 235 de 249). No reenvio de um item recusado
+ * (43n, 43r), o rótulo e o andamento dele.
  */
-export type KycProgress = { stage: KycStage; /** Passo dentro da etapa, de 1 a 3. */ step: number } | 'review';
+export type KycProgress =
+  | { stage: KycStage; /** Passo dentro da etapa, de 1 a 3. */ step: number }
+  | 'review'
+  | { label: string; /** De 0 a 1. */ fraction: number };
 
 interface KycHeaderProps {
   /** Sem ele o cabeçalho mostra só o X (aberturas 40a e 40f). */
@@ -43,26 +46,31 @@ const HEADER_ROW_HEIGHT = 38;
  * (40k) e o rascunho fica salvo.
  */
 export function KycHeader({ progress, onBack, confirmClose = true, hidden }: KycHeaderProps) {
-  const { t } = useTranslation('kyc');
+  const { t, country } = useKycTranslation();
   const insets = useSafeAreaInsets();
   const { close } = useKycFlow();
   const [leaving, setLeaving] = useState(false);
 
   if (hidden) return <View style={{ height: insets.top + 4 + HEADER_ROW_HEIGHT }} />;
 
+  const stages = kycStagesFor(country);
+  const totalSteps = stages.length * STEPS_PER_STAGE;
   let label: string | undefined;
   let fraction = 0;
   if (progress === 'review') {
     label = t('submit.progress');
-    fraction = (TOTAL_STEPS - 0.5) / TOTAL_STEPS;
+    fraction = (totalSteps - 0.5) / totalSteps;
+  } else if (progress && 'label' in progress) {
+    label = progress.label;
+    fraction = progress.fraction;
   } else if (progress) {
-    const stageIndex = KYC_STAGES.indexOf(progress.stage);
+    const stageIndex = stages.indexOf(progress.stage);
     label = t('progress', {
       step: stageIndex + 1,
-      total: KYC_STAGES.length,
+      total: stages.length,
       stage: t(`stages.${progress.stage}.title` as const),
     });
-    fraction = (stageIndex * STEPS_PER_STAGE + progress.step) / TOTAL_STEPS;
+    fraction = (stageIndex * STEPS_PER_STAGE + Math.min(progress.step, STEPS_PER_STAGE)) / totalSteps;
   }
 
   return (
@@ -154,6 +162,16 @@ export const kycLayout = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: V2Colors.background,
+  },
+  /** Caixa de marcar solta entre os campos ("Não tenho segundo sobrenome", 40w). */
+  checkboxRow: {
+    gap: 10,
+  },
+  checkboxLabel: {
+    fontFamily: V2Font.medium,
+    fontSize: 14.5,
+    lineHeight: 14.5 * 1.5,
+    color: V2Colors.textSecondary,
   },
 });
 

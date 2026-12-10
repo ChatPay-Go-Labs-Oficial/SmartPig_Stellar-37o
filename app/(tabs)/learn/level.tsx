@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import i18next from '@/lib/i18n';
 import { ScreenGlow, SubScreenHeader, V2Icon, V2Spinner } from '@/components/v2';
 import {
   DailyRewardCard,
@@ -36,9 +38,9 @@ const STATE_HEIGHT = 520;
 
 /** Dica abaixo da régua (36a, 36d, 36h). */
 function nextLevelHint(profile: ExperienceProfile): string {
-  if (profile.nextLevelXp === null) return 'Você completou todas as etapas da jornada.';
-  if (profile.level === 0) return 'Conclua lições da Trilha para chegar ao Nível 1.';
-  return `No Nível ${profile.level + 1}, sua moldura ganha mais um ponto de luz.`;
+  if (profile.nextLevelXp === null) return i18next.t('experience.hintDone', { ns: 'levels' });
+  if (profile.level === 0) return i18next.t('experience.hintStart', { ns: 'levels' });
+  return i18next.t('experience.hintNext', { ns: 'levels', level: profile.level + 1 });
 }
 
 /** Etapas concluídas, a atual e as bloqueadas; no nível máximo, todas concluídas. */
@@ -59,6 +61,7 @@ function tierStatuses(profile: ExperienceProfile): TierStatus[] {
  */
 export default function LevelScreen() {
   const accent = useAccent();
+  const { t } = useTranslation('levels');
   const screenInsets = useScreenInsets();
   const experience = useExperienceProfile();
   const claim = useClaimDailyReward();
@@ -81,13 +84,13 @@ export default function LevelScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <SubScreenHeader title="Seu nível" />
+        <SubScreenHeader title={t('experience.title')} />
 
         {!profile && experience.isError ? (
           <View style={[styles.state, styles.errorState]}>
-            <Text style={styles.errorText}>Não foi possível carregar o seu nível.</Text>
+            <Text style={styles.errorText}>{t('experience.loadError')}</Text>
             <Pressable onPress={() => experience.refetch()} hitSlop={8} accessibilityRole="button">
-              <Text style={[styles.retry, { color: accent.base }]}>Tentar novamente</Text>
+              <Text style={[styles.retry, { color: accent.base }]}>{t('experience.retry')}</Text>
             </Pressable>
           </View>
         ) : !profile ? (
@@ -136,6 +139,7 @@ function LevelHero({
   pig: ReturnType<typeof levelProgress>['current'];
 }) {
   const accent = useAccent();
+  const { t } = useTranslation('levels');
   const tier = journeyTier(profile.tier);
   const span = levelSpan(profile);
   const max = span === null;
@@ -146,9 +150,13 @@ function LevelHero({
     <View
       style={styles.hero}
       accessible
-      accessibilityLabel={`Nível ${profile.level}, ${tier.label}. ${
-        max ? 'Nível máximo atingido' : `${profile.xpIntoLevel} de ${span} XP`
-      }`}
+      accessibilityLabel={t('experience.heroA11y', {
+        level: profile.level,
+        tier: tier.label,
+        xp: max
+          ? t('experience.max')
+          : t('experience.xpOf', { current: profile.xpIntoLevel, span }),
+      })}
     >
       <LevelAvatar
         level={profile.level}
@@ -157,7 +165,7 @@ function LevelHero({
         fraction={levelFraction(profile)}
         pig={pig}
       />
-      <Text style={styles.levelTitle}>Nível {profile.level}</Text>
+      <Text style={styles.levelTitle}>{t('experience.level', { level: profile.level })}</Text>
       <View
         style={[styles.tierPill, { backgroundColor: accent.alpha(0.14), borderColor: accent.alpha(0.32) }]}
       >
@@ -167,14 +175,16 @@ function LevelHero({
       {title ? (
         <View style={styles.titlePill}>
           <V2Icon name="trophy" size={12} color={V2Colors.textSecondary} />
-          <Text style={styles.titleText}>Título: {title}</Text>
+          <Text style={styles.titleText}>{t('experience.titlePill', { title })}</Text>
         </View>
       ) : null}
       <View style={styles.progress}>
         <View style={styles.numbers}>
           <View style={styles.xpRow}>
             <Text style={styles.xpText}>
-              {max ? 'Nível máximo atingido' : `${profile.xpIntoLevel} / ${span} XP`}
+              {max
+                ? t('experience.max')
+                : t('experience.xpShort', { current: profile.xpIntoLevel, span })}
             </Text>
             {!profile.dailyReward.available ? (
               <XpGainPill xp={profile.dailyReward.xp} size="regular" />
@@ -182,7 +192,10 @@ function LevelHero({
           </View>
           {!max ? (
             <Text style={styles.remaining}>
-              {profile.xpToNextLevel} XP para o Nível {profile.level + 1}
+              {t('experience.remaining', {
+                xp: profile.xpToNextLevel ?? 0,
+                level: profile.level + 1,
+              })}
             </Text>
           ) : null}
         </View>

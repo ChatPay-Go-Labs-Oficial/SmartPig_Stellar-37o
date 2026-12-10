@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Radius, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useLessonLockCopy } from '@/hooks/use-lesson-lock-copy';
@@ -117,6 +118,7 @@ export const PiggyHowItWorks = memo(function PiggyHowItWorks({ piggy }: PiggyHow
  */
 export const PiggyUnlockSteps = memo(function PiggyUnlockSteps({ lock }: { lock: LessonLock }) {
   const { t } = useTerms();
+  const { t: tg } = useTranslation('guardar');
   const lockCopy = useLessonLockCopy();
   const steps = lockCopy.steps(lock);
   const done = steps.filter((step) => step.done).length;
@@ -129,7 +131,7 @@ export const PiggyUnlockSteps = memo(function PiggyUnlockSteps({ lock }: { lock:
             <Text style={styles.sectionTitle} accessibilityRole="header">
               {t('guardar.unlock.title')}
             </Text>
-            <Text style={styles.sectionCount} accessibilityLabel={`${done} de ${steps.length}`}>
+            <Text style={styles.sectionCount} accessibilityLabel={tg('steps.count', { done, total: steps.length })}>
               {done}/{steps.length}
             </Text>
           </View>
@@ -139,7 +141,7 @@ export const PiggyUnlockSteps = memo(function PiggyUnlockSteps({ lock }: { lock:
                 key={step.key}
                 style={styles.stepRow}
                 accessible
-                accessibilityLabel={`${step.label}, ${step.done ? 'feita' : 'falta'}`}
+                accessibilityLabel={tg(step.done ? 'steps.done' : 'steps.missing', { label: step.label })}
               >
                 {step.done ? (
                   <View style={[styles.stepMark, styles.stepMarkDone]}>

@@ -1,5 +1,6 @@
 import { Fragment, memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { V2Icon, type V2IconName } from '../V2Icon';
@@ -17,14 +18,15 @@ interface XpWaysCardProps {
  */
 function XpWaysCardView({ dailyRewardXp, lessonXp, moduleXp }: XpWaysCardProps) {
   const accent = useAccent();
+  const { t } = useTranslation('levels');
   const ways: { icon: V2IconName; label: string; xp: number | null }[] = [
-    { icon: 'gift', label: 'Recompensa do dia', xp: dailyRewardXp },
-    { icon: 'book', label: 'Lição concluída', xp: lessonXp },
-    { icon: 'trophy', label: 'Módulo concluído', xp: moduleXp },
+    { icon: 'gift', label: t('experience.ways.daily'), xp: dailyRewardXp },
+    { icon: 'book', label: t('experience.ways.lesson'), xp: lessonXp },
+    { icon: 'trophy', label: t('experience.ways.module'), xp: moduleXp },
   ];
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Como ganhar XP</Text>
+      <Text style={styles.title}>{t('experience.ways.title')}</Text>
       {ways.map((way, index) => (
         <Fragment key={way.label}>
           {index > 0 ? <View style={styles.divider} /> : null}
@@ -44,10 +46,7 @@ function XpWaysCardView({ dailyRewardXp, lessonXp, moduleXp }: XpWaysCardProps) 
           </View>
         </Fragment>
       ))}
-      <Text style={styles.note}>
-        Guardar, tirar, trocar e enviar dinheiro não dão XP. Seu nível mostra o que você aprendeu; a
-        evolução do porquinho mostra o que você guardou.
-      </Text>
+      <Text style={styles.note}>{t('experience.ways.note')}</Text>
     </View>
   );
 }

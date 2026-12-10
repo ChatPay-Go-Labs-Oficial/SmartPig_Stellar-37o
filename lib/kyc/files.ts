@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
-import { uploadKycFile } from '@/lib/api/blindpay';
+import { analyzeKycFile, uploadKycFile, type KycPhotoQuality } from '@/lib/api/blindpay';
 import { beginNativePicker, endNativePicker } from '@/lib/security/native-picker-guard';
 
 /**
@@ -29,6 +29,27 @@ export async function uploadKycDocument(uri: string, kind: KycUploadKind): Promi
   const { url } = await uploadKycFile(uri, name, mimeType);
   if (!url) throw new Error('Envio sem link');
   return url;
+}
+
+/** Quanto a pré-análise espera antes de deixar a foto seguir sem ela. */
+const ANALYZE_TIMEOUT_MS = 20_000;
+
+/**
+ * Pré-análise da foto (41g a 41i, 43v). Erro, demora ou resposta estranha
+ * viram `unknown`: a análise só aconselha, nunca segura o cadastro.
+ */
+export async function analyzeKycPhoto(
+  uri: string,
+  side: 'front' | 'back' | 'selfie',
+  passport: boolean,
+): Promise<KycPhotoQuality> {
+  const { name, mimeType } = UPLOAD_FILES[side];
+  const kind = side === 'selfie' ? 'selfie' : passport ? 'passport' : 'document';
+  try {
+    return await analyzeKycFile(uri, name, mimeType, kind, ANALYZE_TIMEOUT_MS);
+  } catch {
+    return 'unknown';
+  }
 }
 
 /** Apaga o arquivo, se ainda existir. Nunca lança. */
@@ -88,6 +109,15 @@ export function localFileSize(uri: string): number | null {
 }
 
 /**
+ * Tamanho do arquivo escolhido no seletor, medido na cópia do app. O número
+ * que o seletor informa vem do índice do Android e pode estar errado: na lista
+ * "Documentos", um arquivo recém-chegado aparece com 0 B.
+ */
+export function pickedFileSize(asset: { uri: string; size?: number | null }): number | null {
+  return localFileSize(asset.uri) ?? asset.size ?? null;
+}
+
+/**
  * Pastas onde a câmera (Camera), o ajuste da foto (ImageManipulator) e os
  * seletores (DocumentPicker e o ImagePicker do cadastro antigo) gravam, dentro
  * do cache do app. Os mesmos nomes no Android e no iPhone.
@@ -138,7 +168,7 @@ export async function pickKycPdf(): Promise<KycPdfPick> {
     });
     const asset = result.canceled ? null : result.assets?.[0];
     if (!asset) return { status: 'canceled' };
-    const size = asset.size ?? localFileSize(asset.uri);
+    const size = pickedFileSize(asset);
     if (size !== null && size > KYC_MAX_UPLOAD_BYTES) {
       deleteLocalFile(asset.uri);
       return { status: 'too-large' };

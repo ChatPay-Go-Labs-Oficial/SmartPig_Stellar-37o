@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useLessonLockCopy } from '@/hooks/use-lesson-lock-copy';
@@ -26,6 +27,7 @@ interface WalletAssetRowProps {
  */
 function WalletAssetRowView({ asset, usdPrice, lock }: WalletAssetRowProps) {
   const { t, isPro } = useTerms();
+  const { t: tw } = useTranslation('wallet');
   const lockCopy = useLessonLockCopy();
   const amount = parseFloat(asset.balance);
   const usdValue = usdPrice != null && Number.isFinite(amount) ? amount * usdPrice : null;
@@ -38,7 +40,7 @@ function WalletAssetRowView({ asset, usdPrice, lock }: WalletAssetRowProps) {
   const caption = lock
     ? lockCopy.caption(lock)
     : !isPro && isDollar && amount === 0
-      ? 'Sem saldo'
+      ? tw('assets.noBalance')
       : t(`carteira.asset.${asset.id}.caption` as TermKey);
   const lockPill = lock && !(amount > 0) ? lockCopy.pill(lock) : null;
 

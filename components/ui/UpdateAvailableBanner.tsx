@@ -1,5 +1,6 @@
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Accent, Colors, Font, FontSize, Radius, Spacing } from "@/constants/theme";
 
@@ -13,6 +14,7 @@ export function UpdateAvailableBanner({
   onDismiss,
 }: UpdateAvailableBannerProps) {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation("common");
 
   return (
     <View
@@ -21,22 +23,22 @@ export function UpdateAvailableBanner({
     >
       <View style={styles.banner}>
         <Text style={styles.text} numberOfLines={2}>
-          Nova versão do PigFi disponível
+          {t("update.banner")}
         </Text>
 
         <Pressable
           onPress={() => Linking.openURL(storeUrl)}
           accessibilityRole="button"
-          accessibilityLabel="Atualizar agora"
+          accessibilityLabel={t("update.now")}
         >
-          <Text style={styles.action}>Atualizar</Text>
+          <Text style={styles.action}>{t("update.short")}</Text>
         </Pressable>
 
         <Pressable
           onPress={onDismiss}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Fechar aviso de atualização"
+          accessibilityLabel={t("update.dismiss")}
         >
           <MaterialIcons name="close" size={18} color={Colors.mutedForeground} />
         </Pressable>

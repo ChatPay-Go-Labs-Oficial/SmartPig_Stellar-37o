@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Button3D, V2Icon, V2Sheet, V2Spinner } from '@/components/v2';
 import { V2Colors, V2Font, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
@@ -10,18 +11,10 @@ import { useAuthStore } from '@/lib/stores/auth.store';
 import { useGiftStore } from '@/lib/stores/gift.store';
 import { useGifts, giftKeys } from '@/lib/queries/gifts.queries';
 import { walletKeys } from '@/lib/queries/wallets.queries';
-import type { GiftListItem, GiftStatus } from '@/lib/api/gifts';
+import type { GiftListItem } from '@/lib/api/gifts';
 import { reclaimExpiredGift } from '@/lib/stellar/gifts';
 import { TransferError } from '@/lib/stellar/transfers';
-
-const STATUS_LABELS: Record<GiftStatus, string> = {
-  CREATED: 'Confirmando',
-  FUNDED: 'Aguardando resgate',
-  CLAIMING: 'Resgatando...',
-  CLAIMED: 'Resgatado',
-  EXPIRED: 'Expirado',
-  REFUNDED: 'Devolvido',
-};
+import { formatDayMonthYear } from '@/lib/i18n/format';
 
 interface MyGiftsSheetProps {
   visible: boolean;
@@ -39,6 +32,7 @@ interface MyGiftsSheetProps {
  * mesmo de antes; mudou o desenho e o lugar (saiu do Perfil para a Carteira).
  */
 export function MyGiftsSheet({ visible, onClose, onSendGift }: MyGiftsSheetProps) {
+  const { t } = useTranslation('gifts');
   const queryClient = useQueryClient();
   const accent = useAccent();
   const walletAddress = useAuthStore((s) => s.walletAddress);
@@ -66,7 +60,7 @@ export function MyGiftsSheet({ visible, onClose, onSendGift }: MyGiftsSheetProps
   function handleRedeemCode() {
     playClick();
     if (!GIFT_CODE_REGEX.test(code)) {
-      setFeedback({ text: 'Código inválido. Confira com quem enviou o presente.', error: true });
+      setFeedback({ text: t('mine.invalidCode'), error: true });
       playQuestaoErrada();
       return;
     }
@@ -85,14 +79,12 @@ export function MyGiftsSheet({ visible, onClose, onSendGift }: MyGiftsSheetProps
         queryClient.invalidateQueries({ queryKey: giftKeys.all(contractId ?? '') }),
         queryClient.invalidateQueries({ queryKey: walletKeys.balance(walletAddress) }),
       ]);
-      setFeedback({ text: 'Valor recuperado para a sua carteira!', error: false });
+      setFeedback({ text: t('mine.reclaimed'), error: false });
       playInvestirConfirmacao();
     } catch (error) {
       setFeedback({
         text:
-          error instanceof TransferError
-            ? error.message
-            : 'Não foi possível recuperar o presente agora. Tente novamente.',
+          error instanceof TransferError ? error.message : t('mine.reclaimError'),
         error: true,
       });
       playQuestaoErrada();
@@ -102,7 +94,7 @@ export function MyGiftsSheet({ visible, onClose, onSendGift }: MyGiftsSheetProps
   }
 
   return (
-    <V2Sheet visible={visible} onClose={handleClose} title="Meus presentes" icon="gift">
+    <V2Sheet visible={visible} onClose={handleClose} title={t('mine.title')} icon="gift">
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.body}
@@ -110,14 +102,14 @@ export function MyGiftsSheet({ visible, onClose, onSendGift }: MyGiftsSheetProps
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.codeBlock}>
-          <Text style={styles.codeLabel}>Tenho um código de presente</Text>
+          <Text style={styles.codeLabel}>{t('mine.codeLabel')}</Text>
           <View style={styles.codeRow}>
             <TextInput
               value={codeInput}
               onChangeText={setCodeInput}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
-              placeholder="Cole o código aqui"
+              placeholder={t('mine.codePlaceholder')}
               placeholderTextColor={V2Colors.textTertiary}
               selectionColor={accent.base}
               autoCapitalize="none"
@@ -129,7 +121,7 @@ export function MyGiftsSheet({ visible, onClose, onSendGift }: MyGiftsSheetProps
               ]}
             />
             <Button3D
-              label="Resgatar"
+              label={t('mine.redeem')}
               onPress={handleRedeemCode}
               disabled={!code}
               style={styles.redeem}
@@ -161,7 +153,7 @@ export function MyGiftsSheet({ visible, onClose, onSendGift }: MyGiftsSheetProps
             <V2Spinner size={32} />
           </View>
         ) : !gifts || gifts.length === 0 ? (
-          <Text style={styles.empty}>Você ainda não enviou nem recebeu presentes.</Text>
+          <Text style={styles.empty}>{t('mine.empty')}</Text>
         ) : (
           <View style={styles.list}>
             {gifts.map((gift, index) => (
@@ -180,7 +172,7 @@ export function MyGiftsSheet({ visible, onClose, onSendGift }: MyGiftsSheetProps
 
         {onSendGift ? (
           <Button3D
-            label="Presentear alguém"
+            label={t('mine.send')}
             variant="glass"
             icon="gift"
             onPress={() => {
@@ -207,6 +199,7 @@ function GiftRow({
   onReclaim: () => void;
 }) {
   const accent = useAccent();
+  const { t } = useTranslation('gifts');
   const isSent = gift.direction === 'sent';
   // "Recuperar" só nos enviados que expiraram e ainda estão na rede.
   const canReclaim = isSent && gift.status === 'EXPIRED' && Boolean(gift.balanceId);
@@ -228,10 +221,10 @@ function GiftRow({
       </View>
       <View style={styles.texts}>
         <Text style={styles.title} numberOfLines={1}>
-          {isSent ? 'Presente enviado' : 'Presente recebido'}
+          {isSent ? t('mine.sent') : t('mine.received')}
         </Text>
         <Text style={styles.subtitle} numberOfLines={1}>
-          {new Date(gift.createdAt).toLocaleDateString('pt-BR')} · {STATUS_LABELS[gift.status]}
+          {formatDayMonthYear(new Date(gift.createdAt))} · {t(`mine.status.${gift.status}`)}
         </Text>
       </View>
       <View style={styles.value}>
@@ -252,7 +245,7 @@ function GiftRow({
             ]}
           >
             <Text style={[styles.reclaimText, { color: accent.light }, reclaiming && styles.reclaimingText]}>
-              {reclaiming ? 'Recuperando...' : 'Recuperar'}
+              {reclaiming ? t('mine.reclaiming') : t('mine.reclaim')}
             </Text>
           </Pressable>
         )}

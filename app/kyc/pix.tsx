@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View, type TextInputProps } from 'react-native';
 import { router } from 'expo-router';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, ListCard, V2Icon, V2TextField } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
@@ -49,9 +49,9 @@ const FIELD_PROPS: Record<TypedPixKeyType, Omit<TextInputProps, 'style'>> = {
  * Figma; os outros tipos abrem o campo dentro da própria opção.
  */
 export default function KycPixScreen() {
-  const { t } = useTranslation(['kyc', 'common']);
+  const { t } = useKycTranslation();
   const accent = useAccent();
-  const cpf = useKycDraftStore((s) => s.draft.cpf);
+  const cpf = useKycDraftStore((s) => s.draft.taxId);
   const update = useKycDraftStore((s) => s.update);
   const openReview = useOpenKycReview();
 

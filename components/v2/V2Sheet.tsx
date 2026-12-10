@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Layout, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { V2Icon, type V2IconName } from './V2Icon';
@@ -41,6 +42,13 @@ interface V2SheetProps {
    * nem o voltar do Android fecham o sheet.
    */
   closable?: boolean;
+  /**
+   * Subtela (Figma 50e2 e 50g): a seta de voltar no lugar do selo, com o X
+   * do outro lado.
+   */
+  onBack?: () => void;
+  /** Nome da seta para o leitor de tela. */
+  backLabel?: string;
   children: React.ReactNode;
 }
 
@@ -53,9 +61,12 @@ export function V2Sheet({
   pill,
   icon,
   closable = true,
+  onBack,
+  backLabel,
   children,
 }: V2SheetProps) {
   const accent = useAccent();
+  const { t } = useTranslation('common');
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const close = closable ? onClose : () => {};
@@ -90,7 +101,7 @@ export function V2Sheet({
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={close}
-          accessibilityLabel="Fechar"
+          accessibilityLabel={t('actions.close')}
           accessible={closable}
         />
         <View style={[styles.sheetShadow, { maxHeight: height - insets.top - 12 }]}>
@@ -103,8 +114,18 @@ export function V2Sheet({
             </View>
 
             {title ? (
-              <View style={[styles.header, !icon && styles.headerPlain]}>
-                {icon ? (
+              <View style={[styles.header, !icon && !onBack && styles.headerPlain]}>
+                {onBack ? (
+                  <Pressable
+                    onPress={onBack}
+                    style={styles.close}
+                    accessibilityRole="button"
+                    accessibilityLabel={backLabel ?? t('actions.back')}
+                    hitSlop={8}
+                  >
+                    <V2Icon name="chevron-left" size={18} color={V2Colors.text} />
+                  </Pressable>
+                ) : icon ? (
                   <View
                     style={[
                       styles.badge,
@@ -129,12 +150,12 @@ export function V2Sheet({
                     </View>
                   ) : null}
                 </View>
-                {closable && icon && (
+                {closable && (icon || onBack) && (
                   <Pressable
                     onPress={onClose}
                     style={styles.close}
                     accessibilityRole="button"
-                    accessibilityLabel="Fechar"
+                    accessibilityLabel={t('actions.close')}
                     hitSlop={8}
                   >
                     <V2Icon name="x" size={18} color={V2Colors.text} />

@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Image, type ImageSource } from 'expo-image';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Icon } from '@/components/v2';
 import { PHOTO_BOX_RATIO, PHOTO_EXAMPLES } from '@/components/kyc/DocumentArt';
 import { KycScreen } from '@/components/kyc/KycScreen';
@@ -9,7 +9,7 @@ import { V2Colors, V2Font } from '@/constants/theme-v2';
 
 /** Orientações para a foto do documento (41b): o certo ao lado do errado. */
 export default function KycPhotoTipsScreen() {
-  const { t } = useTranslation('kyc');
+  const { t } = useKycTranslation();
 
   const tips = [
     { title: t('photoTips.whole'), wrong: PHOTO_EXAMPLES.cropped },

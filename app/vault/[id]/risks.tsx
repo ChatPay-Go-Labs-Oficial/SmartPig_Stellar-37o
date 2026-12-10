@@ -10,6 +10,8 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Application from 'expo-application';
 import * as Haptics from 'expo-haptics';
@@ -19,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { V2Colors, V2Font, V2Layout, V2PiggyTint, V2Radius, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useTerms } from '@/hooks/use-terms';
+import { useCountry, useLanguage } from '@/hooks/use-locale';
 import { useScreenInsets } from '@/hooks/use-screen-insets';
 import { useAuthStore } from '@/lib/stores/auth.store';
 import { riskAckKey, useRiskAcksStore } from '@/lib/stores/risk-acks.store';
@@ -33,14 +36,14 @@ import {
 import type { PortfolioSummary } from '@/lib/api/portfolio';
 import type { TermKey } from '@/lib/copy/terms';
 import {
-  DISCLOSURE_ACCEPT,
-  DISCLOSURE_READ_TO_END,
-  DISCLOSURE_STALE,
-  DISCLOSURE_UNREADABLE,
   buildRiskCards,
   changedLine,
+  disclosureAccept,
   disclosureCaption,
+  disclosureReadToEnd,
   disclosureScreenCopy,
+  disclosureStale,
+  disclosureUnreadable,
   updatedCardKeys,
 } from '@/lib/copy/disclosures';
 import { classifyOperationError } from '@/lib/guardar/operation-errors';
@@ -81,6 +84,11 @@ export default function PiggyRisksScreen() {
   const insets = useSafeAreaInsets();
   const accent = useAccent();
   const { t, mode, isPro } = useTerms();
+  const { t: tg } = useTranslation('guardar');
+  const { t: tc } = useTranslation('common');
+  // Os cartões são montados no idioma do app e falam da moeda do país.
+  const language = useLanguage();
+  const country = useCountry();
   const queryClient = useQueryClient();
   const contractId = useAuthStore((s) => s.contractId);
 
@@ -116,7 +124,9 @@ export default function PiggyRisksScreen() {
       apy: formatPositiveApy(vault?.apy),
       lowRate: asset === 'XLM' && (apyNumber == null || Number.isNaN(apyNumber) || apyNumber < 1),
     });
-  }, [disclosure, asset, symbol, isPro, vault?.apy, apyNumber]);
+    // O idioma e o país não entram na chamada: os textos os leem do app.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [disclosure, asset, symbol, isPro, vault?.apy, apyNumber, language, country]);
 
   // Texto novo depois de um aceite anterior neste aparelho (Figma 13e): os
   // cartões novos ou alterados desde aquele aceite ganham o selo "Atualizado".
@@ -264,10 +274,10 @@ export default function PiggyRisksScreen() {
         setChecked(false);
         setReachedEnd(false);
         scrollRef.current?.scrollTo({ y: 0, animated: true });
-        AccessibilityInfo.announceForAccessibility(DISCLOSURE_STALE);
+        AccessibilityInfo.announceForAccessibility(disclosureStale());
         queryClient.invalidateQueries({ queryKey: vaultKeys.disclosure(vaultId), exact: true });
       } else {
-        setError(acknowledgeErrorMessage(e, code, isPro));
+        setError(acknowledgeErrorMessage(e, code, isPro, tg));
       }
     }
   }
@@ -287,9 +297,9 @@ export default function PiggyRisksScreen() {
   } else if ((disclosureQuery.isError && !response) || !vault) {
     body = (
       <View style={styles.state}>
-        <Text style={styles.stateText}>Não foi possível carregar os riscos agora.</Text>
+        <Text style={styles.stateText}>{tg('risksScreen.loadError')}</Text>
         <Button3D
-          label="Tentar de novo"
+          label={tg('retryAgain')}
           variant="glass"
           onPress={() => {
             if (disclosureQuery.isError) disclosureQuery.refetch();
@@ -305,9 +315,7 @@ export default function PiggyRisksScreen() {
     body = (
       <View style={styles.state}>
         <Text style={styles.stateText}>
-          {isPro
-            ? 'Este vault ainda não tem divulgação de riscos publicada. Depósitos ficam indisponíveis até lá.'
-            : 'Os riscos deste porquinho ainda não foram publicados. Guardar fica indisponível até lá.'}
+          {tg(isPro ? 'risksScreen.missingPro' : 'risksScreen.missingLite')}
         </Text>
       </View>
     );
@@ -315,7 +323,7 @@ export default function PiggyRisksScreen() {
     body = (
       <>
         {stale ? (
-          <RisksBanner message={DISCLOSURE_STALE} />
+          <RisksBanner message={disclosureStale()} />
         ) : previous ? (
           <RisksBanner message={copy.updated} changed={changed} />
         ) : null}
@@ -362,7 +370,7 @@ export default function PiggyRisksScreen() {
             onPress={leave}
             style={styles.back}
             accessibilityRole="button"
-            accessibilityLabel="Voltar"
+            accessibilityLabel={tc('actions.back')}
             hitSlop={8}
           >
             <V2Icon name="chevron-left" size={22} color={V2Colors.text} />
@@ -391,15 +399,15 @@ export default function PiggyRisksScreen() {
                 <View style={styles.doneRow} accessibilityRole="text">
                   <V2Icon name="check" size={18} color={V2Colors.success} />
                   <Text style={styles.doneText}>
-                    {isPro ? 'Você já aceitou estes riscos.' : 'Você já aceitou os riscos deste porquinho.'}
+                    {tg(isPro ? 'risksScreen.acceptedPro' : 'risksScreen.acceptedLite')}
                   </Text>
                 </View>
-                <Button3D label="Continuar" onPress={leave} />
+                <Button3D label={tg('risksScreen.continue')} onPress={leave} />
               </>
             ) : unreadable ? (
               <>
-                <SheetError message={DISCLOSURE_UNREADABLE} />
-                <Button3D label={DISCLOSURE_ACCEPT} onPress={accept} disabled />
+                <SheetError message={disclosureUnreadable()} />
+                <Button3D label={disclosureAccept()} onPress={accept} disabled />
               </>
             ) : (
               <>
@@ -413,15 +421,15 @@ export default function PiggyRisksScreen() {
                 />
                 {error && <SheetError message={error} />}
                 <Button3D
-                  label={DISCLOSURE_ACCEPT}
+                  label={disclosureAccept()}
                   onPress={accept}
                   disabled={!canAccept}
                   loading={acknowledge.isPending}
                   accessibilityHint={
-                    !checked ? 'Marque a caixa para aceitar.' : !read ? DISCLOSURE_READ_TO_END : undefined
+                    !checked ? tg('risksScreen.checkHint') : !read ? disclosureReadToEnd() : undefined
                   }
                 />
-                <Text style={styles.footnote}>{checked && !read ? DISCLOSURE_READ_TO_END : copy.footnote}</Text>
+                <Text style={styles.footnote}>{checked && !read ? disclosureReadToEnd() : copy.footnote}</Text>
               </>
             )}
           </View>
@@ -431,19 +439,22 @@ export default function PiggyRisksScreen() {
   );
 }
 
-function acknowledgeErrorMessage(error: unknown, code: string | undefined, isPro: boolean): string {
+function acknowledgeErrorMessage(
+  error: unknown,
+  code: string | undefined,
+  isPro: boolean,
+  tg: TFunction<'guardar'>,
+): string {
   if (code === 'VAULT_DISCLOSURE_MISSING') {
-    return isPro
-      ? 'A divulgação de riscos deste vault não está disponível agora. Tente mais tarde.'
-      : 'Os riscos deste porquinho não estão disponíveis agora. Tente mais tarde.';
+    return tg(isPro ? 'risksScreen.unavailablePro' : 'risksScreen.unavailableLite');
   }
   switch (classifyOperationError(error)) {
     case 'network':
-      return 'Erro de conexão. Verifique sua internet e tente novamente.';
+      return tg('op.network');
     case 'session':
-      return 'Sessão expirada. Saia e entre novamente no app.';
+      return tg('op.session');
     default:
-      return 'Não foi possível registrar o aceite. Tente novamente.';
+      return tg('risksScreen.ackFailed');
   }
 }
 

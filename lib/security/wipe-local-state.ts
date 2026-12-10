@@ -1,10 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '@/lib/stores/auth.store';
-import { useBlindPayStore } from '@/lib/stores/blindpay.store';
 import { useContactsStore } from '@/lib/stores/contacts.store';
-import { useEtherfuseStore } from '@/lib/stores/etherfuse.store';
+import { useExtraStepDraftStore } from '@/lib/stores/extra-step.store';
 import { useGiftStore } from '@/lib/stores/gift.store';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
+import { useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
 import { sweepKycTempFiles } from '@/lib/kyc/files';
 import { useNotificationsStore } from '@/lib/stores/notifications.store';
 import { clearPushRegistration } from '@/lib/notifications/push-token';
@@ -17,6 +17,27 @@ import { useVersionGateStore } from '@/lib/stores/version-gate.store';
 export const LEGACY_LEARNING_STORAGE_KEY = 'smartpig-learning-progress';
 
 /**
+ * Chave do rascunho do cadastro antigo (blindpay.store), removido com a
+ * entrada antiga: nome, CPF e endereço no AsyncStorage, que o cadastro novo
+ * não lê. Sai na abertura do app (dropLegacyStorage), na saída da conta e na
+ * exclusão.
+ */
+export const LEGACY_BLINDPAY_STORAGE_KEY = 'smartpig-blindpay';
+
+/**
+ * Chave da memória das telas antigas da Etherfuse (etherfuse.store), que
+ * saíram com o passo extra do México: cliente, organização e etapa do cadastro
+ * antigo. Sai como a do cadastro antigo.
+ */
+export const LEGACY_ETHERFUSE_STORAGE_KEY = 'smartpig-etherfuse';
+
+/** Apaga do aparelho o que sobrou de stores removidas. Nunca lança. */
+export function dropLegacyStorage(): void {
+  AsyncStorage.removeItem(LEGACY_BLINDPAY_STORAGE_KEY).catch(() => {});
+  AsyncStorage.removeItem(LEGACY_ETHERFUSE_STORAGE_KEY).catch(() => {});
+}
+
+/**
  * Every persisted store in the app.
  *
  * Listing them by hand is the point: a store added later does not silently escape
@@ -26,10 +47,10 @@ export const LEGACY_LEARNING_STORAGE_KEY = 'smartpig-learning-progress';
  */
 const PERSISTED_STORES = [
   useAuthStore,
-  useBlindPayStore,
   useContactsStore,
-  useEtherfuseStore,
+  useExtraStepDraftStore,
   useGiftStore,
+  useKycNoticeStore,
   useNotificationsStore,
   usePixStore,
   useAppModeStore,
@@ -65,6 +86,8 @@ export async function wipeLocalState(): Promise<void> {
   // backend; a chave antiga pode sobrar em quem atualizou o app.
   try {
     await AsyncStorage.removeItem(LEGACY_LEARNING_STORAGE_KEY);
+    await AsyncStorage.removeItem(LEGACY_BLINDPAY_STORAGE_KEY);
+    await AsyncStorage.removeItem(LEGACY_ETHERFUSE_STORAGE_KEY);
   } catch {
     // Intentionally silent: see above.
   }
@@ -85,11 +108,9 @@ export async function wipeLocalState(): Promise<void> {
   // something worth clearing expose one; the rest carry preferences that the
   // storage wipe already removed for the next launch.
   try {
-    useBlindPayStore.getState().resetOnboarding();
-    useBlindPayStore.getState().clearKycDraft();
     useContactsStore.getState().clear();
+    useExtraStepDraftStore.getState().clear();
     usePixStore.getState().clearPixKey();
-    useEtherfuseStore.getState().resetOnboarding();
     // A data da última troca de modo é desta conta (ver app-mode.store).
     useAppModeStore.getState().reset();
     useNotificationsStore.getState().resetSession();

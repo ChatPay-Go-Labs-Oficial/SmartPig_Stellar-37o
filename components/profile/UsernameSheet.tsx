@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Button3D, V2Icon, V2Sheet, V2Spinner, type V2IconName } from '@/components/v2';
 import { V2Colors, V2Font, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
@@ -22,10 +24,10 @@ type FieldState =
  * Por que o nome não vale (Figma 38f). Curto demais, mas no caminho certo,
  * não é erro: a pessoa ainda está digitando.
  */
-function formatProblem(name: string): string | null {
-  if (/[\sA-Z]/.test(name)) return 'Sem espaços nem letras maiúsculas.';
-  if (!/^[a-z]/.test(name)) return 'Comece com uma letra.';
-  if (/[^a-z0-9._]/.test(name)) return 'Use só letras minúsculas, números, ponto ou sublinhado.';
+function formatProblem(name: string, t: TFunction<'profile'>): string | null {
+  if (/[\sA-Z]/.test(name)) return t('username.noSpaces');
+  if (!/^[a-z]/.test(name)) return t('username.letterFirst');
+  if (/[^a-z0-9._]/.test(name)) return t('username.allowed');
   return null;
 }
 
@@ -46,6 +48,7 @@ interface UsernameSheetProps {
  * Com o @ já criado, mostra o nome, sem edição.
  */
 export function UsernameSheet({ visible, onClose, current }: UsernameSheetProps) {
+  const { t } = useTranslation('profile');
   const [name, setName] = useState('');
   const [debounced, setDebounced] = useState('');
   // Recusado pelo backend no criar, mesmo com a consulta dizendo que estava livre.
@@ -75,9 +78,9 @@ export function UsernameSheet({ visible, onClose, current }: UsernameSheetProps)
   const field = fieldState();
   function fieldState(): FieldState {
     if (!name) return { kind: 'idle' };
-    const problem = formatProblem(name);
+    const problem = formatProblem(name, t);
     if (problem) return { kind: 'invalid', message: problem };
-    if (name.length > 20) return { kind: 'invalid', message: 'Use no máximo 20 caracteres.' };
+    if (name.length > 20) return { kind: 'invalid', message: t('username.tooLong') };
     if (!valid) return { kind: 'idle' };
     if (takenOnCreate === name) return { kind: 'taken' };
     if (debounced !== name || availability.isFetching) return { kind: 'checking' };
@@ -87,7 +90,7 @@ export function UsernameSheet({ visible, onClose, current }: UsernameSheetProps)
     if (result.available) return { kind: 'available' };
     return result.reason === 'TAKEN'
       ? { kind: 'taken' }
-      : { kind: 'invalid', message: 'Use só letras minúsculas, números, ponto ou sublinhado.' };
+      : { kind: 'invalid', message: t('username.allowed') };
   }
 
   function handleCreate() {
@@ -111,7 +114,7 @@ export function UsernameSheet({ visible, onClose, current }: UsernameSheetProps)
     <V2Sheet
       visible={visible}
       onClose={onClose}
-      title="Nome de usuário"
+      title={t('username.title')}
       icon="at"
       closable={!create.isPending}
     >
@@ -119,12 +122,10 @@ export function UsernameSheet({ visible, onClose, current }: UsernameSheetProps)
         <UsernameDone username={shown} justCreated={!!created} />
       ) : (
         <View style={styles.body}>
-          <Text style={styles.intro}>
-            Com um nome de usuário, seus amigos do PigFi encontram você para enviar dinheiro.
-          </Text>
+          <Text style={styles.intro}>{t('username.intro')}</Text>
 
           <View style={styles.fieldBlock}>
-            <Text style={styles.label}>Escolha seu nome de usuário</Text>
+            <Text style={styles.label}>{t('username.label')}</Text>
             <UsernameField
               value={name}
               state={field}
@@ -136,29 +137,24 @@ export function UsernameSheet({ visible, onClose, current }: UsernameSheetProps)
               editable={!create.isPending}
             />
             <FieldMessage name={name} state={field} />
-            <Text style={styles.rule}>
-              De 3 a 20 caracteres: letras minúsculas, números, ponto ou sublinhado. Comece com uma
-              letra.
-            </Text>
+            <Text style={styles.rule}>{t('username.rule')}</Text>
           </View>
 
           <View style={styles.notice}>
             <V2Icon name="info" size={14} color={V2Colors.textSecondary} />
-            <Text style={styles.noticeText}>
-              Depois de criado, o nome de usuário não pode ser trocado.
-            </Text>
+            <Text style={styles.noticeText}>{t('username.permanent')}</Text>
           </View>
 
           {failed ? (
-            <Text style={styles.failure}>Não foi possível criar agora. Tente de novo.</Text>
+            <Text style={styles.failure}>{t('username.createError')}</Text>
           ) : null}
 
           <Button3D
-            label="Criar nome de usuário"
+            label={t('username.create')}
             onPress={handleCreate}
             disabled={field.kind !== 'available'}
             loading={create.isPending}
-            loadingLabel="Criar nome de usuário"
+            loadingLabel={t('username.create')}
           />
         </View>
       )}
@@ -177,6 +173,7 @@ interface UsernameFieldProps {
 /** Campo com o prefixo "@" e o status à direita (Figma "campo do @"). */
 function UsernameField({ value, state, onChange, onClear, editable }: UsernameFieldProps) {
   const accent = useAccent();
+  const { t } = useTranslation('profile');
   const [focused, setFocused] = useState(false);
 
   const borderColor =
@@ -204,11 +201,11 @@ function UsernameField({ value, state, onChange, onClear, editable }: UsernameFi
         autoComplete="off"
         spellCheck={false}
         maxLength={24}
-        placeholder="seu.nome"
+        placeholder={t('username.placeholder')}
         placeholderTextColor={V2Colors.textTertiary}
         selectionColor={accent.base}
         style={styles.input}
-        accessibilityLabel="Nome de usuário"
+        accessibilityLabel={t('username.title')}
       />
       <View style={styles.status}>
         {state.kind === 'checking' ? (
@@ -218,7 +215,7 @@ function UsernameField({ value, state, onChange, onClear, editable }: UsernameFi
         ) : state.kind === 'invalid' ? (
           <V2Icon name="alert" size={18} color={V2Colors.warning} />
         ) : state.kind === 'taken' ? (
-          <Pressable onPress={onClear} hitSlop={10} accessibilityRole="button" accessibilityLabel="Limpar">
+          <Pressable onPress={onClear} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('username.clear')}>
             <V2Icon name="x" size={18} color={V2Colors.error} />
           </Pressable>
         ) : null}
@@ -229,17 +226,18 @@ function UsernameField({ value, state, onChange, onClear, editable }: UsernameFi
 
 /** Linha abaixo do campo (Figma "mensagem"), por estado. */
 function FieldMessage({ name, state }: { name: string; state: FieldState }) {
+  const { t } = useTranslation('profile');
   let line: { icon?: V2IconName; color: string; text: string } | null = null;
   switch (state.kind) {
     case 'checking':
-      line = { color: V2Colors.textTertiary, text: 'Verificando se está disponível...' };
+      line = { color: V2Colors.textTertiary, text: t('username.checking') };
       break;
     case 'available':
-      line = { icon: 'check', color: V2Colors.success, text: `@${name} está disponível` };
+      line = { icon: 'check', color: V2Colors.success, text: t('username.available', { name }) };
       break;
     case 'taken':
       // Figma 38e traz sugestões; o backend não as devolve (ponto 3 do plano).
-      line = { icon: 'alert', color: V2Colors.error, text: 'Já está em uso.' };
+      line = { icon: 'alert', color: V2Colors.error, text: t('username.taken') };
       break;
     case 'invalid':
       line = { icon: 'alert', color: V2Colors.warning, text: state.message };
@@ -248,7 +246,7 @@ function FieldMessage({ name, state }: { name: string; state: FieldState }) {
       line = {
         icon: 'alert',
         color: V2Colors.error,
-        text: 'Não foi possível verificar. Confira sua conexão e tente de novo.',
+        text: t('username.checkError'),
       };
       break;
   }
@@ -263,18 +261,19 @@ function FieldMessage({ name, state }: { name: string; state: FieldState }) {
 
 /** Figma 38h: @ criado. Aberto de novo pelo Perfil, mostra o @ que a conta tem. */
 function UsernameDone({ username, justCreated }: { username: string; justCreated: boolean }) {
+  const { t } = useTranslation('profile');
   return (
     <View style={styles.done}>
       <View style={styles.doneSeal}>
         <V2Icon name="check" size={30} color={V2Colors.success} />
       </View>
       <Text style={styles.doneTitle}>
-        {justCreated ? 'Nome de usuário criado' : `@${username}`}
+        {justCreated ? t('username.created') : `@${username}`}
       </Text>
       <Text style={styles.doneText}>
         {justCreated
-          ? `Agora seus amigos do PigFi encontram você por @${username}.`
-          : 'Seus amigos do PigFi encontram você por este nome. Ele não pode ser trocado.'}
+          ? t('username.createdText', { name: username })
+          : t('username.existingText')}
       </Text>
     </View>
   );

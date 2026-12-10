@@ -12,6 +12,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { Camera, CameraView } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { V2Icon, V2Spinner } from '@/components/v2';
 import { CameraFrame } from '@/components/kyc/CameraFrame';
 import { LINK_HIT_SLOP, kycLayout, useKycColumn } from '@/components/kyc/KycScreenParts';
@@ -25,6 +26,7 @@ import {
   type KycPhotoSide,
 } from '@/lib/kyc/documents';
 import { deleteLocalFile, holdKycFile } from '@/lib/kyc/files';
+import { useKycResend } from '@/lib/kyc/resend';
 import { documentCrop, preparePhoto } from '@/lib/kyc/photo';
 import { beginNativePicker, endNativePicker } from '@/lib/security/native-picker-guard';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
@@ -43,9 +45,12 @@ const OVAL_RATIO = 320 / 250;
  *
  * A foto do documento sai recortada na moldura, com folga em volta (lib/kyc/
  * photo). Sem voltar: o X fecha a câmera e volta para a tela anterior.
+ *
+ * No reenvio de uma foto recusada (43q), o título diz qual foto é a nova; o
+ * parâmetro `resend` segue para a conferência.
  */
 export default function KycCameraScreen() {
-  const { t } = useTranslation('kyc');
+  const { t, country } = useKycTranslation();
   const { t: tc } = useTranslation();
   const accent = useAccent();
   const insets = useSafeAreaInsets();
@@ -58,9 +63,14 @@ export default function KycCameraScreen() {
   const selfie = side === 'selfie';
   // O PDF da versão digital vale pela frente e pelo verso: o link fica só na
   // câmera da frente do RG e da CNH.
-  const offersPdf = side === 'front' && hasDigitalPdf(docType);
+  const offersPdf = side === 'front' && hasDigitalPdf(docType, country);
   const focused = useIsFocused();
   const pdf = useKycPdfPicker();
+  const resend = useKycResend();
+  // Booleano: o objeto do reenvio muda a cada desenho, e o pedido de acesso
+  // depende dele.
+  const resending = resend !== null;
+  const resendParam = resending ? { resend: '1' } : {};
 
   const cameraRef = useRef<CameraView>(null);
   const screenSize = useRef<{ width: number; height: number } | null>(null);
@@ -94,12 +104,16 @@ export default function KycCameraScreen() {
         }
         if (!active) return;
         if (permission?.granted) setGranted(true);
-        else router.replace({ pathname: '/kyc/camera-denied', params: { side } });
+        else
+          router.replace({
+            pathname: '/kyc/camera-denied',
+            params: resending ? { side, resend: '1' } : { side },
+          });
       })();
       return () => {
         active = false;
       };
-    }, [side]),
+    }, [side, resending]),
   );
 
   // A câmera só fica ligada com a tela à vista: ao voltar da conferência, o
@@ -125,7 +139,7 @@ export default function KycCameraScreen() {
       }
       router.push({
         pathname: '/kyc/photo-review',
-        params: { side, file: holdKycFile({ uri: photo.uri }) },
+        params: { side, file: holdKycFile({ uri: photo.uri }), ...resendParam },
       });
     } catch {
       // A câmera falhou: a tela fica, e a pessoa fotografa de novo.
@@ -136,7 +150,10 @@ export default function KycCameraScreen() {
 
   const choosePdf = () => {
     void pdf.choose((file) =>
-      router.push({ pathname: '/kyc/pdf-review', params: { file: holdKycFile(file) } }),
+      router.push({
+        pathname: '/kyc/pdf-review',
+        params: { file: holdKycFile(file), ...resendParam },
+      }),
     );
   };
 
@@ -150,11 +167,18 @@ export default function KycCameraScreen() {
         return { width, height: Math.round(width * CARD_RATIO) };
       })();
 
+  const doc = t('status.docOf', { context: docType });
   const title = selfie
     ? t('camera.selfieTitle')
-    : side === 'back'
-      ? t('camera.backTitle', { context: docType })
-      : t('camera.frontTitle', { context: docType });
+    : resending
+      ? docType === 'PASSPORT'
+        ? t('resend.cameraPassport')
+        : side === 'back'
+          ? t('resend.cameraBack', { doc })
+          : t('resend.cameraFront', { doc })
+      : side === 'back'
+        ? t('camera.backTitle', { context: docType })
+        : t('camera.frontTitle', { context: docType });
   const subtitle = selfie
     ? t('camera.selfieSubtitle')
     : side === 'back'

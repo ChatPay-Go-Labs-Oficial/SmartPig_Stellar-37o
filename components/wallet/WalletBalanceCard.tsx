@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font, V2Radius } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { useTerms } from '@/hooks/use-terms';
@@ -39,6 +40,7 @@ function WalletBalanceCardView({
 }: WalletBalanceCardProps) {
   const accent = useAccent();
   const { t, isPro } = useTerms();
+  const { t: tw } = useTranslation('wallet');
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -55,10 +57,10 @@ function WalletBalanceCardView({
     copiedTimer.current = setTimeout(() => setCopied(false), 1500);
   }
 
-  const addressLabel = isPro ? 'Endereço' : 'Código';
+  const addressLabel = isPro ? tw('balance.address') : tw('balance.code');
   const showEstimate = estimated && amountUsd !== null;
   const formatted = amountUsd === null
-    ? 'Saldo indisponível'
+    ? tw('balance.unavailable')
     : `${showEstimate ? '≈ ' : ''}${formatWalletUsd(amountUsd)}`;
 
   return (
@@ -76,7 +78,7 @@ function WalletBalanceCardView({
         {showEstimate && (
           <View style={styles.estimateChip}>
             <V2Icon name="info" size={11} color={V2Colors.textSecondary} />
-            <Text style={styles.estimateText}>estimativa</Text>
+            <Text style={styles.estimateText}>{tw('balance.estimate')}</Text>
           </View>
         )}
         <Pressable
@@ -84,7 +86,7 @@ function WalletBalanceCardView({
           hitSlop={8}
           style={[styles.gift, { backgroundColor: accent.alpha(0.12), borderColor: accent.alpha(0.24) }]}
           accessibilityRole="button"
-          accessibilityLabel="Meus presentes"
+          accessibilityLabel={tw('balance.gifts')}
         >
           <V2Icon name="gift" size={16} color={accent.base} />
         </Pressable>
@@ -100,11 +102,11 @@ function WalletBalanceCardView({
       </Text>
 
       {amountUsd === null && (
-        <Text style={styles.hint}>Não foi possível cotar todas as suas moedas agora.</Text>
+        <Text style={styles.hint}>{tw('balance.quoteFailed')}</Text>
       )}
 
       {!isPro && amountUsd === 0 && (
-        <Text style={styles.hint}>Deposite para começar a guardar.</Text>
+        <Text style={styles.hint}>{tw('balance.empty')}</Text>
       )}
 
       {/* Figma "código": o Lite chama de código o que o Pro chama de endereço. */}
@@ -113,14 +115,14 @@ function WalletBalanceCardView({
           onPress={copyAddress}
           style={styles.addressRow}
           accessibilityRole="button"
-          accessibilityLabel={isPro ? 'Copiar endereço' : 'Copiar código'}
+          accessibilityLabel={isPro ? tw('balance.copyAddress') : tw('balance.copyCode')}
           hitSlop={8}
         >
           <Text style={styles.addressLabel} numberOfLines={1}>{addressLabel}</Text>
           {/* "Copiado" ocupa o lugar do endereço: a linha não cresce e nada é
               cortado em telas estreitas. */}
           <Text style={[styles.address, copied && { color: accent.base }]} numberOfLines={1}>
-            {copied ? 'Copiado' : shortAddress(address)}
+            {copied ? tw('balance.copied') : shortAddress(address)}
           </Text>
           <V2Icon name={copied ? 'check' : 'copy'} size={14} color={accent.base} />
         </Pressable>
@@ -129,17 +131,17 @@ function WalletBalanceCardView({
         <View style={styles.addressRow}>
           <Text style={styles.addressLabel} numberOfLines={1}>{addressLabel}</Text>
           <Text style={[styles.address, { color: V2Colors.warning }]} numberOfLines={1}>
-            Conta não ativada
+            {tw('balance.notActivated')}
           </Text>
           <Pressable onPress={onActivate} hitSlop={10} accessibilityRole="button">
-            <Text style={[styles.activate, { color: accent.light }]}>Ativar</Text>
+            <Text style={[styles.activate, { color: accent.light }]}>{tw('balance.activate')}</Text>
           </Pressable>
         </View>
       )}
       {address && activation === 'activating' && (
         <View style={styles.addressRow}>
           <Text style={styles.addressLabel} numberOfLines={1}>{addressLabel}</Text>
-          <Text style={styles.address} numberOfLines={1}>Ativando sua conta...</Text>
+          <Text style={styles.address} numberOfLines={1}>{tw('balance.activating')}</Text>
           <V2Spinner size={14} />
         </View>
       )}

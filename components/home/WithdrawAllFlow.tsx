@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  BlindPayOfframpModal,
-  RampMethodSelector,
-  TransferModal,
-  WithdrawModal,
-} from '@/components/ui';
+import { router } from 'expo-router';
+import { RampMethodSelector, TransferModal, WithdrawModal } from '@/components/ui';
+import { WithdrawSheet } from '@/components/wallet/withdraw/WithdrawSheet';
 import { useHoldNotificationsPrompt } from '@/hooks/use-hold-notifications-prompt';
+import { useKycSituation } from '@/hooks/use-kyc-situation';
+import { useRampCapabilities } from '@/lib/queries/ramp.queries';
 
 interface WithdrawAllFlowProps {
   /** Parâmetro `sacar` da rota da Home. */
@@ -39,6 +38,14 @@ export function WithdrawAllFlow({
   const [offrampOpen, setOfframpOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const handled = useRef(false);
+  // O saque para a conta do cadastro: a forma do país, como na Carteira.
+  const kyc = useKycSituation(trigger === '1');
+  const capabilitiesQuery = useRampCapabilities(offrampOpen);
+  const capabilities = capabilitiesQuery.data
+    ? (capabilitiesQuery.data.find((c) => c.country === kyc.country) ?? null)
+    : capabilitiesQuery.isError
+      ? null
+      : undefined;
   // A pré-tela de notificações não sobe por cima do saque, nem depois dele:
   // quem chega pela Exclusão de conta não recebe o pedido nesta sessão.
   useHoldNotificationsPrompt(
@@ -78,10 +85,24 @@ export function WithdrawAllFlow({
         assetSymbol={assetSymbol}
         onClose={() => setVaultOpen(false)}
       />
-      <BlindPayOfframpModal
+      <WithdrawSheet
         visible={offrampOpen}
-        maxAmount={walletUsdc}
         onClose={() => setOfframpOpen(false)}
+        country={kyc.country}
+        capabilities={capabilities}
+        balance={walletUsdc}
+        onNeedsKyc={() => {
+          setOfframpOpen(false);
+          router.push('/verification');
+        }}
+        onAddAccount={() => {
+          setOfframpOpen(false);
+          router.push('/kyc');
+        }}
+        onCheckAccount={() => {
+          setOfframpOpen(false);
+          router.push('/verification');
+        }}
       />
       <TransferModal visible={transferOpen} onClose={() => setTransferOpen(false)} />
     </>

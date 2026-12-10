@@ -1,3 +1,4 @@
+import type { AppLanguage } from '@/lib/i18n/languages';
 import { apiClient } from './client';
 
 // Push notifications (Expo Push Service). O backend guarda um aparelho por
@@ -10,6 +11,8 @@ export interface RegisterDevicePayload {
   token: string;
   platform: PushPlatform;
   appVersion: string;
+  /** Idioma do app, para o texto dos avisos do cadastro. */
+  language: AppLanguage;
 }
 
 /** As categorias que a pessoa liga e desliga, mais o detalhe do conteúdo. */

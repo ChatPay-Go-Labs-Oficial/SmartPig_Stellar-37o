@@ -2,14 +2,18 @@ import { useCallback } from 'react';
 import { usePrivy } from '@privy-io/expo';
 import { useAppModeStore } from '@/lib/stores/app-mode.store';
 import { useAuthStore } from '@/lib/stores/auth.store';
-import { useBlindPayStore } from '@/lib/stores/blindpay.store';
+import { useExtraStepDraftStore } from '@/lib/stores/extra-step.store';
 import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 import { sweepKycTempFiles } from '@/lib/kyc/files';
 import { usePixStore } from '@/lib/stores/pix.store';
 import { useContactsStore } from '@/lib/stores/contacts.store';
 import { useLevelUpStore } from '@/lib/stores/level-up.store';
 import { usePiggyUnlockStore } from '@/lib/stores/piggy-unlock.store';
-import { LEGACY_LEARNING_STORAGE_KEY } from '@/lib/security/wipe-local-state';
+import {
+  LEGACY_BLINDPAY_STORAGE_KEY,
+  LEGACY_ETHERFUSE_STORAGE_KEY,
+  LEGACY_LEARNING_STORAGE_KEY,
+} from '@/lib/security/wipe-local-state';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { blockSessionRestore } from '@/lib/security/session-restore-guard';
 import { unregisterPushDevice } from '@/lib/notifications/push-token';
@@ -51,15 +55,14 @@ export function useSignOut(): () => Promise<void> {
 
     // Também desconecta o kit da smart account (ver clearAuth).
     useAuthStore.getState().clearAuth();
-    // Chave Pix, rascunho de KYC e URLs de documentos não podem sobreviver ao
+    // Chave Pix, rascunho do cadastro e documentos não podem sobreviver ao
     // logout num aparelho que outra pessoa pode voltar a usar (docs/security.md).
-    // hasBankAccount/hasWallet/receiverId são só cache local: o backend segue
-    // sendo a fonte de verdade no próximo login.
-    useBlindPayStore.getState().resetOnboarding();
-    // Rascunho do cadastro Pix novo (nome, CPF, endereço): sai com a conta,
-    // junto com foto ou PDF do documento que tenha ficado no aparelho.
+    // Rascunho do cadastro (nome, CPF, endereço): sai com a conta, junto com
+    // foto ou PDF do documento que tenha ficado no aparelho.
     await useKycDraftStore.getState().clear();
     sweepKycTempFiles();
+    // Rascunho do passo extra do México (RFC, profissão, comprovante).
+    useExtraStepDraftStore.getState().clear();
     usePixStore.getState().clearPixKey();
     // O modo Lite/Pro é da conta e volta do backend no próximo login.
     useAppModeStore.getState().reset();
@@ -72,5 +75,9 @@ export function useSignOut(): () => Promise<void> {
     useNotificationsStore.getState().resetSession();
     // Progresso da trilha v1, de antes da trilha vir do backend.
     AsyncStorage.removeItem(LEGACY_LEARNING_STORAGE_KEY).catch(() => {});
+    // Rascunho do cadastro antigo, se ainda estiver no aparelho.
+    AsyncStorage.removeItem(LEGACY_BLINDPAY_STORAGE_KEY).catch(() => {});
+    // Memória das telas antigas da Etherfuse, se ainda estiver no aparelho.
+    AsyncStorage.removeItem(LEGACY_ETHERFUSE_STORAGE_KEY).catch(() => {});
   }, [logout]);
 }

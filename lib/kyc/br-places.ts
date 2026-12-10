@@ -2,7 +2,8 @@
  * Estados e municípios do Brasil, da lista oficial do IBGE (API de
  * localidades, servicodados.ibge.gov.br/api/v1/localidades), baixada em
  * 04/12/2026: 27 UFs e 5.571 municípios. Os municípios ficam em
- * br-cities.json, por UF e em ordem alfabética.
+ * br-cities.json, por UF e em ordem alfabética; a consulta é por places.ts,
+ * junto com México e Argentina.
  *
  * Para atualizar: baixar /localidades/municipios?view=nivelado, agrupar
  * "municipio-nome" por "UF-sigla" e ordenar com Intl.Collator('pt-BR').
@@ -50,18 +51,3 @@ export const BR_STATES: readonly BrState[] = [
   { uf: 'SE', name: 'Sergipe' },
   { uf: 'TO', name: 'Tocantins', article: 'male' },
 ];
-
-/** O estado pela sigla. */
-export function findState(uf: string): BrState | undefined {
-  return BR_STATES.find((state) => state.uf === uf);
-}
-
-type CitiesByUf = Record<string, readonly string[]>;
-let citiesByUf: CitiesByUf | null = null;
-
-/** Municípios da UF, em ordem alfabética. Vazio para sigla desconhecida. */
-export function citiesOf(uf: string): readonly string[] {
-  // Lido na primeira vez que a lista de cidades abre, não na abertura do app.
-  citiesByUf ??= require('./br-cities.json') as CitiesByUf;
-  return citiesByUf[uf] ?? [];
-}

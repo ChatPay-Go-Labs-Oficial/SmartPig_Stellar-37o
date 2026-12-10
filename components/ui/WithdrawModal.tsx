@@ -36,11 +36,18 @@ import { authenticateWithDeviceBiometrics } from "@/lib/security/biometrics";
 import { useAuthStore } from "@/lib/stores/auth.store";
 import { useSound } from "@/hooks/use-sound";
 import { truncateDecimalString } from "@/lib/utils/format";
+import { formatPercent } from "@/lib/i18n/format";
 import { useTerms } from "@/hooks/use-terms";
+import { useTranslation } from "react-i18next";
+import i18next from "@/lib/i18n";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
 // Blue → purple gradient exclusive to the withdraw flow
 const WITHDRAW_GRADIENT = ["hsl(220, 90%, 58%)", "hsl(270, 80%, 60%)"] as const;
+
+function modalText(key: string): string {
+  return (i18next.t as (key: string, options: object) => string)(key, { ns: "modals" });
+}
 
 function friendlyError(raw: string): string {
   const s = raw.toLowerCase();
@@ -50,24 +57,25 @@ function friendlyError(raw: string): string {
     s.includes("saldo") ||
     s.includes("funds")
   )
-    return "Saldo insuficiente no porquinho para realizar o saque.";
+    return modalText("withdraw.errorBalance");
   if (
     s.includes("network") ||
     s.includes("timeout") ||
     s.includes("econnrefused") ||
     s.includes("fetch")
   )
-    return "Erro de conexao. Verifique sua internet e tente novamente.";
+    return modalText("errors.network");
   if (
     s.includes("unauthorized") ||
     s.includes("401") ||
     s.includes("forbidden")
   )
-    return "Sessao expirada. Saia e entre novamente no app.";
-  if (s.includes("biometria") || s.includes("identidade")) return raw;
+    return modalText("errors.session");
+  // A mensagem da biometria já vem no idioma do app.
+  if (s.includes("biometr") || s.includes("identidad")) return raw;
   if (s.includes("minimum") || s.includes("minimo") || s.includes("min amount"))
-    return "Valor abaixo do minimo permitido para saque.";
-  return "Nao foi possivel processar o saque. Tente novamente em instantes.";
+    return modalText("withdraw.errorMinimum");
+  return modalText("withdraw.errorGeneric");
 }
 
 interface WithdrawModalProps {
@@ -98,6 +106,7 @@ export function WithdrawModal({
   onClose,
 }: WithdrawModalProps) {
   const { t, isPro } = useTerms();
+  const { t: tm } = useTranslation("modals");
   const [amount, setAmount] = useState("");
   const [activeChip, setActiveChip] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("input");
@@ -203,15 +212,17 @@ export function WithdrawModal({
     setStep("authenticating");
     try {
       const biometricResult = await authenticateWithDeviceBiometrics({
-        promptMessage: "Confirme o saque",
-        promptSubtitle: "Saque do porquinho PigFi",
-        promptDescription: `Autorize o saque de $${parsedAmount.toFixed(2)} ${assetSymbol}.`,
+        promptMessage: tm("withdraw.promptTitle"),
+        promptSubtitle: tm("withdraw.promptSubtitle"),
+        promptDescription: tm("withdraw.promptText", {
+          amount: parsedAmount.toFixed(2),
+          asset: assetSymbol,
+        }),
       });
 
       if (!biometricResult.success) {
         setError(
-          biometricResult.message ??
-            "Biometria não confirmada. Tente novamente.",
+          biometricResult.message ?? tm("withdraw.biometricsFailed"),
         );
         setStep("input");
         return;
@@ -299,11 +310,10 @@ export function WithdrawModal({
                 />
               </View>
               <View style={styles.headerTextBlock}>
-                <Text style={styles.headerTitle}>Sacar do porquinho</Text>
+                <Text style={styles.headerTitle}>{tm("withdraw.title")}</Text>
                 {apyValue > 0 && (
                   <Text style={styles.headerSub}>
-                    Porquinho do PigFi · {apyValue.toFixed(2).replace(".", ",")}
-                    %/ano
+                    {tm("vaultSubtitle", { apy: formatPercent(apyValue.toFixed(2)) })}
                   </Text>
                 )}
               </View>
@@ -327,7 +337,7 @@ export function WithdrawModal({
               <View style={styles.body}>
                 {/* Invested balance */}
                 <Text style={styles.availableLabel}>
-                  Investido neste porquinho:{" "}
+                  {tm("withdraw.invested")}{" "}
                   <Text style={styles.availableValue}>
                     ${truncateDecimalString(underlyingBalance || "0")}
                   </Text>
@@ -398,12 +408,12 @@ export function WithdrawModal({
                         <Text
                           style={[styles.quickText, styles.quickTextActive]}
                         >
-                          Tudo
+                          {tm("all")}
                         </Text>
                       </LinearGradient>
                     ) : (
                       <View style={styles.quickBtn}>
-                        <Text style={styles.quickText}>Tudo</Text>
+                        <Text style={styles.quickText}>{tm("all")}</Text>
                       </View>
                     )}
                   </Pressable>
@@ -411,8 +421,8 @@ export function WithdrawModal({
 
                 {/* Hint */}
                 <Text style={styles.hintLabel}>
-                  Cai na sua carteira{" "}
-                  <Text style={styles.hintBold}>na hora</Text>
+                  {tm("withdraw.hintBefore")}{" "}
+                  <Text style={styles.hintBold}>{tm("withdraw.hintBold")}</Text>
                 </Text>
 
                 {errorMsg ? (
@@ -424,7 +434,7 @@ export function WithdrawModal({
                     />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={styles.errorCardTitle}>
-                        Ops, algo deu errado
+                        {tm("errorTitle")}
                       </Text>
                       <Text style={styles.errorCardMsg}>
                         {friendlyError(errorMsg)}
@@ -451,7 +461,7 @@ export function WithdrawModal({
                       !isConfirmEnabled && styles.btnDisabled,
                     ]}
                   >
-                    <Text style={styles.confirmBtnText}>Confirmar saque</Text>
+                    <Text style={styles.confirmBtnText}>{tm("withdraw.confirm")}</Text>
                   </LinearGradient>
                 </Pressable>
               </View>
@@ -462,23 +472,22 @@ export function WithdrawModal({
               <View style={styles.centerBody}>
                 <ActivityIndicator color={WITHDRAW_GRADIENT[0]} size="large" />
                 <Text style={styles.statusTitle}>
-                  {step === "authenticating" && "Confirme com sua biometria..."}
+                  {step === "authenticating" && tm("withdraw.authenticating")}
                   {step === "processing" &&
-                    (isPro ? "Gerando transação..." : "Preparando...")}
-                  {step === "signing" && "Assine com sua biometria..."}
+                    (isPro ? tm("preparingPro") : tm("preparing"))}
+                  {step === "signing" && tm("signing")}
                   {step === "submitting" && t("network.processing")}
                 </Text>
                 <Text style={styles.statusSub}>
                   {step === "authenticating" &&
-                    "Protegendo seu saque antes de continuar"}
+                    tm("withdraw.authenticatingText")}
                   {step === "processing" &&
-                    (isPro ? "Preparando saque do vault" : "Preparando seu saque")}
-                  {step === "signing" &&
-                    "Use Face ID / Touch ID para autorizar"}
-                  {step === "submitting" &&
                     (isPro
-                      ? "Enviando para sua carteira ⚡"
-                      : "Enviando para sua conta ⚡")}
+                      ? tm("withdraw.preparingTextPro")
+                      : tm("withdraw.preparingText"))}
+                  {step === "signing" && tm("signingText")}
+                  {step === "submitting" &&
+                    (isPro ? tm("withdraw.sendingPro") : tm("withdraw.sending"))}
                 </Text>
               </View>
             )}
@@ -500,9 +509,9 @@ export function WithdrawModal({
                     resizeMode="contain"
                   />
                 </Animated.View>
-                <Text style={styles.successTitle}>Saque concluído!</Text>
+                <Text style={styles.successTitle}>{tm("withdraw.successTitle")}</Text>
                 <Text style={styles.statusSub}>
-                  ${parsedAmount.toFixed(2)} já caíram na sua carteira.
+                  {tm("withdraw.successText", { amount: parsedAmount.toFixed(2) })}
                 </Text>
                 <Pressable
                   onPress={() => {
@@ -517,7 +526,7 @@ export function WithdrawModal({
                     end={{ x: 1, y: 1 }}
                     style={styles.confirmBtn}
                   >
-                    <Text style={styles.confirmBtnText}>Ir para início</Text>
+                    <Text style={styles.confirmBtnText}>{tm("goHome")}</Text>
                   </LinearGradient>
                 </Pressable>
               </View>

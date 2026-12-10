@@ -11,6 +11,7 @@ import {
   Horizon,
 } from '@stellar/stellar-sdk';
 import { useAuthStore } from '@/lib/stores/auth.store';
+import i18next from '@/lib/i18n';
 import { signHashViaPrivy } from './signer';
 import { getUsdcConfig, STELLAR_CONFIG } from './config';
 
@@ -64,7 +65,7 @@ export function transactionHash(envelopeXdr: string): string {
 export async function signXdr(unsignedXdr: string): Promise<string> {
   const walletAddress = useAuthStore.getState().walletAddress;
   if (!walletAddress) {
-    throw new Error('Carteira não conectada. Reconecte.');
+    throw new Error(i18next.t('stellar.walletNotConnected', { ns: 'errors' }));
   }
 
   const envelope = xdr.TransactionEnvelope.fromXDR(unsignedXdr, 'base64');

@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useTerms } from '@/hooks/use-terms';
 import { Button3D, V2Sheet } from '@/components/v2';
@@ -14,14 +15,15 @@ interface SwapSoonSheetProps {
  */
 export function SwapSoonSheet({ visible, onClose }: SwapSoonSheetProps) {
   const { t } = useTerms();
+  const { t: tw } = useTranslation('wallet');
   return (
     <V2Sheet visible={visible} onClose={onClose} title={t('carteira.swap.title')} icon="refresh-cw">
       <View style={styles.body}>
         <Text style={styles.text}>{t('carteira.swap.soon')}</Text>
         <View style={styles.soonChip}>
-          <Text style={styles.soonText}>Em breve</Text>
+          <Text style={styles.soonText}>{tw('swapSoon.soon')}</Text>
         </View>
-        <Button3D label="Entendi" onPress={onClose} />
+        <Button3D label={tw('swapSoon.ok')} onPress={onClose} />
       </View>
     </V2Sheet>
   );

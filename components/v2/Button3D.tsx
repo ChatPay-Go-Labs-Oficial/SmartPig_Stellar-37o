@@ -122,6 +122,9 @@ export const Button3D = memo(function Button3D({
       )}
 
       <View
+        // Trocar o estilo no lugar (ex.: rosa → escuro na situação de um saque)
+        // punha as camadas novas por cima do texto no Android: a face recomeça.
+        key={variant}
         style={[
           styles.face,
           rounded,

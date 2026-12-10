@@ -48,6 +48,8 @@ const FEATHER = {
   book: 'book-open',
   // Erro ao abrir a lição (35l).
   'cloud-off': 'cloud-off',
+  // "Falar com o atendimento" do Depositar (Figma 50r2 e 50t3).
+  'message-circle': 'message-circle',
   // Visuais das lições (D1): cópias do registro (L1-T02) e guarda-volumes (L1-T04).
   monitor: 'monitor',
   package: 'package',
@@ -58,6 +60,8 @@ const FEATHER = {
   camera: 'camera',
   sun: 'sun',
   'file-text': 'file-text',
+  // País e idioma (48a, 49a).
+  globe: 'globe',
 } as const;
 
 // Sem par no Feather: cai para o contorno do Material Community.
@@ -84,6 +88,12 @@ const COMMUNITY = {
   receipt: 'receipt-text-outline',
   'cup-soda': 'cup-outline',
   landmark: 'bank-outline',
+  // Lucide "languages" (seletor de idioma, 48a e 49a); o Feather não tem.
+  languages: 'translate',
+  // Lucide "id-card" e "scan-face" (Sua verificação, 43a a 47g): documento,
+  // cadastro por fazer e selfie. O Feather não tem.
+  'id-card': 'card-account-details-outline',
+  'scan-face': 'face-recognition',
 } as const;
 
 const MATERIAL = {

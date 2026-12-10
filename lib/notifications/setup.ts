@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { QueryClient } from '@tanstack/react-query';
+import i18next from '@/lib/i18n';
 import {
   ANDROID_CHANNELS,
   NOTIFICATION_CATEGORIES,
@@ -17,7 +18,7 @@ let channelsReady: Promise<void> = Promise.resolve();
 /**
  * Prefixos das consultas que um evento de transação deixa velhas: saldo e
  * ativos da Carteira, transferências na rede, depósitos e saques dos
- * porquinhos, Pix (BlindPay e Etherfuse), presentes, porquinhos e o resumo da
+ * porquinhos, depósitos e saques em moeda local, presentes, porquinhos e o resumo da
  * Home. Prefixo e não chave completa: o push não sabe a carteira nem a conta.
  */
 const TRANSACTION_QUERY_PREFIXES = [
@@ -26,14 +27,13 @@ const TRANSACTION_QUERY_PREFIXES = [
   ['deposits'],
   ['withdrawals'],
   ['blindpay-ramp-history'],
-  ['etherfuse-orders'],
   ['gifts'],
   ['vaults'],
   ['portfolio'],
 ] as const;
 
 /** KYC aprovado ou recusado muda o status da verificação, não o saldo. */
-const KYC_QUERY_PREFIXES = [['blindpay-kyc-status'], ['etherfuse-kyc-status']] as const;
+const KYC_QUERY_PREFIXES = [['blindpay-kyc-status']] as const;
 
 export function invalidateForPush(queryClient: QueryClient, data: PushData): void {
   if (!isTransactionPush(data)) return;
@@ -82,12 +82,23 @@ export function configureNotifications(queryClient: QueryClient): void {
     invalidateForPush(queryClient, readPushData(notification.request.content.data));
   });
 
+  registerNotificationTexts();
+}
+
+/**
+ * Canais do Android e botões das notificações no idioma do app. Roda na
+ * abertura e a cada troca de idioma (NotificationsGate): registrar de novo
+ * troca o nome do canal nos ajustes e o texto do botão. O botão precisa
+ * existir no aparelho antes do push que o usa; recriar é inofensivo.
+ */
+export function registerNotificationTexts(): void {
+  if (!isPushSupported) return;
   if (Platform.OS === 'android') {
     channelsReady = Promise.all(
       ANDROID_CHANNELS.map((channel) =>
         Notifications.setNotificationChannelAsync(channel.id, {
-          name: channel.name,
-          description: channel.description,
+          name: i18next.t(`channels.${channel.id}.name`, { ns: 'profile' }),
+          description: i18next.t(`channels.${channel.id}.description`, { ns: 'profile' }),
           importance: Notifications.AndroidImportance[channel.importance],
         }),
       ),
@@ -97,18 +108,20 @@ export function configureNotifications(queryClient: QueryClient): void {
         console.error('[notifications] canais do Android', error?.message);
       });
   }
-
-  // Botões das notificações: a categoria precisa existir no aparelho antes do
-  // push que a usa. Recriar a cada abertura é inofensivo.
   for (const category of NOTIFICATION_CATEGORIES) {
-    Notifications.setNotificationCategoryAsync(category.id, [
-      {
-        identifier: PUSH_OPEN_ACTION,
-        buttonTitle: category.buttonTitle,
-        options: { opensAppToForeground: true },
-      },
-    ]).catch((error) => {
-      console.error('[notifications] categoria', category.id, error?.message);
-    });
+    setCategory(category.id, i18next.t(`pushActions.${category.buttonTitle}`, { ns: 'common' }));
   }
 }
+
+function setCategory(id: string, buttonTitle: string): void {
+  Notifications.setNotificationCategoryAsync(id, [
+    {
+      identifier: PUSH_OPEN_ACTION,
+      buttonTitle,
+      options: { opensAppToForeground: true },
+    },
+  ]).catch((error) => {
+    console.error('[notifications] categoria', id, error?.message);
+  });
+}
+

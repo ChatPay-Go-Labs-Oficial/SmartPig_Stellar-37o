@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { V2Colors, V2Font, V2Layout } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
@@ -72,6 +73,7 @@ export default function GuardarScreen() {
   const column = Math.min(width, V2Layout.maxWidth);
   const accent = useAccent();
   const { t, p, isPro } = useTerms();
+  const { t: tg } = useTranslation('guardar');
   const queryClient = useQueryClient();
   const walletAddress = useAuthStore((s) => s.walletAddress);
   const walletAccountId = useAuthStore((s) => s.walletAccountId);
@@ -431,11 +433,11 @@ export default function GuardarScreen() {
               <>
                 <Text style={styles.stateText}>{t('guardar.error')}</Text>
                 <Pressable onPress={retry} accessibilityRole="button" hitSlop={8}>
-                  <Text style={[styles.stateAction, { color: accent.base }]}>Tentar novamente</Text>
+                  <Text style={[styles.stateAction, { color: accent.base }]}>{tg('retry')}</Text>
                 </Pressable>
               </>
             ) : piggies ? (
-              <Text style={styles.stateText}>Nenhum porquinho disponível agora.</Text>
+              <Text style={styles.stateText}>{tg('empty')}</Text>
             ) : (
               <ActivityIndicator size="large" color={V2Colors.onPrimary} />
             )}

@@ -19,7 +19,7 @@ npm start
 
 On a physical device, `localhost` points to the device itself. Use the development machine's IP address or a reachable HTTPS endpoint.
 
-New native modules require a new app build, for development and production: an OTA update is not enough. That was the case for `expo-camera` and `expo-image-manipulator`, from the Pix sign-up.
+New native modules require a new app build, for development and production: an OTA update is not enough. That was the case for `expo-camera` and `expo-image-manipulator`, from the Pix sign-up, and for `react-native-svg` with `react-native-qrcode-svg`, for the Pix QR code in Depositar.
 
 ## Environment variables
 
@@ -54,7 +54,10 @@ constants/           theme and static content
 hooks/               reusable React behavior
 lib/api/             HTTP contracts and calls
 lib/i18n/            app copy (i18next)
-lib/kyc/             Pix sign-up: validation, CEP, files and submission
+lib/kyc/             sign-up: validation, addresses, files, submission and status
+lib/locale/          served countries
+lib/ramp/            deposit and withdraw: methods, amounts and payout account
+lib/extra-step/      Mexico's extra step
 lib/queries/         TanStack Query hooks
 lib/stellar/         Stellar integration and signing
 lib/stores/          Zustand state
@@ -86,6 +89,13 @@ docs/                technical and product documentation
 - Re-export public components from module `index.ts` files.
 - User-facing messages should be simple and avoid blockchain jargon.
 
+### Copy and language
+
+- New copy goes in the area's namespace, in `lib/i18n/locales/pt-BR` and `lib/i18n/locales/es`. Spanish is typed from Portuguese (`Translation<typeof pt>`): a missing key does not compile.
+- A new namespace is registered in `lib/i18n/resources.ts`. In development it only shows up after a full app reload: fast refresh does not register it.
+- Outside components, call `i18next.t(key, { ns })` at the moment of use, never in a constant built at import time, so the copy follows a language change.
+- Dollar always as in Figma ("$1,234.56"); percentages and dates through `lib/i18n/format.ts`; local currency through `lib/ramp/format.ts`.
+
 ### Stellar
 
 - Validate addresses, units and limits before requesting a signature.
@@ -98,7 +108,10 @@ docs/                technical and product documentation
 ```bash
 npm run lint
 npx tsc --noEmit
+npm test
 ```
+
+The tests (`lib/**/__tests__`, with jest-expo) check the copy in both languages (same keys and variables, no empty Spanish copy, missing copy never showing the key), the per-language formatting, each country's risks and Mexico's name checked against the CURP.
 
 Also validate changed flows manually on the relevant mobile target. Financial operations must be tested only on the configured testnet.
 

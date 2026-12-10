@@ -1,19 +1,19 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
+import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Icon } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
 import { KycStages } from '@/components/kyc/KycStages';
 import { V2Colors, V2Font } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
 import { nextKycRoutes, useKycFlow } from '@/hooks/use-kyc-flow';
-import { KYC_STAGES, hasDraftData, useKycDraftStore } from '@/lib/stores/kyc-draft.store';
+import { hasDraftData, kycStagesFor, useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /**
- * Abertura do cadastro Pix: as três etapas (40a) ou, para quem parou no meio,
- * o que falta e o "Continuar de onde parei" (40f).
+ * Abertura do cadastro: as três etapas (40a) ou, para quem parou no meio, o
+ * que falta e o "Continuar de onde parei" (40f).
  */
 export default function KycIntroScreen() {
-  const { t } = useTranslation('kyc');
+  const { t, country } = useKycTranslation();
   const accent = useAccent();
   const { start, resume } = useKycFlow();
   const completed = useKycDraftStore((s) => s.completed);
@@ -24,8 +24,9 @@ export default function KycIntroScreen() {
   // sem digitar nada continua vendo a abertura (40a).
   const started = completed.length > 0 || hasDraftData(draft);
   const next = nextKycRoutes(resumeAt, completed, draft);
-  const current = started ? (KYC_STAGES.find((stage) => !completed.includes(stage)) ?? null) : null;
-  const remaining = KYC_STAGES.length - completed.length;
+  const stages = kycStagesFor(country);
+  const current = started ? (stages.find((stage) => !completed.includes(stage)) ?? null) : null;
+  const remaining = stages.filter((stage) => !completed.includes(stage)).length;
 
   return (
     <KycScreen
@@ -39,7 +40,8 @@ export default function KycIntroScreen() {
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
         >
-          <V2Icon name="pix" size={35} color={accent.light} />
+          {/* Fora do Brasil não há Pix: o banco. */}
+          <V2Icon name={country === 'BR' ? 'pix' : 'landmark'} size={35} color={accent.light} />
         </View>
       }
       title={started ? t('resume.title') : t('intro.title')}

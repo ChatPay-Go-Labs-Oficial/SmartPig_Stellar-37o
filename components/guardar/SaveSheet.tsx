@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { useAccent } from '@/hooks/use-accent';
 import { useTerms } from '@/hooks/use-terms';
 import { useSound } from '@/hooks/use-sound';
@@ -35,8 +36,8 @@ import {
 } from './sheet/SheetParts';
 import { currencyPrefix, displayBalance, displayShort, operationAmount } from './sheet/amounts';
 import {
-  PENDING_TITLE,
-  SLOW_CAPTION,
+  pendingTitle,
+  slowCaption,
   amountLabel,
   authProgress,
   authPrompt,
@@ -90,6 +91,7 @@ export function SaveSheet({
   const accent = useAccent();
   const terms = useTerms();
   const { t, isPro } = terms;
+  const { t: tg } = useTranslation('guardar');
   const { playInvestirConfirmacao, playInvestirCoin } = useSound();
   const queryClient = useQueryClient();
   const walletAddress = useAuthStore((s) => s.walletAddress);
@@ -144,7 +146,7 @@ export function SaveSheet({
         { key: '25', label: '25%' },
         { key: '50', label: '50%' },
         { key: '75', label: '75%' },
-        { key: 'all', label: 'Tudo' },
+        { key: 'all', label: tg('sheet.all') },
       ];
     }
     const prefix = currencyPrefix(asset) ?? '';
@@ -152,9 +154,9 @@ export function SaveSheet({
       { key: '10', label: `${prefix}10` },
       { key: '50', label: `${prefix}50` },
       { key: '100', label: `${prefix}100` },
-      { key: 'all', label: 'Tudo' },
+      { key: 'all', label: tg('sheet.all') },
     ];
-  }, [asset]);
+  }, [asset, tg]);
 
   function selectChip(key: string) {
     setChip(key);
@@ -293,7 +295,7 @@ export function SaveSheet({
       apy >= 1 ? (
         <YieldHint value={displayShort(asset, symbol, yearlyGain(amount, apy).toFixed(7))} />
       ) : (
-        <SheetCaption>{isPro ? 'APY muito baixo hoje.' : 'A taxa é muito baixa hoje.'}</SheetCaption>
+        <SheetCaption>{tg(isPro ? 'sheet.lowApyPro' : 'sheet.lowApyLite')}</SheetCaption>
       );
   } else {
     yieldNode = <YieldHint value={yieldValue(asset, amount, apy)} />;
@@ -307,7 +309,7 @@ export function SaveSheet({
     <V2Sheet
       visible={visible}
       onClose={onClose}
-      title={isPro ? `Depósito no vault ${symbol}` : 'Guardar no porquinho'}
+      title={isPro ? tg('sheet.saveTitlePro', { symbol }) : tg('sheet.saveTitleLite')}
       icon="arrow-down"
       pill={piggy ? piggyPill(piggy, terms, accent.base) : undefined}
       closable={!busy}
@@ -319,32 +321,32 @@ export function SaveSheet({
       ) : step === 'confirming' ? (
         <SheetProgress
           title={t('network.confirming')}
-          caption={slow ? SLOW_CAPTION : confirmingCaption('save', isPro)}
+          caption={slow ? slowCaption() : confirmingCaption('save', isPro)}
         />
       ) : step === 'pending' ? (
         <View style={styles.body}>
           <SheetPending
-            title={PENDING_TITLE}
+            title={pendingTitle()}
             caption={pendingCaption('save', isPro)}
             checking={watch === 'checking'}
             note={watch === 'gaveUp' ? pendingGaveUp(isPro) : undefined}
           />
-          <Button3D label="Entendi" variant="glass" onPress={onClose} />
+          <Button3D label={tg('sheet.ok')} variant="glass" onPress={onClose} />
         </View>
       ) : step === 'success' ? (
         <SheetSuccess
           title={success.title}
           caption={success.caption}
           mascot="happy"
-          action={{ label: 'Continuar', onPress: onClose }}
+          action={{ label: tg('sheet.continue'), onPress: onClose }}
         />
       ) : noFunds ? (
         <View style={styles.body}>
           <SheetWarning message={noFundsMessage(asset, symbol, isPro)} />
           {isPro ? (
-            <Button3D label="Fazer swap" onPress={onSwap} />
+            <Button3D label={tg('sheet.swap')} onPress={onSwap} />
           ) : (
-            <Button3D label="Entendi" variant="glass" onPress={onClose} />
+            <Button3D label={tg('sheet.ok')} variant="glass" onPress={onClose} />
           )}
         </View>
       ) : (
@@ -360,13 +362,19 @@ export function SaveSheet({
           />
           <QuickChips options={options} selected={chip} onSelect={selectChip} disabled={!loaded} />
           <SheetHint>
-            Saldo disponível: {loaded ? displayBalance(asset, symbol, fromUnits(spendableUnits), isPro) : '—'}
+            {tg('sheet.available', {
+              amount: loaded ? displayBalance(asset, symbol, fromUnits(spendableUnits), isPro) : '—',
+            })}
           </SheetHint>
           {showReserve && (
             <SheetNote>
               {isPro
-                ? `Reserva mínima da conta (${xlm(fromUnits(reserveUnits))}) descontada do máximo.`
-                : `Deixamos ${xlm(fromUnits(reserveUnits))} na carteira: é o mínimo que a rede exige para manter a sua conta. Você pode guardar até ${xlm(fromUnits(spendableUnits))} de ${xlm(balance)}.`}
+                ? tg('sheet.reservePro', { reserve: xlm(fromUnits(reserveUnits)) })
+                : tg('sheet.reserveLite', {
+                    reserve: xlm(fromUnits(reserveUnits)),
+                    spendable: xlm(fromUnits(spendableUnits)),
+                    balance: xlm(balance),
+                  })}
             </SheetNote>
           )}
           {yieldNode}
@@ -374,7 +382,11 @@ export function SaveSheet({
           {risksBlocked ? (
             <Button3D label={t('guardar.notice.risks.cta')} onPress={onRisks} />
           ) : (
-            <Button3D label={isPro ? 'Confirmar depósito' : 'Confirmar'} onPress={confirm} disabled={!canConfirm} />
+            <Button3D
+              label={tg(isPro ? 'sheet.confirmSavePro' : 'sheet.confirm')}
+              onPress={confirm}
+              disabled={!canConfirm}
+            />
           )}
         </View>
       )}

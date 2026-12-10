@@ -1,10 +1,12 @@
+import type { KycCountry } from '@/lib/kyc/country';
 import type { KycDraft } from '@/lib/stores/kyc-draft.store';
 
 /**
  * Documento e selfie do cadastro Pix (Figma 41a a 41p). Os tipos são os da
- * BlindPay (`id_doc_type`).
+ * BlindPay (`id_doc_type`), mais a cédula de estrangeiro da Colômbia
+ * (`FOREIGN_ID`), que vai para ela como documento de identidade.
  */
-export const KYC_DOC_TYPES = ['ID_CARD', 'DRIVERS', 'PASSPORT'] as const;
+export const KYC_DOC_TYPES = ['ID_CARD', 'DRIVERS', 'PASSPORT', 'FOREIGN_ID'] as const;
 export type KycDocType = (typeof KYC_DOC_TYPES)[number];
 
 export function isKycDocType(value: unknown): value is KycDocType {
@@ -12,16 +14,35 @@ export function isKycDocType(value: unknown): value is KycDocType {
 }
 
 /**
- * RG e CNH pedem os dois lados (BlindPay, recusa nº 9: "os dois lados do
- * documento são obrigatórios"). Do passaporte vai só a página com a foto.
+ * Documentos do país, na ordem da 41a. A Colômbia não aceita carteira de
+ * motorista (BlindPay): no lugar dela, a cédula de estrangeiro.
+ */
+export function kycDocTypesFor(country: KycCountry): readonly KycDocType[] {
+  return country === 'CO'
+    ? ['ID_CARD', 'FOREIGN_ID', 'PASSPORT']
+    : ['ID_CARD', 'DRIVERS', 'PASSPORT'];
+}
+
+/** O tipo como a BlindPay recebe: a cédula de estrangeiro é um documento de identidade. */
+export function blindPayDocType(type: KycDocType): 'ID_CARD' | 'DRIVERS' | 'PASSPORT' {
+  return type === 'FOREIGN_ID' ? 'ID_CARD' : type;
+}
+
+/**
+ * RG, CNH e as cédulas pedem os dois lados (BlindPay, recusa nº 9: "os dois
+ * lados do documento são obrigatórios"). Do passaporte vai só a página com a
+ * foto.
  */
 export function hasBackSide(type: KycDocType): boolean {
   return type !== 'PASSPORT';
 }
 
-/** RG e CNH têm a versão digital em PDF, baixada do aplicativo gov.br. */
-export function hasDigitalPdf(type: KycDocType): boolean {
-  return type !== 'PASSPORT';
+/**
+ * RG e CNH têm a versão digital em PDF, baixada do aplicativo gov.br. No
+ * México e na Argentina, só a foto.
+ */
+export function hasDigitalPdf(type: KycDocType, country: KycCountry): boolean {
+  return country === 'BR' && type !== 'PASSPORT';
 }
 
 /** O que cada câmera fotografa. */

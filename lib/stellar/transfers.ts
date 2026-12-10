@@ -13,6 +13,8 @@ import { signHashViaPrivy } from './signer';
 import { getUsdcConfig, STELLAR_CONFIG } from './config';
 import { getWalletAssetDefs, toSdkAsset, type WalletAssetDef, type WalletAssetId } from './assets';
 import { loadWalletAssets } from './balances';
+import i18next from '@/lib/i18n';
+import type { errors } from '@/lib/i18n/locales/pt-BR/errors';
 
 export interface TransferRequest {
   fromAddress: string;
@@ -58,6 +60,16 @@ export class TransferError extends Error {
   }
 }
 
+type StellarErrorKey = keyof (typeof errors)['stellar'];
+
+/** Mensagem de um erro da rede no idioma do app (namespace `errors`). */
+export function stellarErrorText(key: StellarErrorKey, vars?: Record<string, string>): string {
+  return (i18next.t as (key: string, options: object) => string)(`stellar.${key}`, {
+    ns: 'errors',
+    ...vars,
+  });
+}
+
 const server = new Horizon.Server(STELLAR_CONFIG.horizonUrl);
 const usdcConfig = getUsdcConfig();
 const usdcAsset = new Asset(usdcConfig.code, usdcConfig.issuer);
@@ -65,7 +77,7 @@ const usdcAsset = new Asset(usdcConfig.code, usdcConfig.issuer);
 export function normalizeUsdcAmount(value: string): string {
   const normalized = value.trim().replace(',', '.');
   if (!/^\d+(\.\d{1,7})?$/.test(normalized) || Number(normalized) <= 0) {
-    throw new TransferError('INVALID_AMOUNT', 'Informe um valor USDC válido com até 7 casas decimais.');
+    throw new TransferError('INVALID_AMOUNT', stellarErrorText('invalidAmount'));
   }
   return normalized;
 }
@@ -76,16 +88,16 @@ export function validateTransferFields(params: TransferRequest): TransferRequest
   try {
     Keypair.fromPublicKey(toAddress);
   } catch {
-    throw new TransferError('INVALID_ADDRESS', 'Endereço de destino inválido.');
+    throw new TransferError('INVALID_ADDRESS', stellarErrorText('invalidAddress'));
   }
   if (fromAddress === toAddress) {
-    throw new TransferError('SAME_ADDRESS', 'A carteira de destino deve ser diferente da carteira de origem.');
+    throw new TransferError('SAME_ADDRESS', stellarErrorText('sameWallet'));
   }
 
   const amount = normalizeUsdcAmount(params.amount);
   const memo = params.memo?.trim();
   if (memo && Buffer.byteLength(memo, 'utf8') > 28) {
-    throw new TransferError('INVALID_MEMO', 'O memo deve ter no máximo 28 bytes.');
+    throw new TransferError('INVALID_MEMO', stellarErrorText('memoTooLong'));
   }
 
   return { fromAddress, toAddress, amount, memo: memo || undefined };
@@ -98,7 +110,7 @@ export async function validateUsdcDestination(address: string, amount?: string):
   } catch (error) {
     const status = (error as { response?: { status?: number } }).response?.status;
     if (status === 404) {
-      throw new TransferError('ACCOUNT_NOT_FOUND', 'Conta de destino não encontrada na rede Stellar.');
+      throw new TransferError('ACCOUNT_NOT_FOUND', stellarErrorText('accountNotFound'));
     }
     throw mapTransferError(error);
   }
@@ -111,10 +123,10 @@ export async function validateUsdcDestination(address: string, amount?: string):
       balance.asset_issuer === usdcConfig.issuer,
   );
   if (!trustline) {
-    throw new TransferError('NO_TRUSTLINE', 'A carteira de destino não possui trustline para este USDC.');
+    throw new TransferError('NO_TRUSTLINE', stellarErrorText('noTrustline'));
   }
   if (!('is_authorized' in trustline) || !trustline.is_authorized) {
-    throw new TransferError('NO_TRUSTLINE', 'A trustline USDC da carteira de destino não está autorizada.');
+    throw new TransferError('NO_TRUSTLINE', stellarErrorText('trustlineNotAuthorized'));
   }
 
   const available = 'limit' in trustline
@@ -123,7 +135,7 @@ export async function validateUsdcDestination(address: string, amount?: string):
       )
     : 0;
   if (available <= 0 || (amount && available < Number(amount))) {
-    throw new TransferError('TRUSTLINE_LIMIT', 'A trustline de destino não possui limite disponível.');
+    throw new TransferError('TRUSTLINE_LIMIT', stellarErrorText('trustlineLimit'));
   }
 }
 
@@ -146,7 +158,7 @@ export async function signAndSubmitTransfer(request: TransferRequest): Promise<T
         )
       : 0;
     if (!sourceBalance || spendableBalance < Number(params.amount)) {
-      throw new TransferError('INSUFFICIENT_BALANCE', 'Saldo USDC insuficiente.');
+      throw new TransferError('INSUFFICIENT_BALANCE', stellarErrorText('usdcBalance'));
     }
 
     const builder = new TransactionBuilder(account, {
@@ -175,7 +187,7 @@ export async function signAndSubmitTransfer(request: TransferRequest): Promise<T
     if (!Keypair.fromPublicKey(params.fromAddress).verify(txHash, decoratedSignature.signature())) {
       throw new TransferError(
         'BAD_AUTH',
-        'A assinatura retornada não corresponde à carteira de origem.',
+        stellarErrorText('badSignature'),
       );
     }
     tx.signatures.push(decoratedSignature);
@@ -246,7 +258,7 @@ export async function submitTransactionEnvelope(envelopeXdr: Uint8Array | string
     };
   }
   if (!body?.hash) {
-    throw new TransferError('UNKNOWN', 'Horizon não retornou o hash da transação.');
+    throw new TransferError('UNKNOWN', stellarErrorText('noHash'));
   }
   return { hash: body.hash };
 }
@@ -276,36 +288,36 @@ export function mapTransferError(error: unknown, fallback?: TransferErrorCode): 
   const raw = `${candidate.message ?? ''} ${detail} ${txCode} ${opCode}`.toLowerCase();
 
   if (status === 404)
-    return new TransferError('ACCOUNT_NOT_FOUND', 'Conta de destino não encontrada na rede Stellar.');
+    return new TransferError('ACCOUNT_NOT_FOUND', stellarErrorText('accountNotFound'));
   if (raw.includes('op_no_trust'))
-    return new TransferError('NO_TRUSTLINE', 'A carteira de destino não possui trustline para este USDC.');
+    return new TransferError('NO_TRUSTLINE', stellarErrorText('noTrustline'));
   if (raw.includes('op_line_full'))
-    return new TransferError('TRUSTLINE_LIMIT', 'A trustline de destino não possui limite disponível.');
+    return new TransferError('TRUSTLINE_LIMIT', stellarErrorText('trustlineLimit'));
   if (raw.includes('op_underfunded'))
-    return new TransferError('INSUFFICIENT_BALANCE', 'Saldo USDC insuficiente.');
+    return new TransferError('INSUFFICIENT_BALANCE', stellarErrorText('usdcBalance'));
   if (raw.includes('op_no_destination'))
-    return new TransferError('ACCOUNT_NOT_FOUND', 'Conta de destino não encontrada na rede Stellar.');
+    return new TransferError('ACCOUNT_NOT_FOUND', stellarErrorText('accountNotFound'));
   if (raw.includes('op_not_authorized') || raw.includes('op_src_not_authorized'))
-    return new TransferError('NO_TRUSTLINE', 'A trustline USDC não está autorizada para esta operação.');
+    return new TransferError('NO_TRUSTLINE', stellarErrorText('opNotAuthorized'));
   if (raw.includes('tx_bad_auth') || raw.includes('tx_bad_auth_extra'))
-    return new TransferError('BAD_AUTH', 'A assinatura não está autorizada para a carteira de origem.');
+    return new TransferError('BAD_AUTH', stellarErrorText('badAuth'));
   if (raw.includes('tx_bad_seq'))
-    return new TransferError('BAD_SEQUENCE', 'A conta foi atualizada. Tente enviar novamente.');
+    return new TransferError('BAD_SEQUENCE', stellarErrorText('badSequence'));
   if (raw.includes('tx_insufficient_balance') || raw.includes('op_low_reserve'))
     return new TransferError(
       'INSUFFICIENT_XLM',
-      'Saldo XLM insuficiente para pagar a taxa ou manter a reserva da conta.',
+      stellarErrorText('xlmBalance'),
     );
   if (raw.includes('cancel') || raw.includes('abort') || raw.includes('user rejected'))
-    return new TransferError('SIGNING_CANCELLED', 'Assinatura cancelada.');
+    return new TransferError('SIGNING_CANCELLED', stellarErrorText('cancelled'));
   if (raw.includes('network') || raw.includes('timeout') || raw.includes('fetch'))
-    return new TransferError('NETWORK_ERROR', 'Erro de conexão com a rede Stellar.');
+    return new TransferError('NETWORK_ERROR', stellarErrorText('network'));
   const resultCode = [txCode, opCode].filter(Boolean).join(' / ');
   return new TransferError(
     fallback ?? 'UNKNOWN',
     resultCode
-      ? `A rede Stellar recusou a transação (${resultCode}).`
-      : detail || candidate.message || 'Não foi possível processar a transferência.',
+      ? stellarErrorText('refused', { code: resultCode })
+      : detail || candidate.message || stellarErrorText('generic'),
   );
 }
 
@@ -326,7 +338,7 @@ export interface AssetTransferRequest {
 
 function assetDef(id: WalletAssetId): WalletAssetDef {
   const def = getWalletAssetDefs().find((d) => d.id === id);
-  if (!def) throw new TransferError('UNKNOWN', 'Moeda indisponível nesta rede.');
+  if (!def) throw new TransferError('UNKNOWN', stellarErrorText('assetUnavailable'));
   return def;
 }
 
@@ -355,7 +367,7 @@ async function validateAssetDestination(address: string, def: WalletAssetDef, am
   } catch (error) {
     const status = (error as { response?: { status?: number } }).response?.status;
     if (status === 404) {
-      throw new TransferError('ACCOUNT_NOT_FOUND', 'Conta de destino não encontrada na rede Stellar.');
+      throw new TransferError('ACCOUNT_NOT_FOUND', stellarErrorText('accountNotFound'));
     }
     throw mapTransferError(error);
   }
@@ -363,7 +375,7 @@ async function validateAssetDestination(address: string, def: WalletAssetDef, am
 
   const line = account.balances.find((balance) => isAssetBalance(balance, def));
   if (!line || !('is_authorized' in line) || !line.is_authorized) {
-    throw new TransferError('NO_TRUSTLINE', 'A conta de destino não recebe esta moeda.');
+    throw new TransferError('NO_TRUSTLINE', stellarErrorText('assetNotAccepted'));
   }
   const available =
     'limit' in line
@@ -372,7 +384,7 @@ async function validateAssetDestination(address: string, def: WalletAssetDef, am
         Number('buying_liabilities' in line ? line.buying_liabilities : 0)
       : 0;
   if (available < Number(amount)) {
-    throw new TransferError('TRUSTLINE_LIMIT', 'A conta de destino não tem limite para este valor.');
+    throw new TransferError('TRUSTLINE_LIMIT', stellarErrorText('assetLimit'));
   }
 }
 
@@ -388,10 +400,10 @@ export async function buildSignedPayment(request: AssetTransferRequest): Promise
   try {
     Keypair.fromPublicKey(toAddress);
   } catch {
-    throw new TransferError('INVALID_ADDRESS', 'Endereço de destino inválido.');
+    throw new TransferError('INVALID_ADDRESS', stellarErrorText('invalidAddress'));
   }
   if (fromAddress === toAddress) {
-    throw new TransferError('SAME_ADDRESS', 'A conta de destino é a sua.');
+    throw new TransferError('SAME_ADDRESS', stellarErrorText('sameAccount'));
   }
 
   await validateAssetDestination(toAddress, def, amount);
@@ -399,7 +411,7 @@ export async function buildSignedPayment(request: AssetTransferRequest): Promise
   try {
     const source = (await loadWalletAssets(fromAddress)).assets.find((a) => a.id === def.id);
     if (!source || Number(source.spendable) < Number(amount)) {
-      throw new TransferError('INSUFFICIENT_BALANCE', 'Saldo insuficiente.');
+      throw new TransferError('INSUFFICIENT_BALANCE', stellarErrorText('balance'));
     }
 
     const account = await server.loadAccount(fromAddress);
@@ -418,7 +430,7 @@ export async function buildSignedPayment(request: AssetTransferRequest): Promise
       signature: Buffer.from(signature.replace('0x', ''), 'hex'),
     });
     if (!Keypair.fromPublicKey(fromAddress).verify(txHash, decorated.signature())) {
-      throw new TransferError('BAD_AUTH', 'A assinatura retornada não corresponde à carteira de origem.');
+      throw new TransferError('BAD_AUTH', stellarErrorText('badSignature'));
     }
     tx.signatures.push(decorated);
     // No Hermes, toXDR('base64') do SDK devolve os bytes separados por vírgula
