@@ -10,8 +10,8 @@ export interface RouteColumn {
   /** Valor, câmbio e taxa; sem eles, a forma pede o passo extra (52b). */
   quote: { amount: string; rate: string; fee: string } | null;
   limits: string;
-  /** Sem prazo na configuração, a linha do prazo não aparece. */
-  arrival: string | null;
+  /** O prazo, como no resumo: sem ele na configuração, "Poucos minutos". */
+  arrival: string;
   /** O cadastro que a forma pede já está feito. */
   kycDone: boolean;
 }
@@ -81,9 +81,7 @@ export function RouteCompare({ amountLabel, current, other }: RouteCompareProps)
         quoteRows.map(([key, label, a, b, strong]) => row(key, label, a, b, strong))
       )}
       {row('limits', t('compare.limits'), current.limits, other.limits)}
-      {current.arrival && other.arrival
-        ? row('arrival', t('deposit.fees.time'), current.arrival, other.arrival)
-        : null}
+      {row('arrival', t('deposit.fees.time'), current.arrival, other.arrival)}
       {row(
         'kyc',
         t('compare.kyc'),

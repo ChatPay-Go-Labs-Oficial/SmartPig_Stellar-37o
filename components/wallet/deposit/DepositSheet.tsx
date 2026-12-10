@@ -754,7 +754,7 @@ export function DepositSheet({
           }
         : null,
       limits: t('deposit.fees.limitValue', { min: formatUsdShort(r.minUsd), max: formatUsdShort(r.maxUsd) }),
-      arrival: r.estimatedArrivalMinutes == null ? null : arrivalText(r.estimatedArrivalMinutes),
+      arrival: arrivalText(r.estimatedArrivalMinutes),
       kycDone,
     };
   }
