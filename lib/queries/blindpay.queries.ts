@@ -91,14 +91,12 @@ export function useKycRfi(userId: string | null, country: KycCountry) {
 }
 
 /**
- * Trata 404 (ainda sem cadastro na BlindPay) como `null`, não como erro. Com
- * `country`, o cadastro daquele país (a conta pode ter mais de um).
+ * Trata 404 (ainda sem cadastro na BlindPay) como `null`, não como erro. O
+ * cadastro do país (a conta pode ter um por país).
  */
-export function useBlindPayReceiver(userId: string | null, country?: string) {
+export function useBlindPayReceiver(userId: string | null, country: string) {
   return useQuery({
-    queryKey: country
-      ? [...blindpayKeys.receiver(userId ?? ''), country]
-      : blindpayKeys.receiver(userId ?? ''),
+    queryKey: [...blindpayKeys.receiver(userId ?? ''), country],
     queryFn: async () => {
       try {
         return await getReceiver(userId!, country);

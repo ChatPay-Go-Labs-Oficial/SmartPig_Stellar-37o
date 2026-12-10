@@ -19,7 +19,7 @@ import { useAuthStore } from "@/lib/stores/auth.store";
 import { useFirstName } from "@/hooks/use-first-name";
 import { useKycTranslation } from "@/hooks/use-kyc-country";
 import { useKycSituation } from "@/hooks/use-kyc-situation";
-import type { KycSituation } from "@/lib/kyc/situation";
+import { isRampCleared, type KycSituation } from "@/lib/kyc/situation";
 import { useExperienceProfile } from "@/lib/queries/experience.queries";
 import { useCurrentUser } from "@/lib/queries/users.queries";
 import { useAccent } from "@/hooks/use-accent";
@@ -95,8 +95,7 @@ export default function ProfileScreen() {
   const username = useCurrentUser().data?.username ?? null;
   const [showUsernameSheet, setShowUsernameSheet] = useState(false);
 
-  const verified =
-    kyc.situation.kind === "approved" || (kyc.situation.kind === "info" && !kyc.situation.paused);
+  const verified = isRampCleared(kyc.situation);
   const stats: ProfileStat[] = [
     {
       value: invested.valuationUnavailable

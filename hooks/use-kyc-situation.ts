@@ -21,6 +21,7 @@ import { kycNoticeKey, useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
 const AWAITING: readonly KycSituation['kind'][] = ['incomplete', 'review', 'rejected'];
 
 function awaitsApproval(situation: KycSituation): boolean {
+  if (situation.kind === 'review' && situation.operational) return false;
   return AWAITING.includes(situation.kind) || (situation.kind === 'info' && situation.paused);
 }
 

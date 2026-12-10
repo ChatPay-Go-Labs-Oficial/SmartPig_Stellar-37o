@@ -16,6 +16,7 @@ import {
   businessDaysUntil,
   daysUntil,
   formatKycDay,
+  isRampCleared,
   type KycSituation,
 } from '@/lib/kyc/situation';
 import type { KycIntent } from '@/lib/stores/kyc-notice.store';
@@ -68,8 +69,7 @@ export function PixRampSheet({
   const rejection = useKycRejectionTexts(country);
   const deposit = action === 'deposit';
 
-  const cleared =
-    situation.kind === 'approved' || (situation.kind === 'info' && !situation.paused);
+  const cleared = isRampCleared(situation);
 
   const locked =
     situation.kind === 'none' || situation.kind === 'incomplete'
@@ -85,7 +85,13 @@ export function PixRampSheet({
 
   switch (situation.kind) {
     case 'review':
-      card = (
+      // Respondido com depósitos e saques ativos: o aviso da resposta em
+      // análise, sem dizer que o Pix espera a aprovação.
+      card = situation.operational ? (
+        <SituationCard situation={situation} title={t('status.answered.title')}>
+          <Text style={styles.cardText}>{t('status.answered.subtitle')}</Text>
+        </SituationCard>
+      ) : (
         <SituationCard situation={situation} title={t('status.ramp.reviewTitle')}>
           <Text style={styles.cardText}>
             {deposit ? t('status.ramp.depositReview') : t('status.ramp.withdrawReview')}

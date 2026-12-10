@@ -220,7 +220,9 @@ export default function WalletScreen() {
       return;
     }
     const notice = useKycNoticeStore.getState();
-    if (situation.kind === 'approved') {
+    // Aprovado, ou com o pedido de informação respondido e a BlindPay
+    // deixando operar: direto ao Depositar ou ao Sacar.
+    if (situation.kind === 'approved' || (situation.kind === 'review' && situation.operational)) {
       if (kyc.accountId) notice.clearIntent(kyc.accountId);
       openRampModal(action);
       return;

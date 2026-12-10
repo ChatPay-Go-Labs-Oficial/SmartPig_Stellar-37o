@@ -24,14 +24,16 @@ import { parseRfi, type RfiRequest } from '@/lib/kyc/rfi';
  *   43h e 43i).
  * - `review` com `answeredAt`: o pedido respondido, em análise de novo (43u):
  *   neste aparelho ou, pela BlindPay, em outro (o pedido marcado como
- *   respondido).
+ *   respondido). Com `operational`, a BlindPay segue deixando depositar e
+ *   sacar enquanto analisa (APPROVED_RFI): o aviso é de análise, mas a
+ *   Carteira fica liberada.
  */
 export type KycSituation =
   | { kind: 'loading' }
   | { kind: 'error' }
   | { kind: 'none' }
   | { kind: 'incomplete'; remaining: number }
-  | { kind: 'review'; sentAt: string | null; answeredAt: string | null }
+  | { kind: 'review'; sentAt: string | null; answeredAt: string | null; operational: boolean }
   | { kind: 'approved'; sentAt: string | null }
   | { kind: 'rejected'; sentAt: string | null; rejection: KycRejection }
   | { kind: 'info'; paused: boolean; expiresAt: string | null; request: RfiRequest | null };
@@ -122,7 +124,12 @@ export function kycSituationOf(input: SituationInput): KycSituation {
         (!!answeredAt &&
           (!request || (!!request.createdAt && isAfter(answeredAt, request.createdAt))));
       if (answered) {
-        return { kind: 'review', sentAt, answeredAt: answeredAt ?? submitted?.at ?? null };
+        return {
+          kind: 'review',
+          sentAt,
+          answeredAt: answeredAt ?? submitted?.at ?? null,
+          operational: status.kycStatus === 'APPROVED_RFI',
+        };
       }
       return {
         kind: 'info',
@@ -132,7 +139,7 @@ export function kycSituationOf(input: SituationInput): KycSituation {
       };
     }
     default:
-      return { kind: 'review', sentAt, answeredAt };
+      return { kind: 'review', sentAt, answeredAt, operational: false };
   }
 }
 
@@ -155,9 +162,17 @@ export function isFinalRejection(situation: KycSituation): boolean {
   return situation.kind === 'rejected' && situation.rejection.type === 'final';
 }
 
-/** Depósito e saque liberados: aprovado, ou com pedido de informação sem suspensão. */
+/**
+ * Depósito e saque liberados: aprovado, ou com pedido de informação sem
+ * suspensão, aberto ou já respondido. A liberação segue o que a BlindPay
+ * permite, não o aviso mostrado.
+ */
 export function isRampCleared(situation: KycSituation): boolean {
-  return situation.kind === 'approved' || (situation.kind === 'info' && !situation.paused);
+  return (
+    situation.kind === 'approved' ||
+    (situation.kind === 'info' && !situation.paused) ||
+    (situation.kind === 'review' && situation.operational)
+  );
 }
 
 /** Prazo do pedido de informação, como a BlindPay manda (`expires_at`). */

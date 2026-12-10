@@ -325,7 +325,14 @@ export async function submitKycDraft({
       ensureOwner();
     }
 
-    if (!(receiver.blockchainWallets ?? []).some((wallet) => wallet.address === walletAddress)) {
+    // A carteira já registrada, sem a autorização do dólar guardada aqui
+    // (outro aparelho, app reinstalado, resposta perdida): o backend devolve a
+    // mesma carteira, sem registrar outra, e a autorização só se ela faltar na
+    // rede. Só com ela confirmada o envio conta como feito.
+    const registered = (receiver.blockchainWallets ?? []).some(
+      (wallet) => wallet.address === walletAddress,
+    );
+    if (!registered || !store().draft.trustlineXdr) {
       const wallet = await createBlockchainWallet({
         userId,
         country,

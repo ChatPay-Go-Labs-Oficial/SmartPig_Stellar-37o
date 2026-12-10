@@ -49,7 +49,8 @@ export interface CreateReceiverRequest {
   firstName?: string;
   lastName?: string;
   taxId?: string;
-  country?: string;
+  /** País do cadastro: o app manda sempre (a conta pode ter um por país). */
+  country: string;
   type?: 'individual' | 'business';
   kycType?: 'light' | 'standard' | 'enhanced';
   addressLine1?: string;
@@ -130,16 +131,16 @@ export interface KycRfi {
 
 export interface SubmitRfiRequest {
   userId: string;
-  /** País do cadastro; sem ele, o backend escolhe o do Brasil. */
-  country?: string;
+  /** País do cadastro, sempre: sem ele, o backend escolheria o do Brasil. */
+  country: string;
   /** As respostas pela `key` de cada campo; os de vários arquivos, em lista. */
   responses: Record<string, string | string[]>;
 }
 
 export interface CreateBankAccountRequest {
   userId: string;
-  /** País do cadastro; sem ele, o backend escolhe o do Brasil. */
-  country?: string;
+  /** País do cadastro, sempre: sem ele, o backend escolheria o do Brasil. */
+  country: string;
   name: string;
   /** Brasil. */
   pixKey?: string;
@@ -170,8 +171,8 @@ export interface CreateBankAccountRequest {
 
 export interface CreateBlockchainWalletRequest {
   userId: string;
-  /** País do cadastro; sem ele, o backend escolhe o do Brasil. */
-  country?: string;
+  /** País do cadastro, sempre: sem ele, o backend escolheria o do Brasil. */
+  country: string;
   stellarAddress: string;
   name?: string;
 }
@@ -261,11 +262,9 @@ export type KycFileItem =
  */
 export async function getKycFileLink(
   item: KycFileItem,
-  country?: string,
+  country: string,
 ): Promise<{ url: string; expiresAt: string }> {
-  const { data } = await apiClient.get(`/ramp/receiver/files/${item}`, {
-    params: country ? { country } : undefined,
-  });
+  const { data } = await apiClient.get(`/ramp/receiver/files/${item}`, { params: { country } });
   return data;
 }
 
@@ -277,27 +276,23 @@ export async function createReceiver(
 }
 
 /**
- * O cadastro da conta. Sem país, o backend escolhe (o do Brasil, quando há
- * mais de um); com país, o cadastro daquele país.
+ * O cadastro da conta no país. O país vai sempre: sem ele, o backend
+ * escolheria por conta própria (o do Brasil, quando há mais de um).
  */
 export async function getReceiver(
   userId: string,
-  country?: string,
+  country: string,
 ): Promise<BlindPayReceiverRecord> {
-  const { data } = await apiClient.get('/ramp/receiver', {
-    params: country ? { country } : undefined,
-  });
+  const { data } = await apiClient.get('/ramp/receiver', { params: { country } });
   return data;
 }
 
 /**
- * Consulta o status real na BlindPay (o backend persiste de passagem). Com
- * `country`, o do cadastro daquele país; sem ele, o backend escolhe o do Brasil.
+ * Consulta o status real na BlindPay (o backend persiste de passagem), do
+ * cadastro do país.
  */
-export async function getKycStatus(country?: string): Promise<KycStatusResponse> {
-  const { data } = await apiClient.get('/ramp/receiver/kyc-status', {
-    params: country ? { country } : undefined,
-  });
+export async function getKycStatus(country: string): Promise<KycStatusResponse> {
+  const { data } = await apiClient.get('/ramp/receiver/kyc-status', { params: { country } });
   return data;
 }
 
@@ -314,10 +309,8 @@ export async function resubmitReceiver(
 }
 
 /** O pedido de informação aberto no cadastro do país, ou null quando não há nenhum. */
-export async function getRfi(country?: string): Promise<KycRfi | null> {
-  const { data } = await apiClient.get('/ramp/receiver/rfi', {
-    params: country ? { country } : undefined,
-  });
+export async function getRfi(country: string): Promise<KycRfi | null> {
+  const { data } = await apiClient.get('/ramp/receiver/rfi', { params: { country } });
   // Sem pedido, o servidor responde null, que chega como corpo vazio.
   return data && typeof data === 'object' ? (data as KycRfi) : null;
 }
@@ -341,14 +334,17 @@ export async function createBankAccount(
 
 export async function listBankAccounts(
   userId: string,
-  country?: string,
+  country: string,
 ): Promise<BlindPayBankAccountRecord[]> {
-  const { data } = await apiClient.get('/ramp/receiver/bank-accounts', {
-    params: country ? { country } : undefined,
-  });
+  const { data } = await apiClient.get('/ramp/receiver/bank-accounts', { params: { country } });
   return data;
 }
 
+/**
+ * Registra a carteira no cadastro do país. Repetir com a mesma carteira
+ * devolve a já registrada, sem outra na BlindPay, com a autorização do dólar
+ * só quando ela falta na rede.
+ */
 export async function createBlockchainWallet(
   dto: CreateBlockchainWalletRequest,
 ): Promise<CreateBlockchainWalletResponse> {
