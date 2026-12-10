@@ -14,6 +14,11 @@ export const kycMX: Translation<typeof base> = {
   resume: {
     title: 'Continúa tu registro',
   },
+  name: {
+    subtitle: 'Escríbelos todos, como aparecen en tu CURP.',
+    firstName: 'Nombre(s)',
+    lastName: 'Primer apellido',
+  },
   identity: {
     title: 'CURP y fecha de nacimiento',
     cpf: 'CURP',

@@ -21,6 +21,12 @@ export const kycMX = {
   resume: {
     title: 'Continue seu cadastro',
   },
+  // 40w: o nome com os dois sobrenomes, como no CURP.
+  name: {
+    subtitle: 'Escreva todos, como aparecem no seu CURP.',
+    firstName: 'Nome(s)',
+    lastName: 'Primeiro sobrenome',
+  },
   identity: {
     title: 'CURP e data de nascimento',
     cpf: 'CURP',

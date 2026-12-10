@@ -45,6 +45,8 @@ export const kyc: Translation<typeof pt> = {
     emailHint: 'Se usa para comunicaciones sobre tu registro Pix.',
     nameInvalid: 'Usa solo letras.',
     emailInvalid: 'Correo no válido. Revisa la dirección.',
+    secondLastName: 'Segundo apellido',
+    noSecondLastName: 'No tengo segundo apellido',
   },
 
   identity: {
@@ -57,6 +59,9 @@ export const kyc: Translation<typeof pt> = {
     cpfPlaceholder: '000.000.000-00',
     birthDatePlaceholder: 'DD/MM/AAAA',
     birthDateInvalid: 'Fecha no válida. Revisa el día, el mes y el año.',
+    nameMismatchSecond: 'No coincide con tu nombre. ¿Falta tu segundo apellido?',
+    nameMismatch: 'No coincide con tu nombre.',
+    fixName: 'Corregir mi nombre',
   },
 
   cep: {

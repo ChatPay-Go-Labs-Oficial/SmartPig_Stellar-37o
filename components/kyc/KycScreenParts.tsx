@@ -163,6 +163,16 @@ export const kycLayout = StyleSheet.create({
     flex: 1,
     backgroundColor: V2Colors.background,
   },
+  /** Caixa de marcar solta entre os campos ("Não tenho segundo sobrenome", 40w). */
+  checkboxRow: {
+    gap: 10,
+  },
+  checkboxLabel: {
+    fontFamily: V2Font.medium,
+    fontSize: 14.5,
+    lineHeight: 14.5 * 1.5,
+    color: V2Colors.textSecondary,
+  },
 });
 
 const styles = StyleSheet.create({

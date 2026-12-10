@@ -88,6 +88,8 @@ export type RampKycMissingItem =
 export interface RampKycFix {
   item: string;
   reason: string;
+  /** Na recusa do nome ou do RFC: o que foi enviado ao parceiro (52n). */
+  sent?: { firstName: string; lastName: string; taxId: string };
 }
 
 export type RampKycRejection =
@@ -158,6 +160,9 @@ export async function listExtraStepOccupations(): Promise<ExtraStepOccupation[]>
 
 export interface ExtraStepSubmit {
   taxId?: string;
+  /** Só na correção do nome (52n2): os sobrenomes vão juntos. */
+  firstName?: string;
+  lastName?: string;
   occupationCode?: string;
   addressProof?: { url: string; type: ExtraAddressProofType };
   document?: { type: 'ID_CARD' | 'PASSPORT' | 'DRIVERS'; frontUrl: string; backUrl?: string };

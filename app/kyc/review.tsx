@@ -27,11 +27,16 @@ import {
   submitKycDraft,
   type KycSubmitFailure,
 } from '@/lib/kyc/submit';
-import { cleanName, formatDateBR, formatTaxId } from '@/lib/kyc/validation';
+import { formatDateBR, formatTaxId } from '@/lib/kyc/validation';
 import { blindpayKeys, useBlindPayReceiver } from '@/lib/queries/blindpay.queries';
 import { authenticateWithDeviceBiometrics } from '@/lib/security/biometrics';
 import { useAuthStore } from '@/lib/stores/auth.store';
-import { draftCountry, useKycDraftStore, type KycStage } from '@/lib/stores/kyc-draft.store';
+import {
+  draftCountry,
+  draftFullName,
+  useKycDraftStore,
+  type KycStage,
+} from '@/lib/stores/kyc-draft.store';
 
 /** O que aparece no aviso de erro (42g): a troca de conta não tem aviso. */
 type ShownFailure = Exclude<KycSubmitFailure, 'account'>;
@@ -189,7 +194,7 @@ export default function KycReviewScreen() {
     navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'sent' }] }));
   }
 
-  const name = [cleanName(draft.firstName), cleanName(draft.lastName)].filter(Boolean).join(' ');
+  const name = draftFullName(draft);
   const street = [draft.street.trim(), draft.number.trim(), draft.complement.trim()]
     .filter(Boolean)
     .join(', ');

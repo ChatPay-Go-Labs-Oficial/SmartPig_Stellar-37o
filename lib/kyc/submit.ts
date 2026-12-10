@@ -18,6 +18,7 @@ import {
   sameStoredCoAccount,
 } from '@/lib/kyc/bank-account';
 import { findCepByAddress } from '@/lib/kyc/cep';
+import { checkCurpName } from '@/lib/kyc/mx-name';
 import type { KycCountry } from '@/lib/kyc/country';
 import { blindPayDocType, documentsReady, isKycDocType } from '@/lib/kyc/documents';
 import { isPixKeyType, pixKeyForSubmit } from '@/lib/kyc/pix-key';
@@ -31,7 +32,14 @@ import {
   normalizeTaxId,
 } from '@/lib/kyc/validation';
 import { signBlindPayXdr } from '@/lib/queries/blindpay-ramp.queries';
-import { draftCountry, useKycDraftStore, type KycDraft } from '@/lib/stores/kyc-draft.store';
+import {
+  draftCountry,
+  draftFullName,
+  draftLastName,
+  draftNameParts,
+  useKycDraftStore,
+  type KycDraft,
+} from '@/lib/stores/kyc-draft.store';
 import { kycNoticeKey, useKycNoticeStore } from '@/lib/stores/kyc-notice.store';
 import { sentKycSnapshot } from '@/lib/kyc/sent';
 
@@ -84,6 +92,10 @@ export function kycDataReady(draft: KycDraft, loginEmail: string | null): boolea
   return (
     cleanName(draft.firstName) !== '' &&
     cleanName(draft.lastName) !== '' &&
+    // México: o segundo sobrenome ou a marca de que não há, e o CURP conferido com o nome.
+    (country !== 'MX' ||
+      ((draft.noSecondLastName || cleanName(draft.secondLastName) !== '') &&
+        checkCurpName(normalizeTaxId(country, draft.taxId), draftNameParts(draft)) === 'ok')) &&
     (loginEmail ?? draft.email.trim()) !== '' &&
     isValidTaxId(country, draft.taxId) &&
     // No Brasil o CEP é opcional (40p); fora, obrigatório.
@@ -140,7 +152,7 @@ export function receiverRequest(
     userId,
     email: loginEmail ?? draft.email.trim(),
     firstName: cleanName(draft.firstName),
-    lastName: cleanName(draft.lastName),
+    lastName: draftLastName(draft),
     taxId: normalizeTaxId(country, draft.taxId),
     country,
     type: 'individual',
@@ -288,7 +300,7 @@ export async function submitKycDraft({
           name: BANK_ACCOUNT_NAME.CO,
           ...coAccountDetails({
             firstName: cleanName(draft.firstName),
-            lastName: cleanName(draft.lastName),
+            lastName: draftLastName(draft),
             cedula: normalizeTaxId(country, draft.taxId),
             foreignId: draft.docType === 'FOREIGN_ID',
             email: loginEmail ?? draft.email.trim(),
@@ -303,7 +315,7 @@ export async function submitKycDraft({
       !accounts.some((account) => sameStoredAccount(country, draft.account, account.details))
     ) {
       // A conta precisa estar no nome da pessoa: o titular é o nome do cadastro.
-      const holder = `${cleanName(draft.firstName)} ${cleanName(draft.lastName)}`;
+      const holder = draftFullName(draft);
       await createBankAccount({
         userId,
         country,

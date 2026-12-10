@@ -1,10 +1,14 @@
 import { useRef, useState } from 'react';
-import type { TextInput } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { router } from 'expo-router';
 import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2TextField } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
+import { LINK_HIT_SLOP } from '@/components/kyc/KycScreenParts';
+import { V2Font } from '@/constants/theme-v2';
+import { useAccent } from '@/hooks/use-accent';
 import { useKeyboardOnArrival, useKycResumePoint } from '@/hooks/use-kyc-flow';
+import { checkCurpName } from '@/lib/kyc/mx-name';
 import { useFinishResendItem, useKycResend } from '@/lib/kyc/resend';
 import {
   BIRTH_DATE_LENGTH,
@@ -17,7 +21,7 @@ import {
   onlyDigits,
   taxIdComplete as isTaxIdComplete,
 } from '@/lib/kyc/validation';
-import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
+import { draftNameParts, useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /** Tamanho do campo com a máscara: 000.000.000-00, 00-00000000-0 e 1.020.304.050. */
 const TAX_ID_MAX_LENGTH = { BR: 14, MX: 18, AR: 13, CO: 13 } as const;
@@ -31,9 +35,14 @@ const TAX_ID_MAX_LENGTH = { BR: 14, MX: 18, AR: 13, CO: 13 } as const;
  *
  * No reenvio do número recusado (43s), o campo abre em foco e o "Continuar"
  * segue para o próximo item, sem passar pelo endereço.
+ *
+ * No México, a CURP certa também precisa conferir com o nome (40x): sem isso,
+ * o parceiro recusa o nome na Receita (SAT). "Corrigir meu nome" abre o nome
+ * e volta para cá.
  */
 export default function KycIdentityScreen() {
   const { t, country } = useKycTranslation();
+  const accent = useAccent();
   const taxIdLength = TAX_ID_LENGTH[country];
   const draft = useKycDraftStore((s) => s.draft);
   const update = useKycDraftStore((s) => s.update);
@@ -53,9 +62,12 @@ export default function KycIdentityScreen() {
 
   const taxIdComplete = isTaxIdComplete(country, draft.taxId);
   const taxIdValid = taxIdComplete && isValidTaxId(country, draft.taxId);
+  const nameCheck =
+    country === 'MX' && taxIdValid ? checkCurpName(draft.taxId, draftNameParts(draft)) : 'ok';
   const birthDateComplete = draft.birthDate.length === BIRTH_DATE_LENGTH;
   const birthDateProblem = birthDateComplete ? checkBirthDate(draft.birthDate) : null;
-  const valid = taxIdValid && birthDateComplete && birthDateProblem === null;
+  const valid =
+    taxIdValid && nameCheck === 'ok' && birthDateComplete && birthDateProblem === null;
 
   function changeTaxId(text: string) {
     const taxId = normalizeTaxId(country, text);
@@ -65,6 +77,7 @@ export default function KycIdentityScreen() {
       taxId !== draft.taxId &&
       taxId.length === taxIdLength &&
       isValidTaxId(country, taxId) &&
+      (country !== 'MX' || checkCurpName(taxId, draftNameParts(draft)) === 'ok') &&
       draft.birthDate.length < BIRTH_DATE_LENGTH
     ) {
       birthDateRef.current?.focus();
@@ -104,7 +117,15 @@ export default function KycIdentityScreen() {
         label={t('identity.cpf')}
         value={formatTaxId(country, draft.taxId)}
         onChangeText={changeTaxId}
-        error={taxIdComplete && !taxIdValid ? t('identity.cpfInvalid') : null}
+        error={
+          taxIdComplete && !taxIdValid
+            ? t('identity.cpfInvalid')
+            : nameCheck === 'missingSecondLastName'
+              ? t('identity.nameMismatchSecond')
+              : nameCheck === 'mismatch'
+                ? t('identity.nameMismatch')
+                : null
+        }
         placeholder={t('identity.cpfPlaceholder')}
         autoFocus={initialFocus === 'taxId'}
         // A CURP tem letras.
@@ -114,6 +135,19 @@ export default function KycIdentityScreen() {
         autoComplete="off"
         maxLength={TAX_ID_MAX_LENGTH[country]}
       />
+      {nameCheck !== 'ok' ? (
+        <View style={styles.fixName}>
+          <Pressable
+            onPress={() => router.push({ pathname: '/kyc/name', params: { fromCurp: '1' } })}
+            accessibilityRole="button"
+            hitSlop={LINK_HIT_SLOP}
+          >
+            <Text style={[styles.fixNameText, { color: accent.light }]}>
+              {t('identity.fixName')}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
       <V2TextField
         ref={birthDateRef}
         label={t('identity.birthDate')}
@@ -141,3 +175,15 @@ export default function KycIdentityScreen() {
     </KycScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  // O link fica logo abaixo do erro do campo (40x): 6 de distância, não os 18 entre os campos.
+  fixName: {
+    alignItems: 'flex-start',
+    marginTop: -12,
+  },
+  fixNameText: {
+    fontFamily: V2Font.bold,
+    fontSize: 13,
+  },
+});

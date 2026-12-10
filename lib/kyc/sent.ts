@@ -9,6 +9,7 @@ const SENT_FIELDS = {
   data: [
     'firstName',
     'lastName',
+    'secondLastName',
     'taxId',
     'birthDate',
     'cep',

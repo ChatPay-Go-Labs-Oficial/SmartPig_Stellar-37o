@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Button3D, V2TextField } from '@/components/v2';
 import { KycScreen } from '@/components/kyc/KycScreen';
-import { ExtraStepHeader, ExtraStepSendDialog } from '@/components/extra-step/ExtraStepParts';
-import { useHoldBack } from '@/hooks/use-kyc-flow';
-import { useExtraStepSend } from '@/hooks/use-extra-step';
+import { ExtraStepHeader } from '@/components/extra-step/ExtraStepParts';
 import { cleanRfc, EXTRA_STEP_PROGRESS, RFC_LENGTH, RFC_PATTERN } from '@/lib/extra-step/flow';
 import { useBlindPayReceiver } from '@/lib/queries/blindpay.queries';
 import { useAuthStore } from '@/lib/stores/auth.store';
@@ -16,8 +14,8 @@ const FROM_CURP = 10;
 
 /**
  * Etapa 1, o RFC (52d). Vem com os 10 primeiros caracteres do CURP do
- * cadastro; a pessoa completa com a homoclave. Na correção (52n, `fix`), envia
- * só o RFC e volta para a situação.
+ * cadastro; a pessoa completa com a homoclave. A correção, junto com o nome,
+ * é a 52n2 (fix-data).
  */
 export default function ExtraStepRfcScreen() {
   const { t } = useTranslation('extraStep');
@@ -25,12 +23,9 @@ export default function ExtraStepRfcScreen() {
   const contractId = useAuthStore((s) => s.contractId);
   const draft = useExtraStepDraft(contractId);
   const update = useExtraStepDraftStore((s) => s.update);
-  const fixing = useLocalSearchParams<{ fix?: string }>().fix === '1';
   const receiver = useBlindPayReceiver(contractId, 'MX');
   const curp = receiver.data?.taxId ?? '';
   const [value, setValue] = useState(draft.taxId);
-  const { send, sending, notice, closeNotice } = useExtraStepSend();
-  useHoldBack(sending);
 
   // Sem RFC no rascunho, o começo dele vem do CURP, quando o cadastro chega.
   const prefilled = useRef(draft.taxId !== '');
@@ -45,14 +40,10 @@ export default function ExtraStepRfcScreen() {
   const valid = RFC_PATTERN.test(value);
   const complete = value.length === RFC_LENGTH;
 
-  async function submit() {
-    if (!valid || sending || !contractId) return;
+  function submit() {
+    if (!valid || !contractId) return;
     update(contractId, { taxId: value });
-    if (!fixing) {
-      router.push('/extra-step/occupation');
-      return;
-    }
-    if (await send({ taxId: value })) router.back();
+    router.push('/extra-step/occupation');
   }
 
   return (
@@ -60,9 +51,7 @@ export default function ExtraStepRfcScreen() {
       header={
         <ExtraStepHeader
           progress={{ label: t('progress.tax'), fraction: EXTRA_STEP_PROGRESS.rfc }}
-          onBack={() => {
-            if (!sending) router.back();
-          }}
+          onBack={() => router.back()}
         />
       }
       title={t('rfc.title')}
@@ -70,9 +59,8 @@ export default function ExtraStepRfcScreen() {
       footer={
         <Button3D
           label={tc('actions.continue')}
-          onPress={() => void submit()}
+          onPress={submit}
           disabled={!valid}
-          loading={sending}
         />
       }
     >
@@ -91,9 +79,8 @@ export default function ExtraStepRfcScreen() {
         maxLength={RFC_LENGTH}
         returnKeyType="done"
         submitBehavior="submit"
-        onSubmitEditing={() => void submit()}
+        onSubmitEditing={submit}
       />
-      <ExtraStepSendDialog notice={notice} onClose={closeNotice} />
     </KycScreen>
   );
 }

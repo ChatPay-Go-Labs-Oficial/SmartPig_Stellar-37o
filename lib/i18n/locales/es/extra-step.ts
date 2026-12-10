@@ -26,6 +26,13 @@ export const extraStep: Translation<typeof base> = {
     hint: 'Los primeros 10 vienen de tu CURP. Completa con los últimos 3, la homoclave.',
     hintEmpty: 'Son 13 caracteres: 4 letras, 6 números y la homoclave.',
     invalid: 'Revisa el RFC: son 4 letras, 6 números y la homoclave.',
+    fix: 'Corregir el RFC',
+  },
+
+  fixData: {
+    title: 'Corrige tus datos',
+    subtitle: 'Como aparecen en tu CURP y en el SAT.',
+    action: 'Enviar de nuevo',
   },
 
   occupation: {
@@ -105,11 +112,12 @@ export const extraStep: Translation<typeof base> = {
     kept: 'El resto de la información del registro se conservó.',
     fix: {
       taxId: {
-        title: 'Verifica tu RFC',
+        title: 'Revisa tu nombre y tu RFC',
+        nameSent: 'Nombre enviado',
         sent: 'RFC enviado',
-        reason: 'El RFC no coincide con tu nombre en el SAT.',
-        hint: 'Revisa los últimos 3 caracteres, la homoclave.',
-        action: 'Corregir el RFC',
+        reason: 'Tu nombre o tu RFC no coinciden con el SAT.',
+        hint: 'Revisa que tu nombre esté completo, con los dos apellidos, y los 3 últimos caracteres del RFC.',
+        action: 'Corregir los datos',
       },
       occupation: {
         title: 'Verifica tu ocupación',

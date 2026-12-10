@@ -274,6 +274,9 @@ const LETTERS = 'A-Za-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u00FF\\u0100-\\u0
 const NAME_CHARS = new RegExp(`^[${LETTERS}' .-]+$`);
 const HAS_LETTER = new RegExp(`[${LETTERS}]`);
 
+/** Tamanho máximo de cada campo do nome. */
+export const NAME_MAX_LENGTH = 60;
+
 /** Apóstrofo tipográfico (teclado do iPhone) vira o simples: "D’Ávila" → "D'Ávila". */
 export function normalizeNameInput(value: string): string {
   return value.replace(/[‘’ʼ]/g, "'");

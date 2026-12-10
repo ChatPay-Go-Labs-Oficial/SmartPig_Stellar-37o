@@ -53,6 +53,9 @@ export const kyc = {
     // Fora do Figma.
     nameInvalid: 'Use apenas letras.',
     emailInvalid: 'E-mail inválido. Verifique o endereço.',
+    // Só no México (40w): o segundo sobrenome, como no CURP.
+    secondLastName: 'Segundo sobrenome',
+    noSecondLastName: 'Não tenho segundo sobrenome',
   },
 
   // 40c, 40h e 40l.
@@ -67,6 +70,11 @@ export const kyc = {
     cpfPlaceholder: '000.000.000-00',
     birthDatePlaceholder: 'DD/MM/AAAA',
     birthDateInvalid: 'Data inválida. Verifique o dia, o mês e o ano.',
+    // Só no México (40x): o CURP não confere com o nome.
+    nameMismatchSecond: 'Não confere com o seu nome. Falta o segundo sobrenome?',
+    // Fora do Figma: outra letra do nome não confere.
+    nameMismatch: 'Não confere com o seu nome.',
+    fixName: 'Corrigir meu nome',
   },
 
   // 40d e 40i.

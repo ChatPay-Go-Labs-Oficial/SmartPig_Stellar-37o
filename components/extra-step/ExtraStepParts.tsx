@@ -30,13 +30,20 @@ interface ExtraStepHeaderProps {
   onBack?: () => void;
   /** Pergunta antes de sair (52p). A abertura sai direto. */
   confirmClose?: boolean;
+  /** Só o rótulo, sem a barra (a correção do nome e do RFC, 52n2). */
+  hideTrack?: boolean;
 }
 
 /**
  * Cabeçalho de etapa, fixo, fora da rolagem. O X pergunta antes de sair (52p),
  * com o rascunho guardado, e volta ao Depositar ou ao Sacar.
  */
-export function ExtraStepHeader({ progress, onBack, confirmClose = true }: ExtraStepHeaderProps) {
+export function ExtraStepHeader({
+  progress,
+  onBack,
+  confirmClose = true,
+  hideTrack,
+}: ExtraStepHeaderProps) {
   const { t } = useTranslation('extraStep');
   const insets = useSafeAreaInsets();
   const { exit } = useExtraStepNavigation();
@@ -48,6 +55,7 @@ export function ExtraStepHeader({ progress, onBack, confirmClose = true }: Extra
         <StepHeader
           label={progress?.label}
           progress={progress?.fraction ?? 0}
+          hideTrack={hideTrack}
           onBack={
             onBack
               ? () => {
@@ -224,7 +232,7 @@ export function ExtraStepSendDialog({
     >
       {notice === 'taxId' && onFixTaxId ? (
         <Button3D
-          label={t('status.fix.taxId.action')}
+          label={t('rfc.fix')}
           onPress={() => {
             onClose();
             onFixTaxId();

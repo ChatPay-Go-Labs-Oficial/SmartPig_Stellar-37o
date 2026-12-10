@@ -21,8 +21,7 @@ import {
   normalizeCoAccount,
   type BankAccountCountry,
 } from '@/lib/kyc/bank-account';
-import { cleanName } from '@/lib/kyc/validation';
-import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
+import { draftFullName, useKycDraftStore } from '@/lib/stores/kyc-draft.store';
 
 /** Tamanho do campo: a CLABE com os espaços dos grupos; o CBU e o CVU com 22 dígitos. */
 const MAX_LENGTH: Record<BankAccountCountry, number> = { MX: 21, AR: 22 };
@@ -54,8 +53,8 @@ function CoAccountForm({ t }: { t: Translate }) {
   const account = useKycDraftStore((s) => s.draft.account);
   const bankCode = useKycDraftStore((s) => s.draft.bankCode);
   const storedKind = useKycDraftStore((s) => s.draft.accountKind);
-  const firstName = useKycDraftStore((s) => s.draft.firstName);
-  const lastName = useKycDraftStore((s) => s.draft.lastName);
+  // O titular é o nome do cadastro (no México, com os dois sobrenomes).
+  const holder = useKycDraftStore((s) => draftFullName(s.draft));
   const update = useKycDraftStore((s) => s.update);
   const openReview = useOpenKycReview();
   const [touched, setTouched] = useState(false);
@@ -65,7 +64,6 @@ function CoAccountForm({ t }: { t: Translate }) {
   const accountValid = isValidCoAccount(account);
   const valid = bank !== null && accountValid;
   const showError = account !== '' && !accountValid && touched;
-  const holder = [cleanName(firstName), cleanName(lastName)].filter(Boolean).join(' ');
 
   function chooseBank() {
     Keyboard.dismiss();
@@ -137,8 +135,8 @@ function CoAccountForm({ t }: { t: Translate }) {
 function AccountForm({ country, t }: { country: BankAccountCountry; t: Translate }) {
   const accent = useAccent();
   const account = useKycDraftStore((s) => s.draft.account);
-  const firstName = useKycDraftStore((s) => s.draft.firstName);
-  const lastName = useKycDraftStore((s) => s.draft.lastName);
+  // O titular é o nome do cadastro (no México, com os dois sobrenomes).
+  const holder = useKycDraftStore((s) => draftFullName(s.draft));
   const update = useKycDraftStore((s) => s.update);
   const openReview = useOpenKycReview();
   const [touched, setTouched] = useState(false);
@@ -160,7 +158,6 @@ function AccountForm({ country, t }: { country: BankAccountCountry; t: Translate
         : bank
           ? t('account.bankType', { bank, type: t(`account.types.${type}` as const) })
           : t(`account.types.${type}` as const);
-  const holder = [cleanName(firstName), cleanName(lastName)].filter(Boolean).join(' ');
 
   function next() {
     if (!valid) {

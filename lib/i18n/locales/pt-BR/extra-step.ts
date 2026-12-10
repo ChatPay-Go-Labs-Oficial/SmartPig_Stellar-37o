@@ -32,6 +32,15 @@ export const extraStep = {
     hintEmpty: 'São 13 caracteres: 4 letras, 6 números e a homoclave.',
     // Fora do Figma: RFC fora do formato.
     invalid: 'Confira o RFC: são 4 letras, 6 números e a homoclave.',
+    // O botão do aviso do RFC fora do formato, no envio.
+    fix: 'Corrigir o RFC',
+  },
+
+  // 52n2: a correção do nome e do RFC recusados pelo SAT.
+  fixData: {
+    title: 'Corrija seus dados',
+    subtitle: 'Como aparecem no seu CURP e no SAT.',
+    action: 'Enviar de novo',
   },
 
   // 52e
@@ -118,14 +127,16 @@ export const extraStep = {
     support: 'Fale com o atendimento',
     kept: 'As demais informações do cadastro foram mantidas.',
     fix: {
+      // 52n: o nome ou o RFC não conferem com o SAT.
       taxId: {
-        title: 'Verifique seu RFC',
+        title: 'Confira seu nome e seu RFC',
+        nameSent: 'Nome enviado',
         sent: 'RFC enviado',
-        reason: 'O RFC não confere com o seu nome no SAT.',
-        hint: 'Confira os 3 últimos caracteres, a homoclave.',
-        action: 'Corrigir o RFC',
+        reason: 'O nome ou o RFC não conferem com o SAT.',
+        hint: 'Confira se o nome está completo, com os dois sobrenomes, e os 3 últimos caracteres do RFC.',
+        action: 'Corrigir os dados',
       },
-      // Fora do Figma: o 52n só desenha o RFC; os outros itens seguem o molde dele.
+      // Fora do Figma: o 52n só desenha o nome e o RFC; os outros itens seguem o molde dele.
       occupation: {
         title: 'Verifique sua profissão',
         reason: 'O parceiro pediu para confirmar a sua profissão.',

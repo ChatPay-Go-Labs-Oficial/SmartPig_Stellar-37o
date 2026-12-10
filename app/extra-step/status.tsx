@@ -136,7 +136,16 @@ export default function ExtraStepStatusScreen() {
   // 52n: recusa com correção, um item por vez (o primeiro da lista).
   if (status === 'rejected') {
     const item = rejection?.type === 'fix' ? fixItemOf(rejection.fixes[0]) : null;
-    return <FixScreen item={item} header={header} taxId={draft.taxId} onRedo={() => resetTo('rfc')} />;
+    const sent = rejection?.type === 'fix' ? rejection.fixes[0]?.sent : undefined;
+    return (
+      <FixScreen
+        item={item}
+        header={header}
+        taxId={sent?.taxId ?? draft.taxId}
+        name={sent ? `${sent.firstName} ${sent.lastName}`.trim() : ''}
+        onRedo={() => resetTo('rfc')}
+      />
+    );
   }
 
   // 52l: em análise.
@@ -178,11 +187,14 @@ function FixScreen({
   item,
   header,
   taxId,
+  name,
   onRedo,
 }: {
   item: FixItem | null;
   header: ReactNode;
   taxId: string;
+  /** O nome enviado ao parceiro, na recusa do nome ou do RFC (52n). */
+  name: string;
   onRedo: () => void;
 }) {
   const { t } = useTranslation('extraStep');
@@ -205,18 +217,19 @@ function FixScreen({
       action = { label: t('status.fix.redo.action'), onPress: onRedo };
       break;
     case 'taxId':
+      // O nome e o RFC juntos (52n2).
+      action = {
+        label: t('status.fix.taxId.action'),
+        onPress: () => router.push('/extra-step/fix-data'),
+      };
+      break;
     case 'occupation':
     case 'addressProof':
       action = {
         label: t(`status.fix.${item}.action` as const),
         onPress: () =>
           router.push({
-            pathname:
-              item === 'taxId'
-                ? '/extra-step/rfc'
-                : item === 'occupation'
-                  ? '/extra-step/occupation'
-                  : '/extra-step/address-proof',
+            pathname: item === 'occupation' ? '/extra-step/occupation' : '/extra-step/address-proof',
             params: { fix: '1' },
           }),
       };
@@ -247,6 +260,12 @@ function FixScreen({
         </>
       }
     >
+      {item === 'taxId' && name ? (
+        <Card>
+          <Text style={styles.cardLabel}>{t('status.fix.taxId.nameSent')}</Text>
+          <Text style={styles.sentValue}>{name}</Text>
+        </Card>
+      ) : null}
       {item === 'taxId' && taxId ? (
         <Card>
           <Text style={styles.cardLabel}>{t('status.fix.taxId.sent')}</Text>

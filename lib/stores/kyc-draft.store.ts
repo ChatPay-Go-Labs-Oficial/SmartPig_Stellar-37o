@@ -11,6 +11,8 @@ import {
   type FundsSource,
   type Purpose,
 } from '@/lib/kyc/proofs';
+import { joinLastNames } from '@/lib/kyc/mx-name';
+import { cleanName } from '@/lib/kyc/validation';
 
 /**
  * Rascunho do cadastro. O do fluxo antigo (blindpay.store) saiu com a entrada
@@ -73,7 +75,12 @@ export interface KycDraft {
   /** País do cadastro; vazio no rascunho de antes da escolha do país (o do Brasil). */
   country: KycCountry | '';
   firstName: string;
+  /** No México, o primeiro sobrenome (40w). */
   lastName: string;
+  /** Só no México: o segundo sobrenome, como no CURP (40w). */
+  secondLastName: string;
+  /** Só no México: a pessoa marcou que não tem segundo sobrenome. */
+  noSecondLastName: boolean;
   /** Só quando o login não trouxe e-mail (40g). */
   email: string;
   /** CPF (11 dígitos), CURP (18 letras e dígitos) ou CUIL (11 dígitos), sem máscara. */
@@ -162,6 +169,8 @@ export const EMPTY_KYC_DRAFT: KycDraft = {
   country: '',
   firstName: '',
   lastName: '',
+  secondLastName: '',
+  noSecondLastName: false,
   email: '',
   taxId: '',
   birthDate: '',
@@ -206,8 +215,32 @@ export function draftCountry(draft: KycDraft): KycCountry {
 /** Algum campo já preenchido? O país não conta: vem da escolha, não da pessoa no cadastro. */
 export function hasDraftData(draft: KycDraft): boolean {
   return Object.entries(draft).some(
-    ([key, value]) => key !== 'addressSource' && key !== 'country' && value !== '',
+    ([key, value]) =>
+      key !== 'addressSource' && key !== 'country' && value !== '' && value !== false,
   );
+}
+
+/** Os sobrenomes do cadastro: no México, os dois juntos (40w). */
+export function draftLastName(draft: KycDraft): string {
+  return joinLastNames(draft.lastName, draft.noSecondLastName ? '' : draft.secondLastName);
+}
+
+/** O nome em partes, para conferir com o CURP (40x). */
+export function draftNameParts(draft: KycDraft): {
+  firstName: string;
+  lastName: string;
+  secondLastName: string;
+} {
+  return {
+    firstName: draft.firstName,
+    lastName: draft.lastName,
+    secondLastName: draft.noSecondLastName ? '' : draft.secondLastName,
+  };
+}
+
+/** O nome completo do cadastro, como vai para o parceiro. */
+export function draftFullName(draft: KycDraft): string {
+  return [cleanName(draft.firstName), draftLastName(draft)].filter(Boolean).join(' ');
 }
 
 interface StoredDraft {
@@ -297,6 +330,8 @@ function parseStored(raw: string | null, owner: string): StoredDraft | null {
     delete (draft as { cpf?: unknown }).cpf;
     if (!isKycCountry(draft.country)) draft.country = '';
     if (typeof draft.account !== 'string') draft.account = '';
+    if (typeof draft.secondLastName !== 'string') draft.secondLastName = '';
+    if (typeof draft.noSecondLastName !== 'boolean') draft.noSecondLastName = false;
     for (const key of [
       'bankCode',
       'addressProofUrl',
