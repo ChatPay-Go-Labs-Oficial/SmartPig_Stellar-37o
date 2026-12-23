@@ -1,3 +1,5 @@
+import { hasIdentityDeclaration,hasBrazilProfile,isNationality } from '@/lib/kyc/blindpay-profile';
+import { proofsReady } from '@/lib/kyc/proofs';
 import { StyleSheet, Text, View } from 'react-native';
 import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, V2Icon } from '@/components/v2';
@@ -24,9 +26,12 @@ export default function KycIntroScreen() {
   // sem digitar nada continua vendo a abertura (40a).
   const started = completed.length > 0 || hasDraftData(draft);
   const next = nextKycRoutes(resumeAt, completed, draft);
-  const stages = kycStagesFor(country);
-  const current = started ? (stages.find((stage) => !completed.includes(stage)) ?? null) : null;
-  const remaining = stages.filter((stage) => !completed.includes(stage)).length;
+  const stages = kycStagesFor(country,draft.nationality);
+  const effective=completed.filter(stage=>stage!=='data'||isNationality(draft.nationality))
+    .filter(stage=>stage!=='documents'||hasIdentityDeclaration(draft))
+    .filter(stage=>stage!=='proofs'||hasBrazilProfile(draft)&&(country!=='CO'||proofsReady(draft)));
+  const current = started ? (stages.find((stage) => !effective.includes(stage)) ?? null) : null;
+  const remaining = stages.filter((stage) => !effective.includes(stage)).length;
 
   return (
     <KycScreen
@@ -66,7 +71,7 @@ export default function KycIntroScreen() {
         )
       }
     >
-      <KycStages completed={completed} current={current} />
+      <KycStages completed={effective} current={current} />
       <View style={styles.privacy}>
         <V2Icon name="shield" size={16} color={V2Colors.textSecondary} />
         <Text style={styles.privacyText}>{t('privacy')}</Text>

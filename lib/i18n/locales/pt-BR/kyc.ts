@@ -494,6 +494,7 @@ export const kyc = {
       server: 'Seus dados foram mantidos. Tente novamente em alguns minutos.',
       // Quem não sabe o CEP (40p): o app não achou o CEP pela rua e o bairro.
       address: 'Não achamos o CEP do seu endereço. Confira a rua e o bairro ou informe o CEP em Seus dados.',
+      declaration: 'Confirme a propriedade e as finalidades da carteira antes de enviar.',
       biometricTitle: 'Envio não concluído',
       biometric: 'Seus dados foram mantidos. Confirme com a biometria para terminar o envio.',
     },

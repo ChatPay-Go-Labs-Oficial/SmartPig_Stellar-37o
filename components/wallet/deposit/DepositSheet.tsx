@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -334,6 +335,11 @@ export function DepositSheet({
   }
 
   function handleError(error: unknown, from: 'amount' | 'payer' | 'confirm') {
+    if (readApiError(error).code==='BLINDPAY_WALLET_DECLARATION_REQUIRED') {
+      onClose();
+      router.push('/wallet-declaration');
+      return;
+    }
     const kind = classifyDepositError(error);
     switch (kind.kind) {
       case 'belowMin':

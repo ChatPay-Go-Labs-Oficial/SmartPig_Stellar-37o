@@ -413,6 +413,7 @@ export const kyc: Translation<typeof pt> = {
       server: 'Tus datos se conservaron. Inténtalo de nuevo en unos minutos.',
       address:
         'No encontramos el CEP de tu dirección. Revisa la calle y el barrio o escribe el CEP en Tus datos.',
+      declaration: 'Confirme la propiedad y las finalidades de la cartera antes de enviar.',
       biometricTitle: 'Envío no completado',
       biometric: 'Tus datos se conservaron. Confirma con la biometría para terminar el envío.',
     },

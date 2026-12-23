@@ -1,3 +1,4 @@
+import { isNationality } from './blindpay-profile';
 import type { KycCountry } from '@/lib/kyc/country';
 import type { KycDraft } from '@/lib/stores/kyc-draft.store';
 
@@ -76,7 +77,7 @@ export function documentsReady(draft: KycDraft): boolean {
  */
 export function documentsResumeRoutes(draft: KycDraft): KycRoute[] {
   const chosen: KycRoute[] = [{ name: 'document' }];
-  if (!isKycDocType(draft.docType)) return chosen;
+  if (!isKycDocType(draft.docType)||!isNationality(draft.idDocCountry)||!draft.idDocNumber.trim()) return chosen;
 
   const tips = [...chosen, { name: 'photo-tips' }];
   if (!draft.docFrontUrl) return tips;

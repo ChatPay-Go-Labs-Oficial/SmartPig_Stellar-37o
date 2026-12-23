@@ -54,7 +54,7 @@ export function useKycSituation(enabled = true) {
   const draft = useKycDraftStore((s) => s.draft);
   const completed = useKycDraftStore((s) => s.completed);
 
-  const stages = kycStagesFor(country);
+  const stages = kycStagesFor(country,draft.nationality);
   const draftStarted =
     draftReady &&
     draftCountry(draft) === country &&

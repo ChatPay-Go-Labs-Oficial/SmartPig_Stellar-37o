@@ -313,6 +313,7 @@ export default function RootLayout() {
                 />
                 {/* Cadastro Pix novo: por cima das abas, com a apresentação
                     de Detalhes do porquinho (mesmo motivo no Android). */}
+                <Stack.Screen name="wallet-declaration" options={{animation:"slide_from_right"}}/>
                 <Stack.Screen
                   name="kyc"
                   options={{

@@ -17,14 +17,14 @@ import { useKycDraftStore } from '@/lib/stores/kyc-draft.store';
  * como no Figma. O arquivo vai para o servidor assim que é escolhido.
  */
 export default function KycAddressProofScreen() {
-  const { t } = useKycTranslation();
+  const { t,country } = useKycTranslation();
   const { t: tc } = useTranslation();
   const stored = useKycDraftStore((s) => s.draft.addressProofType);
   const url = useKycDraftStore((s) => s.draft.addressProofUrl);
   const fileName = useKycDraftStore((s) => s.draft.addressProofName);
   const update = useKycDraftStore((s) => s.update);
-  const [selected, setSelected] = useState<AddressProofType>(
-    isAddressProofType(stored) ? stored : ADDRESS_PROOF_TYPES[0],
+  const [selected, setSelected] = useState<AddressProofType|''>(
+    isAddressProofType(stored) ? stored : '',
   );
   const [sending, setSending] = useState(false);
   useHoldBack(sending);
@@ -39,14 +39,15 @@ export default function KycAddressProofScreen() {
   function choose(type: AddressProofType) {
     setSelected(type);
     // Já com arquivo, o tipo novo vale para ele: a pessoa corrigiu a escolha.
-    if (fresh) update({ addressProofType: type });
+    if (type!==stored) update({ addressProofType: type,addressProofUrl:'',addressProofName:'' });
   }
 
   function next() {
-    if (!fresh || sending) return;
+    if (!fresh || sending || !selected) return;
     if (stored !== selected) update({ addressProofType: selected });
     if (resend) finishResend();
-    else router.push('/kyc/funds');
+    else if(country==='CO') router.push('/kyc/funds');
+    else router.push('/kyc/brazil-profile');
   }
 
   return (
@@ -62,7 +63,7 @@ export default function KycAddressProofScreen() {
       title={t('proofs.addressTitle')}
       subtitle={t('proofs.addressSubtitle')}
       footer={
-        <Button3D label={tc('actions.continue')} onPress={next} disabled={!fresh || sending} />
+        <Button3D label={tc('actions.continue')} onPress={next} disabled={!fresh || sending || !selected} />
       }
     >
       <KycRadioList
@@ -73,14 +74,14 @@ export default function KycAddressProofScreen() {
         selected={selected}
         onSelect={choose}
       />
-      <KycFileField
+      {selected ? <KycFileField
         proof="address"
         fileName={fresh ? fileName : ''}
         onUploaded={(addressProofUrl, addressProofName) =>
           update({ addressProofUrl, addressProofName, addressProofType: selected })
         }
         onSendingChange={setSending}
-      />
+      />:null}
     </KycScreen>
   );
 }
