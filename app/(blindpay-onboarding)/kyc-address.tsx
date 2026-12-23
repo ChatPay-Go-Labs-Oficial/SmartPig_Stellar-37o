@@ -26,15 +26,18 @@ export default function KycAddressScreen() {
       return;
     }
     setError('');
+    const changed = [addressLine1.trim(),city.trim(),stateProvinceRegion.trim(),postalCode.trim(),addressLine2.trim()].join('|') !== [draft.addressLine1,draft.city,draft.stateProvinceRegion,draft.postalCode,draft.addressLine2].join('|');
     setKycDraft({
+      ...(changed ? { proofOfAddressDocFile: undefined } : {}),
       addressLine1: addressLine1.trim(),
       addressLine2: addressLine2.trim(),
       city: city.trim(),
       stateProvinceRegion: stateProvinceRegion.trim(),
       postalCode: postalCode.trim(),
     });
-    setCurrentStep('kyc-documents-intro');
-    safeReplace('/(blindpay-onboarding)/kyc-documents-intro');
+    const next = draft.nationality === 'BR' ? 'kyc-compliance' : 'kyc-documents-intro';
+    setCurrentStep(next);
+    safeReplace(`/(blindpay-onboarding)/${next}`);
   }
 
   function handleBack() {

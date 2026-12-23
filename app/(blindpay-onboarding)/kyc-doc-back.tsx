@@ -1,3 +1,4 @@
+import { kycProfilePayload, missingIdentity, missingBrazilProfile } from '@/lib/kyc/blindpay-profile';
 import { useState } from "react";
 import { View, Text, StyleSheet, Image, ActivityIndicator, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -106,6 +107,13 @@ export default function KycDocBackScreen() {
   }
 
   async function handleContinue() {
+    // Saved drafts from before the December rollout must revisit new fields.
+    if (missingIdentity(draft) || missingBrazilProfile(draft)) {
+      const next = missingIdentity(draft) ? "kyc-document" : "kyc-compliance";
+      setCurrentStep(next);
+      safeReplace(`/(blindpay-onboarding)/${next}`);
+      return;
+    }
     if (!uri && !idDocBackUrl) {
       setError("Adicione o verso do documento para continuar");
       return;
@@ -138,6 +146,7 @@ export default function KycDocBackScreen() {
       const submit = isRetry ? resubmitKyc : createReceiver;
 
       const receiver = await submit.mutateAsync({
+        ...kycProfilePayload(draft),
         userId: contractId,
         email: draft.email ?? "",
         firstName: draft.firstName,
