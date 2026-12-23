@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, ActivityIndicator, Text, StyleSheet } from 'react-native';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { OnboardingBackButton } from '@/components/ui/OnboardingBackButton';
@@ -17,6 +17,7 @@ const LOCAL_STEPS: BlindPayOnboardingStep[] = [
   'kyc-form',
   'kyc-document',
   'kyc-address',
+  'kyc-compliance',
   'kyc-documents-intro',
   'kyc-selfie',
   'kyc-doc-front',
@@ -41,7 +42,8 @@ export default function BlindPayOnboardingIndex() {
 
   // Rotear antes do status do KYC chegar mandaria um recusado pra /(tabs) —
   // é justamente a decisão que depende dele.
-  const isLoading = receiverLoading || kycLoading;
+  const [hydrated, setHydrated] = useState(false);
+  const isLoading = receiverLoading || kycLoading || !hydrated;
 
   const hasRouted = useRef(false);
 
@@ -50,7 +52,7 @@ export default function BlindPayOnboardingIndex() {
   // do zustand — repõe no estado uma vez aqui, antes de qualquer tela de
   // formulário do onboarding montar.
   useEffect(() => {
-    hydrateSecureFields();
+    hydrateSecureFields().finally(() => setHydrated(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -117,7 +119,7 @@ export default function BlindPayOnboardingIndex() {
 
     setCurrentStep('check-status');
     safeReplace('/(tabs)');
-  }, [receiver, isLoading, error, kyc]);
+  }, [receiver, isLoading, error, kyc, currentStep, tosId]);
 
   if (error && !receiver) {
     return (

@@ -1,3 +1,5 @@
+import { KycSelect } from '@/components/ui/KycSelect';
+import { BLINDPAY_COUNTRIES } from '@/lib/kyc/blindpay-countries';
 import { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, Pressable, KeyboardAvoidingView, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +9,7 @@ import { OnboardingStepHeader, OnboardingProgress, PressableScale } from '@/comp
 import { useBlindPayStore, type BlindPayKycDraft } from '@/lib/stores/blindpay.store';
 import { safeReplace } from '@/lib/navigation/safe-replace';
 
+const COUNTRY_OPTIONS = BLINDPAY_COUNTRIES.map(({value,label}) => [value,label] as const);
 const ID_DOC_TYPES: { value: BlindPayKycDraft['idDocType']; label: string }[] = [
   { value: 'ID_CARD', label: 'RG' },
   { value: 'DRIVERS', label: 'CNH' },
@@ -91,18 +94,26 @@ export default function KycDocumentScreen() {
   const draft = useBlindPayStore((s) => s.kycDraft);
   const setCurrentStep = useBlindPayStore((s) => s.setCurrentStep);
 
-  const [taxId, setTaxId] = useState(formatCpf(draft.taxId ?? ''));
+  const [nationality, setNationality] = useState<string | undefined>(draft.nationality);
+  const [idDocCountry, setIdDocCountry] = useState<string | undefined>(draft.idDocCountry);
+  const [idDocNumber,setIdDocNumber] = useState(draft.idDocNumber ?? '');
+  const cpfRequired = nationality === 'BR' || idDocCountry === 'BR';
+  const [taxId, setTaxId] = useState(draft.taxId ?? '');
   const [dateOfBirth, setDateOfBirth] = useState(isoDateToBr(draft.dateOfBirth ?? ''));
   const [idDocType, setIdDocType] = useState<BlindPayKycDraft['idDocType']>(draft.idDocType ?? 'ID_CARD');
   const [error, setError] = useState('');
 
   function handleContinue() {
-    const taxIdDigits = taxId.replace(/\D/g, '');
-    if (taxIdDigits.length !== 11) {
+    if (!nationality || !idDocCountry || !idDocNumber.trim()) {
+      setError('Informe sua nacionalidade, país emissor e número do documento.'); return;
+    }
+    const taxIdDigits = cpfRequired ? taxId.replace(/\D/g, '') : taxId.trim();
+    if (!taxIdDigits) { setError('Informe seu identificador fiscal.'); return; }
+    if (cpfRequired && taxIdDigits.length !== 11) {
       setError('Informe um CPF válido (11 dígitos)');
       return;
     }
-    if (!isValidCpf(taxIdDigits)) {
+    if (cpfRequired && !isValidCpf(taxIdDigits)) {
       setError('Esse CPF não é válido');
       return;
     }
@@ -118,7 +129,9 @@ export default function KycDocumentScreen() {
     setKycDraft({
       taxId: taxIdDigits,
       dateOfBirth: isoDateOfBirth,
-      idDocCountry: 'BR',
+      nationality,
+      idDocCountry,
+      idDocNumber: idDocNumber.trim(),
       idDocType,
     });
     setCurrentStep('kyc-address');
@@ -144,14 +157,16 @@ export default function KycDocumentScreen() {
         <Text style={styles.subtitle}>Precisamos confirmar sua identidade</Text>
 
         <View style={styles.form}>
-          <Text style={styles.label}>CPF *</Text>
+          <KycSelect label="Nacionalidade *" value={nationality} options={COUNTRY_OPTIONS} onChange={v=>{ if(nationality && v!==nationality) setTaxId(''); setNationality(v); }} searchable />
+          <KycSelect label="País emissor do documento *" value={idDocCountry} options={COUNTRY_OPTIONS} onChange={setIdDocCountry} searchable />
+          <Text style={styles.label}>{cpfRequired ? 'CPF *' : 'Identificador fiscal da nacionalidade *'}</Text>
           <TextInput
             style={styles.input}
-            placeholder="000.000.000-00"
+            placeholder={cpfRequired ? "000.000.000-00" : "Identificador fiscal"}
             placeholderTextColor={Colors.mutedForeground}
-            value={taxId}
-            onChangeText={(text) => setTaxId(formatCpf(text))}
-            inputMode="numeric"
+            value={cpfRequired ? formatCpf(taxId) : taxId}
+            onChangeText={setTaxId}
+            inputMode={cpfRequired ? "numeric" : "text"}
           />
 
           <Text style={styles.label}>Data de nascimento</Text>
@@ -169,7 +184,7 @@ export default function KycDocumentScreen() {
             {ID_DOC_TYPES.map((option) => (
               <Pressable
                 key={option.value}
-                onPress={() => setIdDocType(option.value)}
+                onPress={() => { if (idDocType !== option.value) setIdDocNumber(''); setIdDocType(option.value); }}
                 style={[styles.chip, idDocType === option.value && styles.chipActive]}
               >
                 <Text style={[styles.chipText, idDocType === option.value && styles.chipTextActive]}>
@@ -178,6 +193,10 @@ export default function KycDocumentScreen() {
               </Pressable>
             ))}
           </View>
+          <Text style={styles.label}>Número impresso no documento *</Text>
+          <TextInput style={styles.input} value={idDocNumber} onChangeText={setIdDocNumber} maxLength={64}
+            autoCapitalize="characters" placeholder="Número do documento selecionado" placeholderTextColor={Colors.mutedForeground} />
+          <Text style={styles.hint}>O número pode ser diferente do CPF. Confira o documento que vai enviar.</Text>
           <Text style={styles.hint}>
             No próximo passo você vai fotografar a frente e o verso desse documento.
           </Text>

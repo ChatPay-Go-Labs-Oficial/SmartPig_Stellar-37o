@@ -1,3 +1,4 @@
+import type { BlindPayKycProfile } from '@/lib/kyc/blindpay-profile';
 import { apiClient } from './client';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -33,7 +34,7 @@ export interface BlindPayReceiverRecord {
   blockchainWallets?: BlindPayBlockchainWalletRecord[];
 }
 
-export interface CreateReceiverRequest {
+export interface CreateReceiverRequest extends Partial<BlindPayKycProfile> {
   userId: string;
   email: string;
   firstName?: string;

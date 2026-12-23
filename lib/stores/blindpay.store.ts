@@ -1,3 +1,4 @@
+import type { BlindPayKycProfile } from '@/lib/kyc/blindpay-profile';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -11,6 +12,7 @@ import * as SecureStore from 'expo-secure-store';
 // persiste no AsyncStorage. `expo-secure-store` tem limite de ~2048 bytes por
 // chave no Android — por isso usamos uma chave por campo/grupo pequeno em vez
 // de uma chave só maior, pra nenhuma delas correr risco de estourar o limite.
+const KYC_PROOF_ADDRESS_SECURE_KEY = 'smartpig-blindpay-kyc-address-proof';
 const KYC_DRAFT_SECURE_KEY = 'smartpig-blindpay-kyc-draft';
 const KYC_SELFIE_URL_SECURE_KEY = 'smartpig-blindpay-kyc-selfie-url';
 const KYC_DOC_FRONT_URL_SECURE_KEY = 'smartpig-blindpay-kyc-doc-front-url';
@@ -19,6 +21,7 @@ const KYC_DOC_FRONT_KIND_SECURE_KEY = 'smartpig-blindpay-kyc-doc-front-kind';
 const KYC_DOC_BACK_KIND_SECURE_KEY = 'smartpig-blindpay-kyc-doc-back-kind';
 
 function deleteSecureKycFields() {
+  SecureStore.deleteItemAsync(KYC_PROOF_ADDRESS_SECURE_KEY).catch(() => {});
   SecureStore.deleteItemAsync(KYC_DRAFT_SECURE_KEY).catch(() => {});
   SecureStore.deleteItemAsync(KYC_SELFIE_URL_SECURE_KEY).catch(() => {});
   SecureStore.deleteItemAsync(KYC_DOC_FRONT_URL_SECURE_KEY).catch(() => {});
@@ -35,6 +38,7 @@ export type BlindPayOnboardingStep =
   | 'kyc-form'
   | 'kyc-document'
   | 'kyc-address'
+  | 'kyc-compliance'
   | 'kyc-documents-intro'
   | 'kyc-selfie'
   | 'kyc-doc-front'
@@ -43,7 +47,7 @@ export type BlindPayOnboardingStep =
   | 'wallet'
   | 'pending';
 
-export interface BlindPayKycDraft {
+export interface BlindPayKycDraft extends BlindPayKycProfile {
   firstName: string;
   lastName: string;
   email: string;
@@ -130,12 +134,20 @@ export const useBlindPayStore = create<BlindPayState>()(
         set({ kycDraft });
         // Best-effort: se o SecureStore falhar (ex.: aparelho sem suporte),
         // o draft ainda funciona normalmente em memória pro resto da sessão.
-        SecureStore.setItemAsync(KYC_DRAFT_SECURE_KEY, JSON.stringify(kycDraft)).catch(() => {});
+        const { proofOfAddressDocFile, ...draftWithoutProof } = kycDraft;
+        SecureStore.setItemAsync(KYC_DRAFT_SECURE_KEY, JSON.stringify(draftWithoutProof)).catch(() => {});
+        if ('proofOfAddressDocFile' in patch) {
+          if (proofOfAddressDocFile) SecureStore.setItemAsync(KYC_PROOF_ADDRESS_SECURE_KEY, proofOfAddressDocFile).catch(() => {});
+          else SecureStore.deleteItemAsync(KYC_PROOF_ADDRESS_SECURE_KEY).catch(() => {});
+        }
       },
       hydrateSecureFields: async () => {
         try {
           const raw = await SecureStore.getItemAsync(KYC_DRAFT_SECURE_KEY);
-          if (raw) set({ kycDraft: JSON.parse(raw) });
+          if (raw) {
+            const proofOfAddressDocFile = await SecureStore.getItemAsync(KYC_PROOF_ADDRESS_SECURE_KEY).catch(() => null);
+            set({ kycDraft: { ...JSON.parse(raw), proofOfAddressDocFile: proofOfAddressDocFile ?? undefined } });
+          }
         } catch {
           // Sem draft salvo ou JSON inválido — segue com o draft vazio atual.
         }

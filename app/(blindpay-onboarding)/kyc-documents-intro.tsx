@@ -41,8 +41,9 @@ export default function KycDocumentsIntroScreen() {
   }
 
   function handleBack() {
-    setCurrentStep('kyc-address');
-    safeReplace('/(blindpay-onboarding)/kyc-address');
+    const prev = useBlindPayStore.getState().kycDraft.nationality === 'BR' ? 'kyc-compliance' : 'kyc-address';
+    setCurrentStep(prev);
+    safeReplace(`/(blindpay-onboarding)/${prev}`);
   }
 
   return (
