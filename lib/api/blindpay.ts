@@ -59,6 +59,14 @@ export interface CreateReceiverRequest {
   stateProvinceRegion?: string;
   postalCode?: string;
   dateOfBirth?: string;
+  nationality?: string;
+  idDocNumber?: string;
+  sourceOfWealth?: string;
+  occupation?: string;
+  estimatedAnnualRevenue?: string;
+  accountPurpose?: string;
+  accountPurposeOther?: string;
+  expectedMonthlyVolume?: string;
   idDocCountry?: string;
   idDocType?: 'PASSPORT' | 'ID_CARD' | 'DRIVERS';
   selfieFileUrl?: string;
@@ -175,6 +183,9 @@ export interface CreateBlockchainWalletRequest {
   country: string;
   stellarAddress: string;
   name?: string;
+  ownerType?: 'self_custody';
+  payinPurpose?: string;
+  payoutPurpose?: string;
 }
 
 export interface CreateBlockchainWalletResponse extends BlindPayBlockchainWalletRecord {
@@ -349,5 +360,19 @@ export async function createBlockchainWallet(
   dto: CreateBlockchainWalletRequest,
 ): Promise<CreateBlockchainWalletResponse> {
   const { data } = await apiClient.post('/ramp/receiver/wallets', dto);
+  return data;
+}
+
+export interface WalletCompliance {
+  complete: boolean;
+  registered: boolean;
+  ownerType?: string | null;
+  payinPurpose?: string | null;
+  payoutPurpose?: string | null;
+}
+export async function getWalletCompliance(stellarAddress: string): Promise<WalletCompliance> {
+  const { data } = await apiClient.get('/ramp/receiver/wallet-compliance', {
+    params: {country:'BR',stellarAddress},
+  });
   return data;
 }

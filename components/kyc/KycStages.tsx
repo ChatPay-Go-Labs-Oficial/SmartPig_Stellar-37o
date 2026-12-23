@@ -4,7 +4,7 @@ import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { V2Icon } from '@/components/v2';
 import { V2Colors, V2Font, V2Radius, withAlpha } from '@/constants/theme-v2';
 import { useAccent } from '@/hooks/use-accent';
-import { kycStagesFor, type KycStage } from '@/lib/stores/kyc-draft.store';
+import { kycStagesFor, useKycDraftStore, type KycStage } from '@/lib/stores/kyc-draft.store';
 import { useKycColumn } from './KycScreenParts';
 
 /** "Documento" em negrito de 15, a palavra mais longa dos títulos (medida: 85). */
@@ -24,6 +24,7 @@ interface KycStagesProps {
 /** As etapas do cadastro (Figma "etapas", 40a e 40f): 3, ou 4 na Colômbia. */
 export function KycStages({ completed, current }: KycStagesProps) {
   const { t, country } = useKycTranslation();
+  const nationality=useKycDraftStore(s=>s.draft.nationality);
   const accent = useAccent();
   const column = useKycColumn();
   // O selo fica ao lado, como no Figma, enquanto o título cabe sem partir uma
@@ -33,7 +34,7 @@ export function KycStages({ completed, current }: KycStagesProps) {
 
   return (
     <View style={styles.card}>
-      {kycStagesFor(country).map((stage, index) => {
+      {kycStagesFor(country,nationality).map((stage, index) => {
         const done = completed.includes(stage);
         const pending = !done && stage === current;
         const status = done ? (

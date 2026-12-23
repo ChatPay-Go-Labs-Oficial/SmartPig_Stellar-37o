@@ -1,3 +1,6 @@
+import { ComplianceChoice } from '@/components/kyc/ComplianceChoice';
+import { BLINDPAY_COUNTRIES } from '@/lib/kyc/blindpay-countries';
+import { isNationality } from '@/lib/kyc/blindpay-profile';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { router } from 'expo-router';
@@ -41,7 +44,8 @@ const TAX_ID_MAX_LENGTH = { BR: 14, MX: 18, AR: 13, CO: 13 } as const;
  * e volta para cá.
  */
 export default function KycIdentityScreen() {
-  const { t, country } = useKycTranslation();
+  const { t, country, i18n } = useKycTranslation();
+  const es = i18n.language.startsWith('es');
   const accent = useAccent();
   const taxIdLength = TAX_ID_LENGTH[country];
   const draft = useKycDraftStore((s) => s.draft);
@@ -67,7 +71,8 @@ export default function KycIdentityScreen() {
   const birthDateComplete = draft.birthDate.length === BIRTH_DATE_LENGTH;
   const birthDateProblem = birthDateComplete ? checkBirthDate(draft.birthDate) : null;
   const valid =
-    taxIdValid && nameCheck === 'ok' && birthDateComplete && birthDateProblem === null;
+    taxIdValid && nameCheck === 'ok' && birthDateComplete && birthDateProblem === null &&
+    isNationality(draft.nationality) && (draft.nationality === country || !!draft.nationalTaxId.trim());
 
   function changeTaxId(text: string) {
     const taxId = normalizeTaxId(country, text);
@@ -113,6 +118,13 @@ export default function KycIdentityScreen() {
         <Button3D label={t('common:actions.continue')} onPress={submit} disabled={!valid} />
       }
     >
+      <ComplianceChoice label={es?'Nacionalidad (no país de residencia)':'Nacionalidade (não país de residência)'}
+        options={BLINDPAY_COUNTRIES.map(c=>[c.value,c.label+' ('+c.value+')'] as const)} value={draft.nationality}
+        onChange={nationality=>update({nationality,nationalTaxId:''})} searchable />
+      {draft.nationality && draft.nationality!==country ? <V2TextField
+        label={es?'Identificador fiscal de su nacionalidad':'Identificador fiscal da nacionalidade'}
+        value={draft.nationalTaxId} onChangeText={nationalTaxId=>update({nationalTaxId})}
+        maxLength={64} autoComplete="off" autoCapitalize="characters" />:null}
       <V2TextField
         label={t('identity.cpf')}
         value={formatTaxId(country, draft.taxId)}

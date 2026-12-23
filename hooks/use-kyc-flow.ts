@@ -3,6 +3,7 @@ import { BackHandler, Keyboard } from 'react-native';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { CommonActions } from '@react-navigation/native';
 import { documentsReady, documentsResumeRoutes, type KycRoute } from '@/lib/kyc/documents';
+import { hasBrazilProfile, hasIdentityDeclaration, isNationality, requiresBrazilProfile } from '@/lib/kyc/blindpay-profile';
 import { proofsReady, proofsResumeRoutes } from '@/lib/kyc/proofs';
 import {
   dataScreensFor,
@@ -31,13 +32,15 @@ export function nextKycRoutes(
     return screens.slice(0, screens.indexOf(until) + 1).map((name) => ({ name }));
   }
   if (!completed.includes('data')) return [{ name: 'name' }];
+  if (!isNationality(draft.nationality) || (draft.nationality!==country && !draft.nationalTaxId.trim())) return [{name:'identity'}];
   // Um "Editar" na revisão pode ter parado no meio de uma foto nova.
-  if (!completed.includes('documents') || !documentsReady(draft)) {
+  if (!completed.includes('documents') || !documentsReady(draft) || !hasIdentityDeclaration(draft)) {
     return documentsResumeRoutes(draft);
   }
   // Os comprovantes, só na Colômbia.
-  if (country === 'CO' && (!completed.includes('proofs') || !proofsReady(draft))) {
-    return proofsResumeRoutes(draft);
+  if (country === 'CO' && !proofsReady(draft)) return proofsResumeRoutes(draft);
+  if (requiresBrazilProfile(draft) && !hasBrazilProfile(draft)) {
+    return !draft.addressProofType || !draft.addressProofUrl ? [{name:'address-proof'}] : [{name:'brazil-profile'}];
   }
   // A chave escolhida fica no rascunho: a 42a abre com ela marcada (fora do
   // Brasil, a 42i com a conta). Com tudo feito (enviado e recusado,

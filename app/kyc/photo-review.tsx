@@ -134,7 +134,7 @@ export default function KycPhotoReviewScreen() {
     // O que foi enviado antes era de outro documento: sai do rascunho.
     useKycDraftStore
       .getState()
-      .update({ docType: type, docSource: '', docFrontUrl: '', docBackUrl: '' });
+      .update({ docType: type, idDocNumber:'', docSource:'', docFrontUrl:'', docBackUrl:'' });
     // No reenvio, o outro documento vai inteiro: frente e verso.
     if (resend) useKycResendStore.getState().bothSides();
     setChecked([false, false, false]);

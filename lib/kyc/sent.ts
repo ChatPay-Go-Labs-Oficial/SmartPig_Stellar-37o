@@ -7,6 +7,7 @@ import type { KycDraft, KycStage } from '@/lib/stores/kyc-draft.store';
  */
 const SENT_FIELDS = {
   data: [
+    'nationality', 'nationalTaxId',
     'firstName',
     'lastName',
     'secondLastName',
@@ -20,8 +21,9 @@ const SENT_FIELDS = {
     'city',
     'state',
   ],
-  documents: ['docType', 'docFrontUrl', 'docBackUrl', 'selfieUrl'],
+  documents: ['idDocCountry','idDocNumber','docType', 'docFrontUrl', 'docBackUrl', 'selfieUrl'],
   proofs: [
+    'brazilFundsSource','sourceOfWealth','occupation','estimatedAnnualRevenue','accountPurpose','accountPurposeOther','expectedMonthlyVolume',
     'addressProofType',
     'addressProofUrl',
     'fundsSource',

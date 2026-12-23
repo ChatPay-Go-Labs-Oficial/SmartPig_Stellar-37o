@@ -55,8 +55,8 @@ export const KYC_STAGES = ['data', 'documents', 'proofs', 'pix'] as const;
 export type KycStage = (typeof KYC_STAGES)[number];
 
 /** Etapas do cadastro do país: 4 na Colômbia, 3 nos outros. */
-export function kycStagesFor(country: KycCountry): readonly KycStage[] {
-  return country === 'CO' ? KYC_STAGES : KYC_STAGES.filter((stage) => stage !== 'proofs');
+export function kycStagesFor(country: KycCountry, nationality?: string): readonly KycStage[] {
+  return country === 'CO' || nationality === 'BR' ? KYC_STAGES : KYC_STAGES.filter((stage) => stage !== 'proofs');
 }
 
 /** Telas de "Seus dados", na ordem: são as rotas de app/kyc. */
@@ -74,6 +74,20 @@ export function dataScreensFor(country: KycCountry): readonly KycDataScreen[] {
 export interface KycDraft {
   /** País do cadastro; vazio no rascunho de antes da escolha do país (o do Brasil). */
   country: KycCountry | '';
+  nationality: string;
+  nationalTaxId: string;
+  idDocNumber: string;
+  idDocCountry: string;
+  brazilFundsSource: string;
+  sourceOfWealth: string;
+  occupation: string;
+  estimatedAnnualRevenue: string;
+  accountPurpose: string;
+  accountPurposeOther: string;
+  expectedMonthlyVolume: string;
+  payinPurpose: string;
+  payoutPurpose: string;
+  walletOwnerAddress: string;
   firstName: string;
   /** No México, o primeiro sobrenome (40w). */
   lastName: string;
@@ -167,6 +181,20 @@ export interface KycDraft {
 
 export const EMPTY_KYC_DRAFT: KycDraft = {
   country: '',
+  nationality: '',
+  nationalTaxId: '',
+  idDocNumber: '',
+  idDocCountry: '',
+  brazilFundsSource: '',
+  sourceOfWealth: '',
+  occupation: '',
+  estimatedAnnualRevenue: '',
+  accountPurpose: '',
+  accountPurposeOther: '',
+  expectedMonthlyVolume: '',
+  payinPurpose: '',
+  payoutPurpose: '',
+  walletOwnerAddress: '',
   firstName: '',
   lastName: '',
   secondLastName: '',
@@ -333,6 +361,20 @@ function parseStored(raw: string | null, owner: string): StoredDraft | null {
     if (typeof draft.secondLastName !== 'string') draft.secondLastName = '';
     if (typeof draft.noSecondLastName !== 'boolean') draft.noSecondLastName = false;
     for (const key of [
+      'nationality',
+      'nationalTaxId',
+      'idDocNumber',
+      'idDocCountry',
+      'brazilFundsSource',
+      'sourceOfWealth',
+      'occupation',
+      'estimatedAnnualRevenue',
+      'accountPurpose',
+      'accountPurposeOther',
+      'expectedMonthlyVolume',
+      'payinPurpose',
+      'payoutPurpose',
+      'walletOwnerAddress',
       'bankCode',
       'addressProofUrl',
       'addressProofName',
@@ -474,7 +516,12 @@ export const useKycDraftStore = create<KycDraftState>()((set, get) => {
     },
 
     update: (patch) => {
-      set((state) => ({ draft: { ...state.draft, ...patch } }));
+      set((state) => {
+        const addressChanged=(['cep','street','number','complement','neighborhood','city','state'] as const)
+          .some(key=>key in patch && String(patch[key]??'').trim()!==String(state.draft[key]??'').trim());
+        return {draft:{...state.draft,...(addressChanged?{addressProofType:'',addressProofUrl:'',addressProofName:''}:{}),...patch},
+          completed:addressChanged?state.completed.filter(stage=>stage!=='proofs'):state.completed};
+      });
       scheduleWrite();
     },
 

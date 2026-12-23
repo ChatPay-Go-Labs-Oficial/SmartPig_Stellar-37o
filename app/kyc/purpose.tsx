@@ -46,6 +46,7 @@ export default function KycPurposeScreen() {
     });
     // Um "Editar" pode ter deixado outro comprovante pela metade: a abertura
     // (ou a revisão) mostra o que falta.
+    if (useKycDraftStore.getState().draft.nationality==='BR') {router.push('/kyc/brazil-profile');return;}
     if (proofsReady(useKycDraftStore.getState().draft)) completeStage('proofs');
     finishStage();
   }

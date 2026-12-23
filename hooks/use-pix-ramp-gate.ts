@@ -1,3 +1,4 @@
+import { useWalletComplianceGate } from './use-wallet-compliance-gate';
 import { router } from 'expo-router';
 import { useKycCountry } from '@/hooks/use-kyc-country';
 import { useAuthStore } from '@/lib/stores/auth.store';
@@ -14,6 +15,7 @@ import { useBlindPayReceiver, useKycStatus } from '@/lib/queries/blindpay.querie
  * `enabled` controla quando as consultas rodam (ex.: só com o seletor aberto).
  */
 export function usePixRampGate(enabled: boolean) {
+  const ensureWalletCompliance=useWalletComplianceGate();
   const contractId = useAuthStore((s) => s.contractId);
   // O cadastro do país escolhido (o mesmo da situação).
   const country = useKycCountry();
@@ -60,7 +62,7 @@ export function usePixRampGate(enabled: boolean) {
       router.push('/verification');
       return true;
     }
-    onReady();
+    void ensureWalletCompliance(country,onReady);
     return true;
   }
 

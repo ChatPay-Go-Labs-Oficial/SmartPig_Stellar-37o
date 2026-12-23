@@ -1,7 +1,10 @@
+import { hasBrazilProfile,hasIdentityDeclaration } from './blindpay-profile';
+import { walletDeclaration } from './wallet-compliance';
 import { isAxiosError } from 'axios';
 import {
   createBankAccount,
   createBlockchainWallet,
+  getWalletCompliance,
   createReceiver,
   getReceiver,
   resubmitReceiver,
@@ -75,7 +78,7 @@ const BANK_ACCOUNT_NAME = {
  * Por que o envio parou: sem conexão, erro do servidor, CEP não achado pelo
  * endereço, biometria ou troca de conta.
  */
-export type KycSubmitFailure = 'network' | 'server' | 'address' | 'biometric' | 'account';
+export type KycSubmitFailure = 'network' | 'server' | 'address' | 'biometric' | 'account' | 'declaration';
 
 export class KycSubmitError extends Error {
   constructor(
@@ -127,7 +130,8 @@ export function pixKeyReady(draft: KycDraft): boolean {
 export function kycDraftReady(draft: KycDraft, loginEmail: string | null): boolean {
   return (
     kycDataReady(draft, loginEmail) &&
-    documentsReady(draft) &&
+    documentsReady(draft) && hasIdentityDeclaration(draft) && hasBrazilProfile(draft) &&
+    (draft.nationality===draftCountry(draft)||!!draft.nationalTaxId.trim()) &&
     (draftCountry(draft) !== 'CO' || proofsReady(draft)) &&
     pixKeyReady(draft)
   );
@@ -153,7 +157,8 @@ export function receiverRequest(
     email: loginEmail ?? draft.email.trim(),
     firstName: cleanName(draft.firstName),
     lastName: draftLastName(draft),
-    taxId: normalizeTaxId(country, draft.taxId),
+    taxId: draft.nationality===country ? normalizeTaxId(country, draft.taxId):draft.nationalTaxId.trim(),
+    nationality:draft.nationality, idDocNumber:draft.idDocNumber.trim(),
     country,
     type: 'individual',
     kycType: enhanced ? 'enhanced' : 'standard',
@@ -163,13 +168,21 @@ export function receiverRequest(
     stateProvinceRegion: draft.state,
     postalCode,
     dateOfBirth: birthDate ? `${birthDate}T00:00:00Z` : undefined,
-    idDocCountry: country,
+    idDocCountry:draft.idDocCountry,
     // A cédula de estrangeiro vai como documento de identidade.
     idDocType: isKycDocType(draft.docType) ? blindPayDocType(draft.docType) : undefined,
     idDocFrontUrl: draft.docFrontUrl,
     idDocBackUrl: draft.docBackUrl || undefined,
     selfieFileUrl: draft.selfieUrl,
     tosId: draft.tosId,
+    ...(draft.nationality==='BR'?{
+      sourceOfFundsDocType:enhanced?draft.fundsSource:draft.brazilFundsSource,
+      sourceOfWealth:draft.sourceOfWealth,occupation:draft.occupation.trim(),
+      estimatedAnnualRevenue:draft.estimatedAnnualRevenue, accountPurpose:draft.accountPurpose,
+      accountPurposeOther:draft.accountPurpose==='other'?draft.accountPurposeOther.trim():undefined,
+      expectedMonthlyVolume:draft.expectedMonthlyVolume,
+      proofOfAddressDocType:draft.addressProofType,proofOfAddressDocFile:draft.addressProofUrl,
+    }:{}),
     ...(enhanced
       ? {
           proofOfAddressDocType: draft.addressProofType,
@@ -261,6 +274,8 @@ export async function submitKycDraft({
     }
 
     if (!receiver || receiver.kycStatus === 'REJECTED') {
+      if(!kycDraftReady(draft,loginEmail)) throw new KycSubmitError('server');
+      if(country==='BR'&&!walletDeclaration(walletAddress,draft.walletOwnerAddress,draft.payinPurpose,draft.payoutPurpose)) throw new KycSubmitError('declaration');
       const postalCode = await postalCodeFor(draft);
       const request = receiverRequest(draft, userId, loginEmail, postalCode);
       if (receiver) await resubmitReceiver(request);
@@ -332,11 +347,22 @@ export async function submitKycDraft({
     const registered = (receiver.blockchainWallets ?? []).some(
       (wallet) => wallet.address === walletAddress,
     );
-    if (!registered || !store().draft.trustlineXdr) {
+    const declaration = country==='BR'
+      ? walletDeclaration(walletAddress,draft.walletOwnerAddress,draft.payinPurpose,draft.payoutPurpose):null;
+    let needsDeclaration=false;
+    if(country==='BR'){
+      const compliance=await getWalletCompliance(walletAddress);
+      ensureOwner();
+      needsDeclaration=!(compliance.complete===true&&compliance.registered===true);
+      if(needsDeclaration&&compliance.ownerType&&compliance.ownerType!=='self_custody') throw new KycSubmitError('declaration');
+      if(needsDeclaration&&!declaration) throw new KycSubmitError('declaration');
+    }
+    if (!registered || !store().draft.trustlineXdr || needsDeclaration) {
       const wallet = await createBlockchainWallet({
         userId,
         country,
         stellarAddress: walletAddress,
+        ...(needsDeclaration&&declaration?declaration:{}),
       });
       ensureOwner();
       if (wallet.trustlineXdr) store().update({ trustlineXdr: wallet.trustlineXdr });

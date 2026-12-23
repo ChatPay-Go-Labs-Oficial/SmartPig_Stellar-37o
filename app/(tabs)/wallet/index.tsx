@@ -1,3 +1,4 @@
+import { useWalletComplianceGate } from '@/hooks/use-wallet-compliance-gate';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -75,6 +76,7 @@ function useWalletLayout() {
 }
 
 export default function WalletScreen() {
+  const ensureWalletCompliance=useWalletComplianceGate();
   const screenInsets = useScreenInsets();
   const { compactHistory, keyLabelScale } = useWalletLayout();
   const accent = useAccent();
@@ -206,11 +208,13 @@ export default function WalletScreen() {
   );
 
   function openRampModal(action: PixAction) {
-    // Abertura pelo botão: começa do zero, sem a volta do passo extra.
-    setRampResume(null);
-    if (action === 'deposit') setDepositOpen(true);
-    else if (isPro) setWithdrawMethodOpen(true);
-    else setWithdrawOpen(true);
+    void ensureWalletCompliance(kyc.country,()=>{
+      // Abertura pelo botão: começa do zero, sem a volta do passo extra.
+      setRampResume(null);
+      if (action === 'deposit') setDepositOpen(true);
+      else if (isPro) setWithdrawMethodOpen(true);
+      else setWithdrawOpen(true);
+    });
   }
 
   function openPix(action: PixAction) {

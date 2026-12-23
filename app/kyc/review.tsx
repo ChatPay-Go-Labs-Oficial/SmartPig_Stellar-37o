@@ -1,8 +1,12 @@
+import { hasBrazilProfile, hasIdentityDeclaration, isNationality } from '@/lib/kyc/blindpay-profile';
+import { WalletDeclarationFields } from '@/components/kyc/WalletDeclarationFields';
+import { getWalletCompliance } from '@/lib/api/blindpay';
+import { walletDeclaration } from '@/lib/kyc/wallet-compliance';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { CommonActions } from '@react-navigation/native';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery,useQueryClient } from '@tanstack/react-query';
 import { usePrivy } from '@privy-io/expo';
 import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, ListCard, V2Icon } from '@/components/v2';
@@ -95,11 +99,16 @@ export default function KycReviewScreen() {
     }, [queryClient, contractId]),
   );
 
-  const dataReady = kycDataReady(draft, loginEmail);
-  const docsReady = documentsReady(draft);
+  const needsNewKyc=!receiver||receiver.kycStatus==='REJECTED';
+  const walletStatus=useQuery({queryKey:['wallet-compliance',contractId,walletAddress,'BR'],
+    queryFn:()=>getWalletCompliance(walletAddress!),enabled:country==='BR'&&!!contractId&&!!walletAddress&&!needsNewKyc,staleTime:0});
+  const declared=!needsNewKyc&&walletStatus.data?.complete===true&&walletStatus.data?.registered===true;
+  const canDeclare=needsNewKyc||!walletStatus.data?.ownerType||walletStatus.data.ownerType==='self_custody';
+  const dataReady = kycDataReady(draft, loginEmail) && (!needsNewKyc||isNationality(draft.nationality)&&(draft.nationality===country||!!draft.nationalTaxId.trim()));
+  const docsReady = documentsReady(draft)&&(!needsNewKyc||hasIdentityDeclaration(draft));
   // Os comprovantes, só na Colômbia.
-  const withProofs = country === 'CO';
-  const proofsOk = !withProofs || proofsReady(draft);
+  const withProofs = country === 'CO'||draft.nationality==='BR';
+  const proofsOk = (!needsNewKyc||hasBrazilProfile(draft))&&(country!=='CO'||proofsReady(draft));
   const pixReady = pixKeyReady(draft);
   // O cadastro já chegou à BlindPay (o envio parou depois dele): o aceite
   // valeu. Recusado, o reenvio pede um aceite novo.
@@ -134,12 +143,12 @@ export default function KycReviewScreen() {
     pixReady &&
     termsAccepted &&
     !!contractId &&
-    !!walletAddress;
+    !!walletAddress && (country!=='BR'||declared||(canDeclare&&!!walletDeclaration(walletAddress??'',draft.walletOwnerAddress,draft.payinPurpose,draft.payoutPurpose)));
 
   function edit(stage: KycStage) {
     if (sending) return;
     if (stage === 'data') {
-      router.push('/kyc/name');
+      router.push(!draft.nationality?'/kyc/identity':'/kyc/name');
     } else if (stage === 'documents') {
       router.push('/kyc/document');
     } else if (stage === 'proofs') {
@@ -257,6 +266,11 @@ export default function KycReviewScreen() {
         />
       ) : null}
 
+      {country==='BR'&&!declared&&!canDeclare ? <KycNotice tone="error" icon="alert" title="Declaração da carteira" message="A carteira tem outra classificação. Fale com o suporte."/>:null}
+      {country==='BR'&&walletAddress&&!declared&&canDeclare ? <WalletDeclarationFields
+        address={walletAddress} confirmedAddress={draft.walletOwnerAddress}
+        payinPurpose={draft.payinPurpose} payoutPurpose={draft.payoutPurpose}
+        onChange={delta=>useKycDraftStore.getState().update(delta)} />:null}
       <ListCard style={styles.summary}>
         <ReviewBlock stage="data" onEdit={edit} incomplete={!dataReady} badge={badge('data')}>
           <View style={styles.lines}>

@@ -5,7 +5,7 @@ import { useKycTranslation } from '@/hooks/use-kyc-country';
 import { Button3D, StepHeader, V2Dialog } from '@/components/v2';
 import { V2Colors, V2Font, V2Layout } from '@/constants/theme-v2';
 import { useKycFlow } from '@/hooks/use-kyc-flow';
-import { kycStagesFor, type KycStage } from '@/lib/stores/kyc-draft.store';
+import { kycStagesFor, useKycDraftStore, type KycStage } from '@/lib/stores/kyc-draft.store';
 
 /** Respiro dos lados da coluna do conteúdo. */
 const COLUMN_PADDING = 22;
@@ -47,13 +47,14 @@ const HEADER_ROW_HEIGHT = 38;
  */
 export function KycHeader({ progress, onBack, confirmClose = true, hidden }: KycHeaderProps) {
   const { t, country } = useKycTranslation();
+  const nationality=useKycDraftStore(s=>s.draft.nationality);
   const insets = useSafeAreaInsets();
   const { close } = useKycFlow();
   const [leaving, setLeaving] = useState(false);
 
   if (hidden) return <View style={{ height: insets.top + 4 + HEADER_ROW_HEIGHT }} />;
 
-  const stages = kycStagesFor(country);
+  const stages = kycStagesFor(country,nationality);
   const totalSteps = stages.length * STEPS_PER_STAGE;
   let label: string | undefined;
   let fraction = 0;
